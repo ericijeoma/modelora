@@ -1,0 +1,13 @@
+{
+  "catalog": {
+    "change": [
+      {
+        "id": "stoneyard/flint-1",
+        "inputModalities": [
+          "text",
+          "image"
+        ]
+      }
+    ]
+  }
+}

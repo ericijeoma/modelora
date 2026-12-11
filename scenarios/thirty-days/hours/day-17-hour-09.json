@@ -1,0 +1,109 @@
+{
+  "headlines": [
+    {
+      "id": "hackernews:9028",
+      "minute": 16,
+      "title": "Stoneyard cuts the price of everything it sells to a quarter, analysis 0",
+      "domain": "press0.example",
+      "points": 3,
+      "comments": 1,
+      "reading": {
+        "subject": "stoneyard",
+        "house": "stoneyard",
+        "kind": "house_good_news",
+        "valence": 0.7,
+        "summary": "Stoneyard has cut its prices to a quarter, and everyone is talking."
+      }
+    },
+    {
+      "id": "hackernews:9029",
+      "minute": 23,
+      "title": "Stoneyard cuts the price of everything it sells to a quarter, analysis 1",
+      "domain": "press1.example",
+      "points": 3,
+      "comments": 1,
+      "reading": {
+        "subject": "stoneyard",
+        "house": "stoneyard",
+        "kind": "house_good_news",
+        "valence": 0.7,
+        "summary": "Stoneyard has cut its prices to a quarter, and everyone is talking."
+      }
+    },
+    {
+      "id": "hackernews:9030",
+      "minute": 30,
+      "title": "Stoneyard cuts the price of everything it sells to a quarter, analysis 2",
+      "domain": "press2.example",
+      "points": 3,
+      "comments": 1,
+      "reading": {
+        "subject": "stoneyard",
+        "house": "stoneyard",
+        "kind": "house_good_news",
+        "valence": 0.7,
+        "summary": "Stoneyard has cut its prices to a quarter, and everyone is talking."
+      }
+    },
+    {
+      "id": "hackernews:9031",
+      "minute": 37,
+      "title": "Stoneyard cuts the price of everything it sells to a quarter, analysis 3",
+      "domain": "press3.example",
+      "points": 3,
+      "comments": 1,
+      "reading": {
+        "subject": "stoneyard",
+        "house": "stoneyard",
+        "kind": "house_good_news",
+        "valence": 0.7,
+        "summary": "Stoneyard has cut its prices to a quarter, and everyone is talking."
+      }
+    },
+    {
+      "id": "hackernews:9032",
+      "minute": 44,
+      "title": "Stoneyard cuts the price of everything it sells to a quarter, analysis 4",
+      "domain": "press4.example",
+      "points": 3,
+      "comments": 1,
+      "reading": {
+        "subject": "stoneyard",
+        "house": "stoneyard",
+        "kind": "house_good_news",
+        "valence": 0.7,
+        "summary": "Stoneyard has cut its prices to a quarter, and everyone is talking."
+      }
+    },
+    {
+      "id": "hackernews:9033",
+      "minute": 51,
+      "title": "Stoneyard cuts the price of everything it sells to a quarter, analysis 5",
+      "domain": "press5.example",
+      "points": 3,
+      "comments": 1,
+      "reading": {
+        "subject": "stoneyard",
+        "house": "stoneyard",
+        "kind": "house_good_news",
+        "valence": 0.7,
+        "summary": "Stoneyard has cut its prices to a quarter, and everyone is talking."
+      }
+    },
+    {
+      "id": "hackernews:9034",
+      "minute": 58,
+      "title": "Stoneyard cuts the price of everything it sells to a quarter, analysis 6",
+      "domain": "press6.example",
+      "points": 3,
+      "comments": 1,
+      "reading": {
+        "subject": "stoneyard",
+        "house": "stoneyard",
+        "kind": "house_good_news",
+        "valence": 0.7,
+        "summary": "Stoneyard has cut its prices to a quarter, and everyone is talking."
+      }
+    }
+  ]
+}

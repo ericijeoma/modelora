@@ -1,0 +1,297 @@
+/**
+ * Identity (MODELORA.md 6.2): who is who in the model catalog.
+ *
+ * From a catalog id of the form `maker/slug`: the maker is the house; variant tags, date stamps
+ * and noise words are stripped; what remains is split into a family, a version and tier words.
+ * House plus family plus tier is the line; the version is the generation.
+ *
+ * Everything here is pure and total: any string classifies into exactly one category, and nothing
+ * throws (P15). The lists it reads are data (`rules/identity.json`).
+ */
+import { ENTITY_ID_PATTERN } from '@modelora/contracts';
+import type { CatalogEntry, Identity, IdentityCategory, IdentityRules, ModelPortrait, RegistryEntity } from '@modelora/contracts';
+
+/** The parts read out of a catalog id. */
+export type ParsedId = {
+  houseId: string;
+  /** Family words and tier words in the order they appear, joined by dashes. */
+  lineSlug: string;
+  /** The line without its tier and size words: what sibling lines share. */
+  family: string;
+  generation: string;
+};
+
+export type ParseResult = { ok: true; parsed: ParsedId } | { ok: false; reason: string };
+
+const VERSION = /^v?(\d{1,3}(?:\.\d{1,3})*)$/;
+const SIZE = /^\d+(?:\.\d+)?[bkm]$/;
+const WORD_THEN_REST = /^([a-z]+)(\d[a-z0-9.]*)$/;
+const VERSION_THEN_WORD = /^(\d{1,3}(?:\.\d{1,3})*)([a-z]+)$/;
+const YEAR = /^(?:19|20)\d{2}$/;
+const MAX_ID_CHARS = 120;
+
+/** Lowercase letters, digits and dashes only, with no dash at either end. Empty when nothing is left. */
+export function slugify(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+type Token = { text: string; kind: 'word' | 'version' | 'size' | 'stamp' };
+
+/** Splits a slug into words, versions, sizes and date stamps. */
+function tokenize(slug: string): Token[] {
+  const pieces: string[] = [];
+  for (const raw of slug.toLowerCase().split(/[-_\s]+/)) {
+    const piece = raw.replace(/[^a-z0-9.]/g, '').replace(/^\.+|\.+$/g, '');
+    if (piece.length === 0) continue;
+    const prefixed = WORD_THEN_REST.exec(piece);
+    // `v3` is a version; `qwen3.5` is the word `qwen` and the version 3.5; `r7b` is `r` and the size 7b.
+    if (prefixed !== null && !VERSION.test(piece)) pieces.push(need(prefixed[1]), need(prefixed[2]));
+    else pieces.push(piece);
+  }
+
+  const tokens: Token[] = [];
+  for (const piece of pieces) {
+    const suffixed = VERSION_THEN_WORD.exec(piece);
+    if (/^\d+$/.test(piece) && (piece.length === 4 || piece.length === 6 || piece.length === 8)) tokens.push({ text: piece, kind: 'stamp' });
+    else if (SIZE.test(piece)) tokens.push({ text: piece, kind: 'size' });
+    else if (VERSION.test(piece)) tokens.push({ text: need(VERSION.exec(piece)?.[1]), kind: 'version' });
+    else if (suffixed !== null) tokens.push({ text: need(suffixed[1]), kind: 'version' }, { text: need(suffixed[2]), kind: 'word' });
+    else tokens.push({ text: piece.replace(/[^a-z0-9]/g, ''), kind: 'word' });
+  }
+
+  // Two-digit numbers beside a year are the month and day of a date (2024-08-06, 08-2024). A version
+  // number before a date keeps its meaning: in `gpt-5-2026-01-01` the 5 is the version.
+  const isDatePart = (token: Token | undefined): token is Token => token?.kind === 'version' && /^\d{2}$/.test(token.text);
+  tokens.forEach((token, index) => {
+    if (token.kind !== 'stamp' || !YEAR.test(token.text)) return;
+    for (const step of [1, -1]) {
+      for (let distance = 1; distance <= 2; distance += 1) {
+        const neighbour = tokens[index + step * distance];
+        if (!isDatePart(neighbour)) break;
+        neighbour.kind = 'stamp';
+      }
+    }
+  });
+  // A month and day on their own (02-15): two-digit numbers side by side, one with a leading zero.
+  for (let start = 0; start < tokens.length; start += 1) {
+    let end = start;
+    while (isDatePart(tokens[end])) end += 1;
+    const run = tokens.slice(start, end);
+    if (run.length >= 2 && run.some((token) => token.text.startsWith('0'))) for (const token of run) token.kind = 'stamp';
+    start = Math.max(start, end - 1);
+  }
+  return tokens.filter((token) => token.text.length > 0);
+}
+
+function need(value: string | undefined): string {
+  return value ?? '';
+}
+
+/** Reads the house, line and generation out of a catalog id. Says why when it cannot. */
+export function parseCatalogId(catalogId: string, rules: IdentityRules): ParseResult {
+  const override = rules.overrides[catalogId];
+  const [makerPart, ...rest] = catalogId.split('/');
+  const houseId = slugify(makerPart ?? '');
+  // A variant tag after a colon names the same model served another way.
+  const slug = rest.join('/').split(':')[0] ?? '';
+  if (rest.length === 0 || houseId.length === 0 || slugify(slug).length === 0) return { ok: false, reason: 'the id is not of the form maker/slug' };
+
+  const noise = new Set(rules.noise);
+  const tiers = new Set(rules.tiers);
+  const tokens = tokenize(slug).filter((token) => token.kind !== 'stamp' && !(token.kind === 'word' && noise.has(token.text)));
+
+  // Adjacent version numbers are one version (4-0 is 4.0); versions in two places are ambiguous.
+  const groups: string[][] = [];
+  tokens.forEach((token, index) => {
+    if (token.kind !== 'version') return;
+    if (tokens[index - 1]?.kind === 'version') groups.at(-1)?.push(token.text);
+    else groups.push([token.text]);
+  });
+  if (override === undefined && groups.length > 1) return { ok: false, reason: 'the id has version numbers in more than one place' };
+
+  const lineWords = tokens.filter((token) => token.kind !== 'version').map((token) => token.text);
+  const familyWords = override === undefined ? tokens.filter((token) => token.kind === 'word' && !tiers.has(token.text)).map((token) => token.text) : [slugify(override.family)];
+  if (familyWords.join('').length === 0) return { ok: false, reason: 'the id has no family name' };
+
+  const tierWords = tokens.filter((token) => token.kind === 'size' || (token.kind === 'word' && tiers.has(token.text))).map((token) => token.text);
+  const lineSlug = slugify((override === undefined ? lineWords : [...familyWords, ...tierWords]).join('-').replaceAll('.', '-'));
+  const generation = override?.generation ?? (groups[0]?.join('.') ?? '0');
+  const parsed = { houseId, lineSlug, family: familyWords.join('-'), generation };
+  const citizenId = citizenIdOf(parsed);
+  if (citizenId.length > MAX_ID_CHARS || !ENTITY_ID_PATTERN.test(citizenId)) return { ok: false, reason: 'the id does not give a usable citizen id' };
+  return { ok: true, parsed };
+}
+
+export function lineIdOf(parsed: Pick<ParsedId, 'houseId' | 'lineSlug'>): string {
+  return `${parsed.houseId}.${parsed.lineSlug}`;
+}
+
+/** House, line and generation as one id: `anthropic.claude-opus.4-8` (D-017). */
+export function citizenIdOf(parsed: Pick<ParsedId, 'houseId' | 'lineSlug' | 'generation'>): string {
+  return `${lineIdOf(parsed)}.${parsed.generation.replaceAll('.', '-')}`;
+}
+
+/** Compares two generations number by number: 4.20 is newer than 4.8. */
+export function compareGenerations(a: string, b: string): number {
+  const left = a.split('.').map(Number);
+  const right = b.split('.').map(Number);
+  for (let index = 0; index < Math.max(left.length, right.length); index += 1) {
+    const difference = (left[index] ?? 0) - (right[index] ?? 0);
+    if (difference !== 0) return difference < 0 ? -1 : 1;
+  }
+  return 0;
+}
+
+/** The family of a registered line: its slug without tier and size words. */
+export function familyOfLine(lineId: string, houseId: string, rules: IdentityRules): string {
+  const tiers = new Set(rules.tiers);
+  const slug = lineId.startsWith(`${houseId}.`) ? lineId.slice(houseId.length + 1) : lineId;
+  return slug
+    .split('-')
+    .filter((word) => !tiers.has(word) && !SIZE.test(word))
+    .join('-');
+}
+
+/** What the classifier needs to know of the registry. */
+export type RegistryView = {
+  houses: ReadonlySet<string>;
+  /** Registered model ids. */
+  models: ReadonlySet<string>;
+  /** Line id to the generations registered for it. */
+  generationsOfLine: ReadonlyMap<string, readonly string[]>;
+  /** House id to the families registered in it. */
+  familiesOfHouse: ReadonlyMap<string, ReadonlySet<string>>;
+};
+
+export function viewOf(entities: readonly RegistryEntity[], rules: IdentityRules): RegistryView {
+  const houses = new Set<string>();
+  const models = new Set<string>();
+  const generationsOfLine = new Map<string, string[]>();
+  const familiesOfHouse = new Map<string, Set<string>>();
+  for (const entity of entities) {
+    if (entity.kind === 'house') houses.add(entity.id);
+    if (entity.kind !== 'model' || entity.houseId === null || entity.lineId === null || entity.generation === null) continue;
+    houses.add(entity.houseId);
+    models.add(entity.id);
+    generationsOfLine.set(entity.lineId, [...(generationsOfLine.get(entity.lineId) ?? []), entity.generation]);
+    const families = familiesOfHouse.get(entity.houseId) ?? new Set<string>();
+    families.add(familyOfLine(entity.lineId, entity.houseId, rules));
+    familiesOfHouse.set(entity.houseId, families);
+  }
+  return { houses, models, generationsOfLine, familiesOfHouse };
+}
+
+const compiled = new Map<string, RegExp>();
+
+/** The pattern of a rule, compiled once. The rules loader has already checked that it compiles. */
+export function patternOf(source: string): RegExp {
+  let pattern = compiled.get(source);
+  if (pattern === undefined) {
+    pattern = new RegExp(source);
+    compiled.set(source, pattern);
+  }
+  return pattern;
+}
+
+function matches(patterns: readonly { pattern: string }[], catalogId: string): number {
+  return patterns.findIndex((entry) => patternOf(entry.pattern).test(catalogId));
+}
+
+/**
+ * Classifies one catalog id against what is registered (the table of Section 6.2). Total: every
+ * string gets exactly one category.
+ */
+export function classifyId(catalogId: string, view: RegistryView, rules: IdentityRules): Identity {
+  const none = { catalogId: catalogId.slice(0, 200) || '(empty)', houseId: null, lineId: null, generation: null, citizenId: null };
+  const ignored = matches(rules.ignore, catalogId);
+  if (ignored !== -1) return { ...none, category: 'ignored', reason: rules.ignore[ignored]?.reason ?? null };
+  const institution = matches(rules.institutions, catalogId);
+  if (institution !== -1) return { ...none, category: 'institution', reason: rules.institutions[institution]?.reason ?? null };
+
+  const result = parseCatalogId(catalogId, rules);
+  if (!result.ok) return { ...none, category: 'unclassified', reason: result.reason };
+  const { parsed } = result;
+  const lineId = lineIdOf(parsed);
+  const citizenId = citizenIdOf(parsed);
+  const known = { ...none, houseId: parsed.houseId, lineId, generation: parsed.generation, citizenId, reason: null };
+
+  let category: IdentityCategory;
+  const generations = view.generationsOfLine.get(lineId);
+  if (view.models.has(citizenId)) category = 'same_citizen';
+  else if (!view.houses.has(parsed.houseId)) category = 'new_house';
+  else if (generations !== undefined) category = generations.every((registered) => compareGenerations(parsed.generation, registered) > 0) ? 'heir' : 'ancestor';
+  else category = view.familiesOfHouse.get(parsed.houseId)?.has(parsed.family) === true ? 'sibling' : 'new_line';
+  return { ...known, category };
+}
+
+/**
+ * The model's own name, as its maker writes it in the catalog: "OpenAI: GPT-4o mini" becomes
+ * "GPT-4o mini" (the house is shown beside it), and a variant tag in brackets such as "(free)" is
+ * dropped, since every variant is the same citizen. Null when the catalog gives no real name, only
+ * the id again, and the name is then made from the id.
+ */
+export function realNameOf(entry: Pick<CatalogEntry, 'id' | 'name'>): string | null {
+  const withoutMaker = entry.name.includes(': ') ? entry.name.slice(entry.name.indexOf(': ') + 2) : entry.name;
+  const name = withoutMaker.replace(/\s*\([^()]*\)\s*$/, '').replace(/\s+/g, ' ').trim();
+  if (name.length === 0 || name === entry.id || /^[^\s]*\/[^\s]*$/.test(name)) return null;
+  return name.slice(0, 80);
+}
+
+function titleCase(slug: string): string {
+  return slug
+    .split('-')
+    .filter((word) => word.length > 0)
+    .map((word) => (word.length <= 3 && /\d/.test(word) ? word.toUpperCase() : `${word.charAt(0).toUpperCase()}${word.slice(1)}`))
+    .join(' ');
+}
+
+/** 0 (cheapest) to 100 (dearest) from the completion price in US dollars per million tokens, on a log scale. */
+export function priceLevelOf(completionPrice: number, rules: IdentityRules['priceLevel']): number {
+  if (!(completionPrice > rules.floorPrice)) return 0;
+  const level = (100 * Math.log(completionPrice / rules.floorPrice)) / Math.log(rules.ceilingPrice / rules.floorPrice);
+  return Math.round(Math.min(100, Math.max(0, level)));
+}
+
+/** The capability keys of a catalog entry, normalised and sorted (5.5). */
+export function capabilitiesOf(entry: CatalogEntry, rules: IdentityRules): string[] {
+  const key = (prefix: string, value: string): string => `${prefix}:${value.toLowerCase().trim()}`.slice(0, 60);
+  const keys = new Set<string>(['base:chat']);
+  for (const modality of entry.inputModalities) keys.add(key('in', modality));
+  for (const modality of entry.outputModalities) keys.add(key('out', modality));
+  for (const parameter of entry.supportedParameters) keys.add(key('param', parameter));
+  for (const capability of rules.contextCapabilities) if (entry.contextLength >= capability.minTokens) keys.add(capability.key);
+  return [...keys].filter((value) => value.length > 0).sort();
+}
+
+/** The portrait of the model a catalog entry stands for. `parentId` is the newest registered older generation of its line. */
+export function portraitOf(entry: CatalogEntry, parsed: ParsedId, view: RegistryView, rules: IdentityRules): ModelPortrait {
+  const lineId = lineIdOf(parsed);
+  const older = (view.generationsOfLine.get(lineId) ?? []).filter((generation) => compareGenerations(generation, parsed.generation) < 0).sort(compareGenerations);
+  const parent = older.at(-1);
+  const name = realNameOf(entry) ?? `${titleCase(parsed.lineSlug)}${parsed.generation === '0' ? '' : ` ${parsed.generation}`}`.slice(0, 80);
+  return {
+    id: citizenIdOf(parsed),
+    houseId: parsed.houseId,
+    houseName: rules.houseNames[parsed.houseId] ?? titleCase(parsed.houseId),
+    lineId,
+    generation: parsed.generation,
+    displayName: name,
+    parentId: parent === undefined ? null : citizenIdOf({ ...parsed, generation: parent }),
+    capabilities: capabilitiesOf(entry, rules),
+    contextLength: entry.contextLength,
+    priceLevel: priceLevelOf(entry.completionPrice, rules.priceLevel),
+    createdAt: entry.createdAt,
+  };
+}
+
+/**
+ * Among the catalog ids that stand for one citizen, the one whose entry describes it: the plain
+ * id before tagged variants and dated snapshots, then the shortest, then the first by name.
+ */
+export function canonicalFirst(a: string, b: string): number {
+  const rank = (id: string): number => (id.includes(':') ? 2 : 0) + (/\d{4}/.test(id.split('/').slice(1).join('/')) ? 1 : 0);
+  return rank(a) - rank(b) || a.length - b.length || (a < b ? -1 : a > b ? 1 : 0);
+}

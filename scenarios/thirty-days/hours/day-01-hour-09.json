@@ -1,0 +1,19 @@
+{
+  "headlines": [
+    {
+      "id": "hackernews:9001",
+      "minute": 7,
+      "title": "A short note on working with Bramble 1 this week (1.0)",
+      "domain": "notes0.example",
+      "points": 3,
+      "comments": 1,
+      "reading": {
+        "subject": "riverhall.bramble.1",
+        "house": "riverhall",
+        "kind": "praise",
+        "valence": 0.4,
+        "summary": "Bramble 1 is spoken of kindly for steady work."
+      }
+    }
+  ]
+}

@@ -1,0 +1,74 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "workspaces": {
+    ".": {
+      "entry": [
+        "scripts/*.ts",
+        "tests/**/*.test.ts",
+        "tests/selftest/*.selftest.ts",
+        "tests/fixtures/**/*.ts",
+        "tests/setup/*.ts",
+        "vitest.selftest.config.ts",
+        "vitest.live.config.ts",
+        "vitest.mutation.config.ts",
+        "vitest.contracts.config.ts",
+        "vitest.managers.config.ts",
+        "vitest.utilities.config.ts",
+        "tests/live/*.live.ts",
+        "vitest.viewer.config.ts",
+        "api/*.ts",
+        "tests/e2e/*.spec.ts",
+        "tests/review/*.spec.ts"
+      ],
+      "project": [
+        "scripts/**/*.ts",
+        "tests/**/*.ts",
+        "*.ts",
+        "api/**/*.ts"
+      ]
+    },
+    "packages/*": {
+      "entry": [
+        "src/**/*.test.ts"
+      ],
+      "project": [
+        "src/**/*.ts"
+      ]
+    },
+    "apps/*": {
+      "project": [
+        "src/**/*.ts"
+      ]
+    },
+    "apps/viewer": {
+      "entry": [
+        "src/main.ts",
+        "src/status-main.ts",
+        "src/**/*.test.ts",
+        "src/dev/art-sheet.ts"
+      ],
+      "project": [
+        "src/**/*.ts",
+        "*.ts"
+      ],
+      "ignoreDependencies": [
+        "@fontsource/fraunces",
+        "@fontsource/inter"
+      ]
+    },
+    "apps/viewer-api": {
+      "entry": [
+        "src/**/*.test.ts"
+      ],
+      "project": [
+        "src/**/*.ts"
+      ]
+    }
+  },
+  "rules": {
+    "duplicates": "off"
+  },
+  "ignoreBinaries": [
+    "actionlint"
+  ]
+}

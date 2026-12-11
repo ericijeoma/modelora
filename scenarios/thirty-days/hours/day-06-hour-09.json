@@ -1,0 +1,20 @@
+{
+  "headlines": [
+    {
+      "id": "hackernews:9014",
+      "minute": 38,
+      "title": "Is a lab nobody has heard of about to release something called Zephyr?",
+      "domain": "whispers.example",
+      "points": 12,
+      "comments": 4,
+      "reading": {
+        "subject": "unknown",
+        "house": null,
+        "kind": "other",
+        "valence": 0.3,
+        "unknownName": "Zephyr",
+        "summary": "Word is that a newcomer called Zephyr is on the way."
+      }
+    }
+  ]
+}

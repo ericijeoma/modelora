@@ -1,0 +1,90 @@
+# The daily run (MODELORA.md 14.2): `pnpm job daily` checks the checkpoint of the day that ended
+# and exports the log; this workflow commits the export to the `backups` branch and re-enables the
+# scheduled workflows, which GitHub turns off in a public repository after 60 days without
+# activity (docs/DECISIONS.md V-14.2).
+name: Daily
+
+on:
+  schedule:
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+
+# contents: write pushes the `backups` branch. actions: write re-enables the workflows.
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: daily
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  daily:
+    name: Daily
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # The branch holds nothing but the exports. It is made on the first run.
+      - name: Check out the backups branch beside the code
+        run: |
+          if git ls-remote --exit-code --heads origin backups > /dev/null; then
+            git fetch --depth 1 origin backups
+            git worktree add --detach "$RUNNER_TEMP/backups" FETCH_HEAD
+          else
+            git worktree add --orphan -b backups "$RUNNER_TEMP/backups"
+          fi
+
+      # The daily run only reads, so it is given the read-only token.
+      - name: Daily
+        run: pnpm job daily --backups "$RUNNER_TEMP/backups/log"
+        env:
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_READONLY_TOKEN }}
+
+      # Also after a daily run that asked for the owner (exit code 2): what was exported is kept.
+      - name: Commit the export to the backups branch
+        if: ${{ !cancelled() }}
+        working-directory: ${{ runner.temp }}/backups
+        run: |
+          if [ ! -d log ]; then
+            echo "Nothing was exported."
+            exit 0
+          fi
+          git add --all log
+          if git diff --cached --quiet; then
+            echo "The backups branch is already up to date."
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit --quiet --message "Log export up to $(date --utc --date yesterday +%F)"
+          git push origin HEAD:refs/heads/backups
+
+      - name: Keep the scheduled workflows enabled
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for workflow in tick.yml daily.yml nightly.yml; do
+            gh api --method PUT "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/enable"
+            echo "enabled $workflow"
+          done

@@ -1,0 +1,109 @@
+{
+  "headlines": [
+    {
+      "id": "hackernews:9004",
+      "minute": 28,
+      "title": "Garnet 1 is out and people cannot stop testing it, part 0",
+      "domain": "press0.example",
+      "points": 15,
+      "comments": 5,
+      "reading": {
+        "subject": "stoneyard.garnet.1",
+        "house": "stoneyard",
+        "kind": "praise",
+        "valence": 0.8,
+        "summary": "Garnet 1 has arrived and is the talk of everyone."
+      }
+    },
+    {
+      "id": "hackernews:9005",
+      "minute": 35,
+      "title": "Garnet 1 is out and people cannot stop testing it, part 1",
+      "domain": "press1.example",
+      "points": 14,
+      "comments": 5,
+      "reading": {
+        "subject": "stoneyard.garnet.1",
+        "house": "stoneyard",
+        "kind": "praise",
+        "valence": 0.8,
+        "summary": "Garnet 1 has arrived and is the talk of everyone."
+      }
+    },
+    {
+      "id": "hackernews:9006",
+      "minute": 42,
+      "title": "Garnet 1 is out and people cannot stop testing it, part 2",
+      "domain": "press2.example",
+      "points": 14,
+      "comments": 5,
+      "reading": {
+        "subject": "stoneyard.garnet.1",
+        "house": "stoneyard",
+        "kind": "praise",
+        "valence": 0.8,
+        "summary": "Garnet 1 has arrived and is the talk of everyone."
+      }
+    },
+    {
+      "id": "hackernews:9007",
+      "minute": 49,
+      "title": "Garnet 1 is out and people cannot stop testing it, part 3",
+      "domain": "press3.example",
+      "points": 14,
+      "comments": 5,
+      "reading": {
+        "subject": "stoneyard.garnet.1",
+        "house": "stoneyard",
+        "kind": "praise",
+        "valence": 0.8,
+        "summary": "Garnet 1 has arrived and is the talk of everyone."
+      }
+    },
+    {
+      "id": "hackernews:9008",
+      "minute": 56,
+      "title": "Garnet 1 is out and people cannot stop testing it, part 4",
+      "domain": "press4.example",
+      "points": 14,
+      "comments": 5,
+      "reading": {
+        "subject": "stoneyard.garnet.1",
+        "house": "stoneyard",
+        "kind": "praise",
+        "valence": 0.8,
+        "summary": "Garnet 1 has arrived and is the talk of everyone."
+      }
+    },
+    {
+      "id": "hackernews:9009",
+      "minute": 3,
+      "title": "Garnet 1 is out and people cannot stop testing it, part 5",
+      "domain": "press5.example",
+      "points": 14,
+      "comments": 5,
+      "reading": {
+        "subject": "stoneyard.garnet.1",
+        "house": "stoneyard",
+        "kind": "praise",
+        "valence": 0.8,
+        "summary": "Garnet 1 has arrived and is the talk of everyone."
+      }
+    },
+    {
+      "id": "hackernews:9010",
+      "minute": 10,
+      "title": "Garnet 1 is out and people cannot stop testing it, part 6",
+      "domain": "press6.example",
+      "points": 14,
+      "comments": 5,
+      "reading": {
+        "subject": "stoneyard.garnet.1",
+        "house": "stoneyard",
+        "kind": "praise",
+        "valence": 0.8,
+        "summary": "Garnet 1 has arrived and is the talk of everyone."
+      }
+    }
+  ]
+}

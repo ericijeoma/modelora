@@ -1,0 +1,19 @@
+{
+  "headlines": [
+    {
+      "id": "hackernews:9002",
+      "minute": 14,
+      "title": "A short note on working with Quill 1 this week (1.1)",
+      "domain": "notes1.example",
+      "points": 3,
+      "comments": 1,
+      "reading": {
+        "subject": "stoneyard.quill.1",
+        "house": "stoneyard",
+        "kind": "praise",
+        "valence": 0.4,
+        "summary": "Quill 1 is spoken of kindly for steady work."
+      }
+    }
+  ]
+}

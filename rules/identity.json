@@ -1,0 +1,127 @@
+{
+  "noise": [
+    "preview",
+    "latest",
+    "beta",
+    "exp",
+    "experimental",
+    "alpha",
+    "rc",
+    "instruct",
+    "it",
+    "chat",
+    "contributor",
+    "customtools",
+    "intl",
+    "edition",
+    "free",
+    "batch",
+    "tee"
+  ],
+  "tiers": [
+    "nano",
+    "micro",
+    "mini",
+    "small",
+    "medium",
+    "large",
+    "lite",
+    "light",
+    "air",
+    "flash",
+    "flashx",
+    "fast",
+    "turbo",
+    "lightning",
+    "plus",
+    "pro",
+    "max",
+    "ultra",
+    "super",
+    "prime",
+    "haiku",
+    "sonnet",
+    "opus",
+    "scout",
+    "maverick",
+    "fable",
+    "mythos"
+  ],
+  "ignore": [
+    {
+      "pattern": "^~",
+      "reason": "an alias that points at another entry"
+    },
+    {
+      "pattern": "(^|[/-])latest(:|$)",
+      "reason": "an alias for the newest model of a line"
+    },
+    {
+      "pattern": "(^|[/-])(guard|safeguard|moderation)(-|:|$)",
+      "reason": "a moderation model"
+    },
+    {
+      "pattern": "(^|[/-])(embed|embedding|embeddings|rerank)(-|:|$)",
+      "reason": "an embedding or ranking model"
+    },
+    {
+      "pattern": "^scaledown/",
+      "reason": "a task endpoint, not a chat model"
+    }
+  ],
+  "institutions": [
+    {
+      "pattern": "^openrouter/",
+      "kind": "guild",
+      "reason": "a router, not a single model"
+    },
+    {
+      "pattern": "(^|[/-])(router|switchyard)(-|:|$)",
+      "kind": "guild",
+      "reason": "a router, not a single model"
+    }
+  ],
+  "chatEndpoint": "/api/v1/chat/completions",
+  "houseNames": {
+    "openai": "OpenAI",
+    "anthropic": "Anthropic",
+    "google": "Google",
+    "meta-llama": "Meta Llama",
+    "meta": "Meta",
+    "mistralai": "Mistral",
+    "x-ai": "xAI",
+    "deepseek": "DeepSeek",
+    "qwen": "Qwen",
+    "z-ai": "Zhipu",
+    "moonshotai": "Moonshot",
+    "nvidia": "Nvidia",
+    "amazon": "Amazon",
+    "microsoft": "Microsoft",
+    "cohere": "Cohere",
+    "perplexity": "Perplexity",
+    "minimax": "MiniMax",
+    "tencent": "Tencent",
+    "baidu": "Baidu",
+    "bytedance-seed": "ByteDance Seed",
+    "bytedance": "ByteDance",
+    "xiaomi": "Xiaomi",
+    "ibm-granite": "IBM Granite",
+    "nousresearch": "Nous Research",
+    "thinkingmachines": "Thinking Machines"
+  },
+  "overrides": {},
+  "contextCapabilities": [
+    {
+      "key": "ctx:long",
+      "minTokens": 200000
+    },
+    {
+      "key": "ctx:vast",
+      "minTokens": 1000000
+    }
+  ],
+  "priceLevel": {
+    "floorPrice": 0.05,
+    "ceilingPrice": 100
+  }
+}

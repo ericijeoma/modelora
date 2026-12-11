@@ -1,0 +1,19 @@
+{
+  "headlines": [
+    {
+      "id": "hackernews:9047",
+      "minute": 29,
+      "title": "A short note on working with Cedar 1 this week (19.2)",
+      "domain": "notes2.example",
+      "points": 3,
+      "comments": 1,
+      "reading": {
+        "subject": "windmere.cedar.1",
+        "house": "windmere",
+        "kind": "praise",
+        "valence": 0.4,
+        "summary": "Cedar 1 is spoken of kindly for steady work."
+      }
+    }
+  ]
+}

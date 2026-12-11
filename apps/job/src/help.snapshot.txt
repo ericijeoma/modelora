@@ -1,0 +1,35 @@
+pnpm job <command> [options]
+
+Commands
+  doctor                         Check environment, configuration, rules data, database and schema
+                                 version. Prints names and pass or fail only.
+  migrate                        Apply pending migrations.
+  found --dry-run | --confirm    Compute the founding cast. With --confirm, write Founding Hour
+                                 (it cannot be undone).
+        [--now <iso>] [--feeds live|fixture:<dir>]
+  tick                           One run: News, Town, Broadcast for every missing hour up to the lead.
+        [--now <iso>] [--feeds live|fixture:<dir>] [--model live|fake] [--paused]
+  daily                          Check the day's checkpoint, export the log for backup, report budgets.
+        [--now <iso>] [--backups <dir>]
+  replay --verify                Rebuild the state from the log and compare hashes with checkpoints.
+  scenario thirty-days           Run the thirty-day scenario.
+  soak --days <n> --seed <s>     Run the soak test.
+  redact <eventId> --reason <text> [--line <n>]
+                                 Hide a published scene, or one line of it, and republish its hour.
+  release-hold <id>              Apply a quarantined diff.
+  pause                          Set the paused flag.
+  resume                         Clear the paused flag.
+  demo-seed                      Local only: found a village in a local file and simulate 72 hours
+                                 from fixtures with the fake model.
+        [--now <iso>]
+
+Options of every command that uses the database
+  --database local               The local file .data/modelora.db.
+  --database file:<path>         Another local file.
+  (not given)                    The database of TURSO_DATABASE_URL when it is set, otherwise the
+                                 local file. demo-seed never uses a remote database.
+
+Exit codes
+  0  done, nothing needs attention
+  1  a bug or a configuration error; nothing was written for the failing hour
+  2  done, but something needs the owner's attention

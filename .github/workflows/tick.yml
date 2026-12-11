@@ -1,0 +1,59 @@
+# The hourly run of the village (MODELORA.md 14.2): `pnpm job tick`.
+# When the repository variable MODELORA_PAUSED is `true` it runs `pnpm job tick --paused`, which
+# simulates nothing and only publishes the status `paused` (15.4).
+# Exit code 1 (a bug) and exit code 2 (the owner is needed) both fail the run, so GitHub tells
+# the owner (13.4). Scheduled runs can start late: the lead and the catch-up cover it.
+name: Tick
+
+on:
+  schedule:
+    - cron: '7 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One tick at a time, and a run in progress is never cancelled: a later run waits its turn.
+concurrency:
+  group: tick
+  cancel-in-progress: false
+
+jobs:
+  tick:
+    name: Tick
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Tick
+        if: vars.MODELORA_PAUSED != 'true'
+        run: pnpm job tick
+        env:
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+          HEALTHCHECK_URL: ${{ secrets.HEALTHCHECK_URL }}
+
+      # A paused tick asks no model and reads no feed, so it gets no key for either.
+      - name: Tick, paused
+        if: vars.MODELORA_PAUSED == 'true'
+        run: pnpm job tick --paused
+        env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}

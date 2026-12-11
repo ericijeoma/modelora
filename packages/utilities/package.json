@@ -1,0 +1,15 @@
+{
+  "name": "@modelora/utilities",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./random": "./src/random/index.ts"
+  },
+  "dependencies": {
+    "@modelora/contracts": "workspace:*",
+    "pino": "10.4.0",
+    "zod": "4.6.7"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "requestsPerModelPerDay": 90,
+  "tokensPerModelPerDay": 150000,
+  "tokensPerRequest": 6000,
+  "minSecondsBetweenRequests": 60,
+  "requestTimeoutSeconds": 30,
+  "charsPerToken": 3.5,
+  "exhaustedBeforeHourAlerts": 20
+}

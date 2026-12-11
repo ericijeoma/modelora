@@ -1,0 +1,19 @@
+{
+  "headlines": [
+    {
+      "id": "hackernews:9046",
+      "minute": 22,
+      "title": "A short note on working with Birch 1 this week (19.1)",
+      "domain": "notes1.example",
+      "points": 3,
+      "comments": 1,
+      "reading": {
+        "subject": "stoneyard.birch.1",
+        "house": "stoneyard",
+        "kind": "praise",
+        "valence": 0.4,
+        "summary": "Birch 1 is spoken of kindly for steady work."
+      }
+    }
+  ]
+}

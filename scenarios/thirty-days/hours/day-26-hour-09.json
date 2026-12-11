@@ -1,0 +1,49 @@
+{
+  "headlines": [
+    {
+      "id": "hackernews:9051",
+      "minute": 57,
+      "title": "Zephyr 1 is real: Farhold publishes its first model, coverage 0",
+      "domain": "press0.example",
+      "points": 10,
+      "comments": 3,
+      "reading": {
+        "subject": "farhold.zephyr.1",
+        "house": "farhold",
+        "kind": "praise",
+        "valence": 0.6,
+        "summary": "Zephyr 1 has come, just as the talk said it would."
+      }
+    },
+    {
+      "id": "hackernews:9052",
+      "minute": 4,
+      "title": "Zephyr 1 is real: Farhold publishes its first model, coverage 1",
+      "domain": "press1.example",
+      "points": 10,
+      "comments": 3,
+      "reading": {
+        "subject": "farhold.zephyr.1",
+        "house": "farhold",
+        "kind": "praise",
+        "valence": 0.6,
+        "summary": "Zephyr 1 has come, just as the talk said it would."
+      }
+    },
+    {
+      "id": "hackernews:9053",
+      "minute": 11,
+      "title": "Zephyr 1 is real: Farhold publishes its first model, coverage 2",
+      "domain": "press2.example",
+      "points": 10,
+      "comments": 3,
+      "reading": {
+        "subject": "farhold.zephyr.1",
+        "house": "farhold",
+        "kind": "praise",
+        "valence": 0.6,
+        "summary": "Zephyr 1 has come, just as the talk said it would."
+      }
+    }
+  ]
+}

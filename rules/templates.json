@@ -1,0 +1,985 @@
+{
+  "lines": {
+    "walk": {
+      "joy": [
+        "What a day to be out. Even the cobbles seem to be in a good humour.",
+        "I could walk to the gate and back twice and still not tire.",
+        "Good day to you, and to you, and to that fine old tree as well."
+      ],
+      "pride": [
+        "They nod when I pass now. I noticed it at the corner, and again by the well.",
+        "Let them look. I have earned every step of this street.",
+        "I walk a little taller since the news, and I do not mind who sees it."
+      ],
+      "envy": [
+        "Everyone on this road is talking about someone, and it is never me.",
+        "I only came out to clear my head. It has not worked.",
+        "Must that name be on every doorstep I pass?"
+      ],
+      "fear": [
+        "I keep to the lit side of the street these days.",
+        "Something is changing in this town. I can feel it under my feet.",
+        "I walk faster whenever I think about what comes next."
+      ],
+      "sadness": [
+        "I thought the air would help. It is the same street, only greyer.",
+        "I am not going anywhere. I simply could not sit still.",
+        "The road feels longer than it used to."
+      ],
+      "anger": [
+        "Do not speak to me. I am walking it off.",
+        "Three times round the square and I am still furious.",
+        "If I stop moving I shall say something I cannot take back."
+      ],
+      "shame": [
+        "I would rather take the back lanes today, if it is all the same to you.",
+        "I keep my eyes on the ground and hope nobody calls my name.",
+        "They all heard. I can tell by how kindly they look away."
+      ],
+      "grief": [
+        "We used to walk this way together.",
+        "My feet brought me here before I knew where I was going.",
+        "Every corner of this town still has them in it."
+      ],
+      "neutral": [
+        "Just stretching my legs before the next thing.",
+        "The street is quiet enough. I will go the long way round.",
+        "Nothing to report. A walk is a walk.",
+        "Lovely light this afternoon. I nearly stopped to look.",
+        "I will cut through the square. It is quicker."
+      ]
+    },
+    "arrive": {
+      "joy": [
+        "So this is the place. It is even prettier than the stories.",
+        "I am here at last. Somebody pinch me.",
+        "Hello, hello. I have been looking forward to this for a long while."
+      ],
+      "pride": [
+        "I believe you were expecting me.",
+        "Yes, that is my name on the notice. I travelled a long way to see it there.",
+        "I arrive with a reputation, and I intend to keep it."
+      ],
+      "envy": [
+        "Quite a welcome. I wonder who had a grander one.",
+        "So that is the famous square. Smaller than I was told.",
+        "I see others got here before me and took the best rooms."
+      ],
+      "fear": [
+        "Is it always this crowded? I had hoped to slip in quietly.",
+        "I do not know a soul here. Not one.",
+        "What if they decide I am not what they ordered?"
+      ],
+      "sadness": [
+        "I left a good deal behind to come here.",
+        "It is a fine town. I only wish I felt like seeing it.",
+        "New gate, new street, same heavy bag."
+      ],
+      "anger": [
+        "I was told there would be someone to meet me at the gate.",
+        "Nobody mentioned the mud. Or the toll. Or the stares.",
+        "I did not come all this way to be looked up and down."
+      ],
+      "shame": [
+        "Please do not make a fuss. I would rather not be noticed just yet.",
+        "I am sorry to turn up like this. It is not how I planned it.",
+        "I know what they said about me on the road. Some of it was fair."
+      ],
+      "grief": [
+        "I had hoped to arrive with someone who could not make the journey.",
+        "They would have loved this gate.",
+        "I am here. One of us had to be."
+      ],
+      "neutral": [
+        "Is this the gate? Good. Then I have arrived.",
+        "One bag, one name, and a letter of introduction.",
+        "Which way to the square, if you please?"
+      ]
+    },
+    "depart": {
+      "joy": [
+        "I am off, and glad of it. The road is calling.",
+        "Wish me luck. I think it will be a good journey.",
+        "Do not look so glum. I leave with a light heart."
+      ],
+      "pride": [
+        "I leave this town better than I found it.",
+        "They will remember my name here. I made sure of that.",
+        "I go with my head up."
+      ],
+      "envy": [
+        "Enjoy the square. I hear it belongs to someone else now.",
+        "I am leaving the field to the favourites, as everyone wished.",
+        "No, do not get up. I can see you are all busy admiring others."
+      ],
+      "fear": [
+        "I think it is wiser to go before things get worse.",
+        "I will sleep better a few miles from here.",
+        "Do not ask where I am headed. I have not dared decide."
+      ],
+      "sadness": [
+        "There is not much left for me here.",
+        "I had hoped to stay longer.",
+        "Look after the place. I shall miss it more than it misses me."
+      ],
+      "anger": [
+        "I have had quite enough of this town.",
+        "Keep your square and your gossip. I am going.",
+        "Do not hold the gate. I can manage it myself."
+      ],
+      "shame": [
+        "It is better for everyone if I go quietly.",
+        "I would rather not say goodbye. I have not earned one.",
+        "I am leaving by the side path. Fewer faces."
+      ],
+      "grief": [
+        "I cannot stay where they are not.",
+        "This town is too full of them. I have to go.",
+        "I will come back when the street stops hurting."
+      ],
+      "neutral": [
+        "Time I was moving along.",
+        "My bag is packed. That is all there is to it.",
+        "Goodbye for now. The road is long."
+      ]
+    },
+    "work": {
+      "joy": [
+        "Look at that. Finished before noon and I am still whistling.",
+        "Busy hands, full purse, good company. I have no complaints.",
+        "Come in, come in. It is a fine day for an honest job."
+      ],
+      "pride": [
+        "You will not find better work on this street. Ask anyone.",
+        "I made this, and I am not shy to say it is good.",
+        "They come from the far quarter for my work now."
+      ],
+      "envy": [
+        "My door is open and their queue runs past it.",
+        "I do the same work, you know. Just as well. Nobody seems to notice.",
+        "Another customer asking the way to someone else's bench."
+      ],
+      "fear": [
+        "If the customers stop coming, I do not know what I shall do.",
+        "I will work late again. I cannot afford a slow week.",
+        "Keep your head down and your prices fair, that is what I tell myself."
+      ],
+      "sadness": [
+        "The work gets done. I cannot say my heart is in it.",
+        "I keep losing my place. Forgive me.",
+        "It used to feel like more than this."
+      ],
+      "anger": [
+        "Do not hover. I work faster without an audience.",
+        "I will finish it, but I will not smile about it.",
+        "Bang the hammer hard enough and you stop hearing the gossip."
+      ],
+      "shame": [
+        "I would rather stay at the bench where nobody has to look at me.",
+        "I shall make up for it with good work. It is all I have.",
+        "Let me just get on. Please."
+      ],
+      "grief": [
+        "They kept the stool next to mine. I cannot move it.",
+        "My hands remember the work. The rest of me is elsewhere.",
+        "I came in today because I did not know what else to do."
+      ],
+      "neutral": [
+        "Another day, another order.",
+        "That is this one done. Next.",
+        "Steady work. No trouble.",
+        "Hand me that, {partner}, would you? Thank you.",
+        "If I finish this before dark I will call it a good day.",
+        "Mind the step. I have not swept yet."
+      ]
+    },
+    "build": {
+      "joy": [
+        "Up she goes. I love the smell of fresh timber.",
+        "One more beam and we can see the shape of it.",
+        "There is nothing so cheerful as a wall that was not there yesterday."
+      ],
+      "pride": [
+        "This corner is mine. See how true the line is.",
+        "They will be standing in this doorway for a hundred years.",
+        "When it is finished, remember who raised the frame."
+      ],
+      "envy": [
+        "A fine new hall for someone. Not for me, naturally.",
+        "I build the houses. Others get to move into them.",
+        "Funny how quickly the favoured ones get a roof."
+      ],
+      "fear": [
+        "Mind the scaffold. I do not trust that rope.",
+        "If this is not done before the weather turns, we are in trouble.",
+        "I keep checking the joints. Something does not feel right."
+      ],
+      "sadness": [
+        "We are building it. I only wish I cared who for.",
+        "Pass me the mallet. No, never mind, I have it.",
+        "Another wall. It all goes up the same."
+      ],
+      "anger": [
+        "Hold it straight. Straight. Is that so much to ask?",
+        "I said two nails, not one and a prayer.",
+        "I will drive this peg through the beam if anyone corrects me again."
+      ],
+      "shame": [
+        "The last one I built leaned. I am being careful this time.",
+        "Do not praise it yet. Wait and see if it stands.",
+        "I am only carrying planks today. I have lost the right to measure."
+      ],
+      "grief": [
+        "They drew the plans for this one. I am only finishing them.",
+        "Every beam I lift, I think of who should be here to see it.",
+        "I will build it properly. It is the last thing I can do for them."
+      ],
+      "neutral": [
+        "Timber here, stone there. We will be done by evening.",
+        "Measure twice and cut once.",
+        "Another stage finished. On to the next."
+      ]
+    },
+    "trade": {
+      "joy": [
+        "A fair price and a smile. I call that a good bargain.",
+        "Take two. I am feeling generous today.",
+        "The market is singing this morning, and so is my purse."
+      ],
+      "pride": [
+        "Only the best on this stall, and everyone knows it.",
+        "I do not haggle. My goods speak for themselves.",
+        "You came to the right stall. Most people do."
+      ],
+      "envy": [
+        "They are undercutting me again, and the crowd loves it.",
+        "Their stall has a queue. Mine has a breeze.",
+        "What do they sell over there that I do not?"
+      ],
+      "fear": [
+        "If prices fall any further I shall be trading at a loss.",
+        "Buy today, please. I cannot promise tomorrow.",
+        "I counted the coins three times and it still came out short."
+      ],
+      "sadness": [
+        "Take it for what you like. I have not the heart to bargain.",
+        "A slow day. They are all slow days lately.",
+        "Business is business, I suppose."
+      ],
+      "anger": [
+        "That is the price. Take it or walk on.",
+        "Do not insult me with an offer like that.",
+        "I have had enough of hagglers for one morning."
+      ],
+      "shame": [
+        "I will give you a discount. It is the least I can do, after everything.",
+        "I would understand if you bought elsewhere.",
+        "Please do not mention what happened. Just take your change."
+      ],
+      "grief": [
+        "They always ran the stall on market day. I keep looking for them.",
+        "Half price. I do not want to carry it home alone.",
+        "I am only here because they would have wanted the stall open."
+      ],
+      "neutral": [
+        "What will it be today?",
+        "Fresh in this morning. A fair price.",
+        "Coin for goods, goods for coin.",
+        "Two of those, and I will throw in the small one for free.",
+        "You have a good eye, {partner}. That is the best of the lot.",
+        "If it does not last the winter, bring it back and I will mend it."
+      ]
+    },
+    "talk": {
+      "joy": [
+        "You will never guess what happened. Sit down, sit down.",
+        "I have not laughed so much in weeks, {partner}.",
+        "It is good to see you. Everything looks brighter today."
+      ],
+      "pride": [
+        "I do not like to boast, {partner}, but you may have heard.",
+        "Between us, I think it went rather well.",
+        "People keep stopping me to say so. I am almost used to it."
+      ],
+      "envy": [
+        "Oh, I heard. The whole town heard. How nice for them.",
+        "Tell me, {partner}, what is it they have that I lack?",
+        "I am pleased for them. Truly. Ask me again tomorrow."
+      ],
+      "fear": [
+        "Have you heard anything, {partner}? Anything at all?",
+        "Keep your voice down. I do not know who is listening.",
+        "I do not like the way things are heading."
+      ],
+      "sadness": [
+        "I am well enough, {partner}. Do not look at me like that.",
+        "I am sorry. I am poor company today.",
+        "Thank you for sitting with me. I did not want to be alone."
+      ],
+      "anger": [
+        "Do you know what they said to me, {partner}? To my face?",
+        "I am not shouting. I am being clear.",
+        "Do not tell me to calm down."
+      ],
+      "shame": [
+        "I owe you an apology, {partner}.",
+        "I would rather talk about anything else, if you do not mind.",
+        "You must think very little of me."
+      ],
+      "grief": [
+        "I keep wanting to tell them things, {partner}.",
+        "Say their name. I like to hear it.",
+        "Talk to me about something ordinary. The weather. Anything."
+      ],
+      "neutral": [
+        "Good day, {partner}. What news?",
+        "Much the same as ever. And you?",
+        "So they say, {partner}. So they say.",
+        "Morning, {partner}. Did you sleep at all? The wind was something last night.",
+        "I keep meaning to ask: are you still helping out at the {place}?",
+        "You look like someone with a story to tell, {partner}. Go on.",
+        "Have you tried the bread from the market this week? Better than last.",
+        "I heard the lamps on the main street will be mended before the frost.",
+        "Funny, I was just thinking about you, {partner}.",
+        "Come and sit a minute. My feet are done for the day.",
+        "Is it me, or is the square busier than usual today?",
+        "Tell me something good, {partner}. I could use it."
+      ]
+    },
+    "argue": {
+      "joy": [
+        "I am in too good a mood to lose this argument, {partner}.",
+        "You are wrong, and I say it with love.",
+        "Go on, make your case. I shall enjoy taking it apart."
+      ],
+      "pride": [
+        "I think you will find I know rather more about it than you, {partner}.",
+        "I will not be lectured by someone with half my record.",
+        "Check the notice board. Then come back and argue."
+      ],
+      "envy": [
+        "Of course you take their side. Everyone does.",
+        "It is easy to be gracious when the whole town adores you.",
+        "You only say that because it was handed to you."
+      ],
+      "fear": [
+        "Do not push me, {partner}. Not today.",
+        "If you tell anyone I said this, we are both finished.",
+        "I am not arguing. I am warning you."
+      ],
+      "sadness": [
+        "I have not the strength to fight with you, {partner}.",
+        "Fine. Have it your way. You usually do.",
+        "Is this really what we have come to?"
+      ],
+      "anger": [
+        "That is a lie, {partner}, and you know it.",
+        "Say that again. Go on.",
+        "I have swallowed this long enough."
+      ],
+      "shame": [
+        "You are right to be cross. But let me speak.",
+        "I know what I did. You need not list it.",
+        "Shout if you must. I probably deserve it."
+      ],
+      "grief": [
+        "Do not dare tell me how to mourn, {partner}.",
+        "You were not there. You do not get a say.",
+        "Leave their name out of this."
+      ],
+      "neutral": [
+        "I do not agree, {partner}, and that is that.",
+        "We shall have to differ.",
+        "You have your view. I have mine."
+      ]
+    },
+    "study": {
+      "joy": [
+        "Listen to this. No, really, listen. It is wonderful.",
+        "Every page opens a window. I could stay here all day.",
+        "I have just understood something, and I want to tell everyone."
+      ],
+      "pride": [
+        "I have read every volume on this shelf. Twice.",
+        "Few people could follow this chapter. I am one of them.",
+        "When I am finished, they will come to me with their questions."
+      ],
+      "envy": [
+        "They learned it in a week, so I am told. I have been at it a month.",
+        "Someone has already borrowed the book I wanted. I can guess who.",
+        "I will know more than them by spring. See if I do not."
+      ],
+      "fear": [
+        "If I do not learn this soon, I shall be left behind.",
+        "There is so much I do not know, and so little time.",
+        "I read the same line over and over. It will not go in."
+      ],
+      "sadness": [
+        "The words swim. I shall try again tomorrow.",
+        "I came here for the quiet more than the books.",
+        "I used to love this. I am waiting for it to come back."
+      ],
+      "anger": [
+        "Who wrote this nonsense?",
+        "I will read it again, and it will still be wrong.",
+        "Quiet. Some of us are trying to think."
+      ],
+      "shame": [
+        "I ought to have known this already.",
+        "I am starting again from the first page. Do not ask why.",
+        "Let me learn it properly this time."
+      ],
+      "grief": [
+        "This was their favourite book. Their marks are still in the margin.",
+        "I read to keep from thinking.",
+        "They would have explained this part to me."
+      ],
+      "neutral": [
+        "One more chapter, then I am done.",
+        "Let me make a note of that.",
+        "So that is how it works.",
+        "Listen to this, {partner}. It is better than I expected.",
+        "I have read this page three times and it still surprises me."
+      ]
+    },
+    "perform": {
+      "joy": [
+        "This next one is for everybody. Sing if you know it.",
+        "What a crowd. I could play until morning.",
+        "One more. You have been too kind to stop now."
+      ],
+      "pride": [
+        "You may have heard this one. I wrote it.",
+        "They asked for me by name tonight.",
+        "Watch closely. Nobody else in town can do this part."
+      ],
+      "envy": [
+        "I see you all saved your cheers for the last act.",
+        "I can do everything they do. Listen.",
+        "A small crowd. The other stage must be busy."
+      ],
+      "fear": [
+        "My hands are shaking. Do not look at my hands.",
+        "If I miss the note, be merciful.",
+        "I have never seen the square so full. I wish I had not looked."
+      ],
+      "sadness": [
+        "A slow one tonight, if you will bear with me.",
+        "I do not have a merry tune in me. Here is an honest one.",
+        "Forgive the voice. It has been a long week."
+      ],
+      "anger": [
+        "I will play it loud, and you will listen.",
+        "This one is about someone here. They know who.",
+        "Stamp your feet. I feel like making a noise."
+      ],
+      "shame": [
+        "I have no right to this stage, but here I am.",
+        "Be gentle with me. It did not go well last time.",
+        "I will keep it short."
+      ],
+      "grief": [
+        "I wrote this for someone who cannot hear it.",
+        "This was their song. Sing it with me.",
+        "I will try to get to the end. I may not."
+      ],
+      "neutral": [
+        "Here is a tune to pass the time.",
+        "A song, then, since you are all here.",
+        "One piece, and then I must be going."
+      ]
+    },
+    "rest": {
+      "joy": [
+        "What a good day. I shall sleep like a stone.",
+        "Five minutes with my feet up. I have earned them.",
+        "I am too content to do anything at all."
+      ],
+      "pride": [
+        "A day well spent. Let them match that.",
+        "I can rest easy. My work speaks for me.",
+        "I will sit here where people can find me, should they wish to say well done."
+      ],
+      "envy": [
+        "I am resting. I am not sulking. There is a difference.",
+        "Let them have their evening of glory. I am going to bed.",
+        "I close my eyes and still hear them cheering somebody else."
+      ],
+      "fear": [
+        "I only want to shut the door for a while.",
+        "I will lie down, though I doubt I shall sleep.",
+        "Wake me if anything happens. Anything at all."
+      ],
+      "sadness": [
+        "I am tired in a way sleep does not mend.",
+        "Let me be a little while.",
+        "I think I will just sit here."
+      ],
+      "anger": [
+        "I am sitting down before I break something.",
+        "Do not talk to me until I have rested.",
+        "A closed door and an hour of peace. That is all I ask."
+      ],
+      "shame": [
+        "I would sooner not be seen today.",
+        "Let me keep to my room a while.",
+        "I will come out when they have found something else to talk about."
+      ],
+      "grief": [
+        "The house is so quiet now.",
+        "I cannot sleep on their side of the room.",
+        "Leave the lamp. I am not ready for the dark."
+      ],
+      "neutral": [
+        "A short rest, and then back to it.",
+        "Time to put my feet up.",
+        "That is enough for one day.",
+        "Just five minutes. Wake me if anything happens.",
+        "The {place} is the best place in town to sit and think."
+      ]
+    },
+    "celebrate": {
+      "joy": [
+        "Raise your cups. This is a day to remember.",
+        "Music, please. I mean to dance until the lanterns go out.",
+        "To all of us, and to this good town."
+      ],
+      "pride": [
+        "A toast, if I may. To a job very well done.",
+        "I knew this day would come. Did I not say so?",
+        "Yes, yes, thank you. It was nothing. It was not nothing."
+      ],
+      "envy": [
+        "Lovely party. Is it always for the same people?",
+        "I will raise a cup. A small one.",
+        "Cheer away. Some of us remember when nobody knew their name."
+      ],
+      "fear": [
+        "I am glad of the noise. It keeps my thoughts quiet.",
+        "Let us enjoy tonight. Who knows about tomorrow.",
+        "I will stay near the door, if you do not mind."
+      ],
+      "sadness": [
+        "I came. I said I would. Do not ask me to dance.",
+        "It is a lovely evening. I wish I could feel it.",
+        "Go on without me. I will watch."
+      ],
+      "anger": [
+        "I will drink to it, but I will not pretend I am pleased.",
+        "Some celebration. Half the town was not asked.",
+        "Pour it and stop grinning at me."
+      ],
+      "shame": [
+        "I do not think I should be here.",
+        "I will stand at the back. It is their night.",
+        "It is kind of you to include me, after everything."
+      ],
+      "grief": [
+        "They loved a feast. I am here for both of us.",
+        "I keep turning to say something to them.",
+        "To absent friends."
+      ],
+      "neutral": [
+        "To your health.",
+        "A fine gathering.",
+        "One cup, and then home."
+      ]
+    },
+    "mourn": {
+      "joy": [
+        "They would want us to remember the good days. There were so many.",
+        "I am smiling because they always made me smile.",
+        "What a life. I am glad I saw some of it."
+      ],
+      "pride": [
+        "They taught me everything I know. I will carry it properly.",
+        "This town stands a little straighter because of them.",
+        "I was proud to call them a friend."
+      ],
+      "envy": [
+        "Everyone has a story about them. I never got one of my own.",
+        "They had so many friends. I was only one of the crowd.",
+        "Even now, the whole town comes out for them."
+      ],
+      "fear": [
+        "If it can happen to them, it can happen to any of us.",
+        "Who will look after things now?",
+        "I do not like to think who is next."
+      ],
+      "sadness": [
+        "I do not know what to say. I only wanted to be here.",
+        "It does not seem real.",
+        "The town is quieter already."
+      ],
+      "anger": [
+        "It is not right. They had years left in them.",
+        "Somebody should have done something.",
+        "Do not tell me it was their time."
+      ],
+      "shame": [
+        "I never thanked them. Not properly.",
+        "The last thing I said to them was unkind.",
+        "I should have visited more."
+      ],
+      "grief": [
+        "I cannot believe they are gone.",
+        "Rest now. We will keep your place.",
+        "I will come back tomorrow. And the day after."
+      ],
+      "neutral": [
+        "We are here to pay our respects.",
+        "A quiet moment, if you please.",
+        "They will be remembered."
+      ]
+    },
+    "protest": {
+      "joy": [
+        "We are many, and we are in good voice. They will have to listen.",
+        "Look how many came. I knew this town had a heart.",
+        "Stand with us. It is a fine day to be heard."
+      ],
+      "pride": [
+        "I speak for more than myself today.",
+        "Mark my words. They will remember who stood in this square.",
+        "I have earned the right to be heard, and I am using it."
+      ],
+      "envy": [
+        "Some get everything in this town. The rest of us get the bill.",
+        "Why should the favourites have it all their own way?",
+        "We built this place too. Where is our share?"
+      ],
+      "fear": [
+        "If we say nothing, it only gets worse.",
+        "I am frightened, and that is exactly why I am here.",
+        "Stay close together. Do not let them single you out."
+      ],
+      "sadness": [
+        "I never wanted to be out here with a sign.",
+        "We asked nicely for long enough.",
+        "It should not have come to this."
+      ],
+      "anger": [
+        "Enough. Enough.",
+        "We will not be moved, and we will not be quiet.",
+        "Open the hall and face us."
+      ],
+      "shame": [
+        "I ought to have spoken sooner. I am speaking now.",
+        "I was part of the problem. Let me be part of this.",
+        "I do not ask you to forgive me. Only to listen."
+      ],
+      "grief": [
+        "This is for them. It would not have happened if anyone had listened.",
+        "I am here because they cannot be.",
+        "Say their name, so the hall can hear it."
+      ],
+      "neutral": [
+        "We have a complaint, and we mean to make it.",
+        "Let the hall hear us.",
+        "We will stand here until someone comes out."
+      ]
+    },
+    "compete": {
+      "joy": [
+        "May the best one win. I rather think it is me, {partner}.",
+        "What fun. Shall we go again after this?",
+        "Win or lose, I have not enjoyed anything so much in ages."
+      ],
+      "pride": [
+        "You are good, {partner}. I am better.",
+        "I do not lose on this stage.",
+        "Watch and learn."
+      ],
+      "envy": [
+        "You have had your turn in the sun, {partner}.",
+        "Let us see how the favourite does without a cheering crowd.",
+        "I have waited a long time to stand beside you up here."
+      ],
+      "fear": [
+        "I only hope I do not make a fool of myself.",
+        "Go easy on me, {partner}.",
+        "My knees are knocking. Can you hear them?"
+      ],
+      "sadness": [
+        "I am not sure I have it in me today.",
+        "Let us get it over with.",
+        "You will win. You usually do."
+      ],
+      "anger": [
+        "No mercy today, {partner}.",
+        "I am going to enjoy this.",
+        "You talked too much. Now show me."
+      ],
+      "shame": [
+        "I lost the last one. I remember.",
+        "I should not be up here, but I have to try.",
+        "If I win, it will not undo it. I know that."
+      ],
+      "grief": [
+        "They always beat me at this. I am playing for them now.",
+        "This was our game.",
+        "One more round, for an old friend."
+      ],
+      "neutral": [
+        "Ready when you are, {partner}.",
+        "The usual rules.",
+        "Let us begin."
+      ]
+    },
+    "visit": {
+      "joy": [
+        "I brought cake, {partner}. I could not wait to tell you my news.",
+        "Surprise. I was passing and could not resist.",
+        "Your door is always the cheeriest in the street."
+      ],
+      "pride": [
+        "I thought you should hear it from me first, {partner}.",
+        "I came to share the good news in person.",
+        "You may congratulate me now."
+      ],
+      "envy": [
+        "I see you have new curtains, {partner}. How nice to be able to.",
+        "Everyone visits you. I thought I would see why.",
+        "No, no, it is a lovely house. Very grand."
+      ],
+      "fear": [
+        "May I come in, {partner}? I did not want to be on my own.",
+        "Have you heard anything? I had to ask someone.",
+        "Bolt the door behind me, would you."
+      ],
+      "sadness": [
+        "I did not know where else to go, {partner}.",
+        "I will not stay long. I only needed a friendly face.",
+        "May I just sit with you a while?"
+      ],
+      "anger": [
+        "We need to talk, {partner}. Now.",
+        "I will say my piece and then I will leave.",
+        "No, I will not sit down."
+      ],
+      "shame": [
+        "I came to say I am sorry, {partner}.",
+        "I would understand if you shut the door.",
+        "I should have come sooner."
+      ],
+      "grief": [
+        "I brought something of theirs, {partner}. I thought you should have it.",
+        "I did not want you to be alone today.",
+        "We do not have to talk. I will just sit."
+      ],
+      "neutral": [
+        "I was passing, {partner}, and thought I would look in.",
+        "How are you keeping?",
+        "I brought you a little something.",
+        "Is this a good time, {partner}? I can come back later.",
+        "I will not stay long. I only wanted to see how you were.",
+        "You have done something new with this place. I like it."
+      ]
+    }
+  },
+  "captions": {
+    "walk": [
+      "{actor} walks through {place}.",
+      "{actor} takes a turn around {place}."
+    ],
+    "arrive": [
+      "{actor} arrives at {place}.",
+      "{actor} comes in through {place} with one bag."
+    ],
+    "depart": [
+      "{actor} leaves by {place}.",
+      "{actor} sets off from {place}."
+    ],
+    "work": [
+      "{actor} is at work in {place}.",
+      "{actor} serves customers at {place}."
+    ],
+    "build": [
+      "{actor} is building at {place}.",
+      "{actor} raises timber at {place}."
+    ],
+    "trade": [
+      "{actor} trades at {place}.",
+      "{actor} strikes a bargain at {place}."
+    ],
+    "talk": [
+      "{actor} talks with {partner} at {place}.",
+      "{actor} and {partner} share news at {place}."
+    ],
+    "argue": [
+      "{actor} argues with {partner} at {place}.",
+      "{actor} and {partner} exchange sharp words at {place}."
+    ],
+    "study": [
+      "{actor} studies at {place}.",
+      "{actor} reads quietly at {place}."
+    ],
+    "perform": [
+      "{actor} performs at {place}.",
+      "{actor} plays for the crowd at {place}."
+    ],
+    "rest": [
+      "{actor} rests at {place}.",
+      "{actor} takes a quiet hour at {place}."
+    ],
+    "celebrate": [
+      "{actor} celebrates at {place}.",
+      "{actor} raises a cup at {place}."
+    ],
+    "mourn": [
+      "{actor} mourns at {place}.",
+      "{actor} stands in silence at {place}."
+    ],
+    "protest": [
+      "{actor} protests at {place}.",
+      "{actor} joins the crowd at {place}."
+    ],
+    "compete": [
+      "{actor} competes with {partner} at {place}.",
+      "{actor} faces {partner} at {place}."
+    ],
+    "visit": [
+      "{actor} visits {partner} at {place}.",
+      "{actor} calls on {partner} at {place}."
+    ]
+  },
+  "causes": {
+    "birth": "A newcomer, {subject}, has arrived in the village.",
+    "heir_born": "An heir, {subject}, has been born into the house of {house}.",
+    "update": "{subject} has come back from study, improved.",
+    "feature_gained": "{subject} has gained a new faculty and shown it in public.",
+    "feature_lost": "{subject} has lost a faculty.",
+    "price_cut": "{subject} has cut prices, and customers are shifting.",
+    "price_rise": "{subject} has raised prices.",
+    "death": "{subject} has died.",
+    "praise": "The town is full of praise for {subject}. Word is that {summary}",
+    "criticism": "{subject} has been publicly embarrassed. Word is that {summary}",
+    "contest_win": "{subject} has won a public contest. Word is that {summary}",
+    "contest_loss": "{subject} has lost a public contest. Word is that {summary}",
+    "feature_announced": "Word is spreading that {subject} will soon learn something new.",
+    "retirement_announced": "{subject} has fallen ill, and it is known they will not recover.",
+    "outage": "{subject} is under the weather today.",
+    "house_good_news": "The fortunes of the house of {house} have risen. Word is that {summary}",
+    "house_bad_news": "The fortunes of the house of {house} have fallen. Word is that {summary}",
+    "alliance": "Two houses are sharing a feast. Word is that {summary}",
+    "rumor": "A notice has appeared with a rumour. It says that {summary}",
+    "other": "There is talk around town. Word is that {summary}"
+  },
+  "ticker": {
+    "citizen.arrived": "{subject} arrived at the gate.",
+    "citizen.heir_born": "An heir, {subject}, was born into the house of {house}.",
+    "citizen.updated": "{subject} came back from study, improved.",
+    "citizen.ability_gained": "{subject} gained a new faculty.",
+    "citizen.ability_lost": "{subject} lost a faculty.",
+    "citizen.fell_ill": "{subject} fell ill.",
+    "citizen.recovered": "{subject} is well again.",
+    "citizen.died": "{subject} died. The funeral is tomorrow at three.",
+    "citizen.job_changed": "{subject} took up new work.",
+    "house.founded": "A new house, {house}, was founded.",
+    "house.standing_changed": "The standing of the house of {house} changed.",
+    "place.construction_advanced": "Building work moved on at {place}.",
+    "rumor.started": "A rumour appeared on the notice board.",
+    "rumor.resolved": "A rumour proved true: {subject} is real, and here.",
+    "rumor.faded": "An old rumour was taken down from the notice board.",
+    "storyline.opened": "A new story began around {subject}.",
+    "storyline.closed": "A story around {subject} came to its end.",
+    "election.called": "An election was called. {count} candidates stand.",
+    "election.decided": "{subject} was elected mayor.",
+    "calendar.event_started": "{name} began at {place}.",
+    "weather.changed": "The weather turned: {name}.",
+    "town.mood_changed": "The mood of the town turned {name}.",
+    "world.time_skipped": "The village slept for {count} hours and has woken.",
+    "registry.moved_to_outskirts": "{subject} moved out to the outskirts."
+  },
+  "features": {
+    "knows": "{subject} finished their schooling and can hold their own in any conversation.",
+    "learns": "{subject} was seen reading the notice board and asking questions at the library.",
+    "sees": "{subject} can now read the signs and judge a painting by eye.",
+    "speaks": "{subject} spoke up in public for the first time, and sang a little too.",
+    "makes": "{subject} set up an easel and made something new.",
+    "acts": "{subject} picked up the tools in the workshop and put them to use.",
+    "thinks": "{subject} took a long walk before answering, and answered well.",
+    "remembers": "{subject} began keeping a diary and forgets nothing now.",
+    "collaborates": "{subject} took on apprentices and now leads a crew."
+  },
+  "memories": {
+    "witnessed": "Saw for themselves: {summary}",
+    "heard": "Heard from {partner}: {summary}",
+    "lived": "It happened to them: {summary}",
+    "encounter": "Spent time with {partner} at {place}.",
+    "summary": "A blur of {count} older memories, mostly about {subject}."
+  },
+  "episode": {
+    "titles": [
+      "Day {day} in Modelora",
+      "The day the town talked of {subject}",
+      "A quiet day in Modelora",
+      "What happened on day {day}"
+    ],
+    "quietSummary": "Day {day} passed quietly in Modelora. The villagers kept to their work. The market opened and closed as usual. Neighbours traded small talk and smaller favours. By nightfall the lanterns were lit and the town slept.",
+    "summaryLead": "On day {day}, {count} things worth telling happened in Modelora.",
+    "cliffhangers": {
+      "newcomer": [
+        "{subject} has unpacked, but has the town made room?"
+      ],
+      "rivalry": [
+        "{subject} is counting customers again tonight. How long before words become more than words?"
+      ],
+      "feud": [
+        "The quarrel around {subject} is not over, and both sides know it."
+      ],
+      "illness": [
+        "{subject} is no better tonight, and the whole town is watching the infirmary window."
+      ],
+      "ambition": [
+        "{subject} wants something badly. Tomorrow may show how badly."
+      ],
+      "election": [
+        "The votes are not yet counted, and {subject} is not sleeping."
+      ],
+      "rumor": [
+        "The notice is still on the board. Is there any truth in what it says about {subject}?"
+      ],
+      "mentorship": [
+        "{subject} has a great deal still to learn, and a teacher who may not wait."
+      ],
+      "decline": [
+        "{subject} was the talk of the town once. Can a name be won back?"
+      ],
+      "festival": [
+        "The banners are still up. What will the morning after bring?"
+      ],
+      "mourning": [
+        "The town has lost {subject}, and nobody yet knows what will change."
+      ]
+    },
+    "quietCliffhanger": [
+      "All is calm tonight. It rarely stays that way.",
+      "Nothing stirred today. Tomorrow has yet to decide."
+    ]
+  },
+  "biography": {
+    "arrived": "{name} came to Modelora through the gate on day {day} and joined the house of {house}.",
+    "heir": "{name} was born into the house of {house} on day {day}, heir to {subject}.",
+    "job": "They earn their living at {place}.",
+    "ambition": {
+      "become_mayor": "They mean to be mayor one day.",
+      "master_the_craft": "They want nothing more than to master their craft.",
+      "outdo_a_rival": "They are set on outdoing {subject}.",
+      "be_loved": "More than anything, they want to be loved.",
+      "see_everything": "They want to see everything there is to see.",
+      "restore_the_house": "They have sworn to restore the house of {house}."
+    },
+    "relationship": {
+      "stranger": "They have heard of {subject}, no more.",
+      "acquaintance": "They know {subject} to nod to.",
+      "friend": "They count {subject} as a friend.",
+      "close_friend": "They are very close to {subject}.",
+      "rival": "They see {subject} as a rival.",
+      "enemy": "They cannot stand {subject}.",
+      "kin": "They and {subject} are of one house.",
+      "mentor": "They look up to {subject} as a mentor.",
+      "apprentice": "They have taken {subject} under their wing."
+    }
+  }
+}

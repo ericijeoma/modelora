@@ -1,0 +1,12 @@
+{
+  "catalog": {
+    "change": [
+      {
+        "id": "windmere/heron-1",
+        "supportedParameters": [
+          "web_fetch"
+        ]
+      }
+    ]
+  }
+}

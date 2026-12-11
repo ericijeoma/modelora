@@ -1,0 +1,28 @@
+PREF.md
+.env
+MODELORA.md
+
+# Agent working ledger (companion of PREF.md, kept private like it)
+PREF_LOG.md
+
+# Secrets: every env file except the names-only example
+.env.*
+!.env.example
+
+# Dependencies and build output
+node_modules/
+dist/
+*.tsbuildinfo
+.vercel/
+
+# Local data, test and tool output
+.data/
+coverage/
+reports/
+.stryker-tmp/
+test-results/
+playwright-report/
+.selftest-tmp/
+.tools/
+*.log
+continue.md

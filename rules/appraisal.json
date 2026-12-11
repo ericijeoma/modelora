@@ -1,0 +1,59 @@
+{
+  "intensityScale": 10,
+  "hearing": {
+    "witnessed": 1,
+    "heard": 0.7
+  },
+  "sameHouseBonus": 40,
+  "indifferenceBelow": 3,
+  "selfGood": {
+    "joy": 0.6,
+    "pride": 0.6
+  },
+  "selfBad": {
+    "sadness": 0.6,
+    "shame": 0.4
+  },
+  "likedGood": {
+    "joy": 0.4
+  },
+  "rivalGood": {
+    "envy": 0.5,
+    "envyBase": 0.3,
+    "envySameJob": 0.7,
+    "rivalry": 0.3,
+    "neuroticismBase": 0.5,
+    "agreeablenessDamping": 0.5,
+    "fear": 0.3
+  },
+  "likedBad": {
+    "sadness": 0.4,
+    "agreeablenessBase": 0.5
+  },
+  "dislikedBad": {
+    "joy": 0.2
+  },
+  "houseBad": {
+    "fear": 1.2
+  },
+  "death": {
+    "grief": 100,
+    "sadness": 30
+  },
+  "halfLifeHours": {
+    "joy": 24,
+    "pride": 48,
+    "envy": 72,
+    "fear": 36,
+    "sadness": 72,
+    "anger": 48,
+    "shame": 72,
+    "grief": 240
+  },
+  "anger": {
+    "arguedWith": 12,
+    "insultedInGossip": 8,
+    "lostContest": 15,
+    "affinityLoss": 6
+  }
+}

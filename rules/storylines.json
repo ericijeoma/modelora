@@ -1,0 +1,281 @@
+{
+  "types": {
+    "newcomer": {
+      "stages": [
+        {
+          "name": "arrival",
+          "minHours": 1,
+          "advanceAtTension": null
+        },
+        {
+          "name": "introductions",
+          "minHours": 6,
+          "advanceAtTension": null
+        },
+        {
+          "name": "first_work",
+          "minHours": 24,
+          "advanceAtTension": null
+        },
+        {
+          "name": "settled",
+          "minHours": 48,
+          "advanceAtTension": null
+        }
+      ],
+      "openTension": 40,
+      "gainPerEvent": 6,
+      "closeAtTension": null,
+      "opensWhen": {}
+    },
+    "rivalry": {
+      "stages": [
+        {
+          "name": "noticing",
+          "minHours": 24,
+          "advanceAtTension": 55
+        },
+        {
+          "name": "competing",
+          "minHours": 48,
+          "advanceAtTension": 75
+        },
+        {
+          "name": "showdown",
+          "minHours": 24,
+          "advanceAtTension": null
+        }
+      ],
+      "openTension": 35,
+      "gainPerEvent": 8,
+      "closeAtTension": 10,
+      "opensWhen": {
+        "fameGap": 10,
+        "affinityBelow": 10
+      }
+    },
+    "feud": {
+      "stages": [
+        {
+          "name": "quarrel",
+          "minHours": 24,
+          "advanceAtTension": 60
+        },
+        {
+          "name": "open_feud",
+          "minHours": 72,
+          "advanceAtTension": 85
+        },
+        {
+          "name": "reconciliation",
+          "minHours": 48,
+          "advanceAtTension": null
+        }
+      ],
+      "openTension": 50,
+      "gainPerEvent": 10,
+      "closeAtTension": 5,
+      "opensWhen": {
+        "affinityAtMost": -60
+      }
+    },
+    "illness": {
+      "stages": [
+        {
+          "name": "diagnosis",
+          "minHours": 6,
+          "advanceAtTension": null
+        },
+        {
+          "name": "decline",
+          "minHours": 48,
+          "advanceAtTension": null
+        },
+        {
+          "name": "last_days",
+          "minHours": 24,
+          "advanceAtTension": null
+        }
+      ],
+      "openTension": 55,
+      "gainPerEvent": 6,
+      "closeAtTension": null,
+      "opensWhen": {}
+    },
+    "ambition": {
+      "stages": [
+        {
+          "name": "dreaming",
+          "minHours": 48,
+          "advanceAtTension": 50
+        },
+        {
+          "name": "striving",
+          "minHours": 96,
+          "advanceAtTension": 80
+        },
+        {
+          "name": "within_reach",
+          "minHours": 48,
+          "advanceAtTension": null
+        }
+      ],
+      "openTension": 25,
+      "gainPerEvent": 5,
+      "closeAtTension": null,
+      "opensWhen": {
+        "progressAtLeast": 30
+      }
+    },
+    "election": {
+      "stages": [
+        {
+          "name": "called",
+          "minHours": 2,
+          "advanceAtTension": null
+        },
+        {
+          "name": "campaign",
+          "minHours": 6,
+          "advanceAtTension": null
+        },
+        {
+          "name": "decided",
+          "minHours": 6,
+          "advanceAtTension": null
+        }
+      ],
+      "openTension": 60,
+      "gainPerEvent": 5,
+      "closeAtTension": null,
+      "opensWhen": {}
+    },
+    "rumor": {
+      "stages": [
+        {
+          "name": "whispers",
+          "minHours": 24,
+          "advanceAtTension": null
+        },
+        {
+          "name": "talk_of_the_town",
+          "minHours": 96,
+          "advanceAtTension": null
+        },
+        {
+          "name": "fading",
+          "minHours": 216,
+          "advanceAtTension": null
+        }
+      ],
+      "openTension": 30,
+      "gainPerEvent": 6,
+      "closeAtTension": null,
+      "opensWhen": {}
+    },
+    "mentorship": {
+      "stages": [
+        {
+          "name": "first_lessons",
+          "minHours": 48,
+          "advanceAtTension": null
+        },
+        {
+          "name": "apprenticeship",
+          "minHours": 120,
+          "advanceAtTension": null
+        },
+        {
+          "name": "graduation",
+          "minHours": 24,
+          "advanceAtTension": null
+        }
+      ],
+      "openTension": 20,
+      "gainPerEvent": 4,
+      "closeAtTension": null,
+      "opensWhen": {
+        "skillGap": 25,
+        "affinityAtLeast": 30
+      }
+    },
+    "decline": {
+      "stages": [
+        {
+          "name": "slipping",
+          "minHours": 48,
+          "advanceAtTension": 50
+        },
+        {
+          "name": "forgotten",
+          "minHours": 120,
+          "advanceAtTension": null
+        },
+        {
+          "name": "comeback",
+          "minHours": 48,
+          "advanceAtTension": null
+        }
+      ],
+      "openTension": 30,
+      "gainPerEvent": 6,
+      "closeAtTension": 5,
+      "opensWhen": {
+        "fameDrop": 15
+      }
+    },
+    "festival": {
+      "stages": [
+        {
+          "name": "preparations",
+          "minHours": 1,
+          "advanceAtTension": null
+        },
+        {
+          "name": "revelry",
+          "minHours": 4,
+          "advanceAtTension": null
+        },
+        {
+          "name": "morning_after",
+          "minHours": 12,
+          "advanceAtTension": null
+        }
+      ],
+      "openTension": 45,
+      "gainPerEvent": 3,
+      "closeAtTension": null,
+      "opensWhen": {}
+    },
+    "mourning": {
+      "stages": [
+        {
+          "name": "shock",
+          "minHours": 3,
+          "advanceAtTension": null
+        },
+        {
+          "name": "vigil",
+          "minHours": 12,
+          "advanceAtTension": null
+        },
+        {
+          "name": "funeral",
+          "minHours": 24,
+          "advanceAtTension": null
+        },
+        {
+          "name": "remembrance",
+          "minHours": 72,
+          "advanceAtTension": null
+        }
+      ],
+      "openTension": 80,
+      "gainPerEvent": 4,
+      "closeAtTension": null,
+      "opensWhen": {}
+    }
+  },
+  "tensionStep": 8,
+  "maxOpenPerType": 4
+}

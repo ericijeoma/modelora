@@ -1,0 +1,12 @@
+{
+  "catalog": {
+    "change": [
+      {
+        "id": "oakhouse/tallow-1",
+        "supportedParameters": [
+          "parallel_tool_calls"
+        ]
+      }
+    ]
+  }
+}

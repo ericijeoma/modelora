@@ -1,0 +1,27 @@
+{
+  "catalog": {
+    "add": [
+      {
+        "id": "farhold/zephyr-1",
+        "name": "farhold/zephyr-1",
+        "createdAt": 1785529600,
+        "contextLength": 1000000,
+        "inputModalities": [
+          "text"
+        ],
+        "outputModalities": [
+          "text"
+        ],
+        "supportedParameters": [
+          "reasoning"
+        ],
+        "endpoints": [
+          "/api/v1/chat/completions"
+        ],
+        "promptPrice": 6,
+        "completionPrice": 10,
+        "expirationDate": null
+      }
+    ]
+  }
+}

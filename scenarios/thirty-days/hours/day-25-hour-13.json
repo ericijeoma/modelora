@@ -1,0 +1,19 @@
+{
+  "headlines": [
+    {
+      "id": "hackernews:9049",
+      "minute": 43,
+      "title": "A short note on working with Fennel 1 this week (25.1)",
+      "domain": "notes1.example",
+      "points": 3,
+      "comments": 1,
+      "reading": {
+        "subject": "riverhall.fennel.1",
+        "house": "riverhall",
+        "kind": "praise",
+        "valence": 0.4,
+        "summary": "Fennel 1 is spoken of kindly for steady work."
+      }
+    }
+  ]
+}

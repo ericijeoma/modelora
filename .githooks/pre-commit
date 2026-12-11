@@ -1,0 +1,4 @@
+#!/bin/sh
+# Blocks a commit that contains a key-shaped string (MODELORA.md 15.1).
+# Enabled by `pnpm install`, which sets core.hooksPath to this folder.
+exec pnpm --silent secrets:scan --staged

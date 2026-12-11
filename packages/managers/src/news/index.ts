@@ -1,0 +1,191 @@
+/**
+ * The News manager: use case "Reflect the world" (MODELORA.md 4.3).
+ *
+ *   Job -> News manager -> Feeds access -> Interpreting engine (-> Model access, Registry access)
+ *       -> Event log access
+ *
+ * It holds the order of the steps: poll each source, have the engine read what came, and append
+ * what the village is to hear as `signal.received` events. A source that fails is a degradation,
+ * not a failure of the run (12.2).
+ */
+import { hourIndex, hoursBetween, nextHour, addHours } from '@modelora/contracts';
+import type {
+  CastProposal,
+  CatalogEntry,
+  Degradation,
+  EventLogAccess,
+  FeedBatch,
+  FeedItem,
+  FeedsAccess,
+  FeedsConfig,
+  HourId,
+  InterpretingEngine,
+  NewEvent,
+  NewsManager,
+  NewsReport,
+  ReflectTheWorldChain,
+  Rules,
+  Signal,
+  VillageState,
+} from '@modelora/contracts';
+import { ExternalError, InvariantError, hourIdOf } from '@modelora/utilities';
+
+import { genesisHour, managerEvent } from '../village.ts';
+
+export type NewsSettings = Pick<FeedsConfig, 'sources' | 'maxHeadlinesPerRun'>;
+
+/** How far back a headline search reaches. Stories already seen are never returned twice. */
+const SEARCH_BACK_HOURS = 24;
+/** The founding cast is ranked by the stories of this many days (6.2). */
+const FOUNDING_WINDOW_DAYS = 30;
+/** Signals this recent are handed to the engine, which merges new items into them (6.5). */
+const RECENT_SIGNAL_HOURS = 48;
+const HOUR_MS = 3_600_000;
+
+/** The name of a line as people write it: `anthropic.claude-opus` is searched for as "claude opus". */
+export function lineTerm(lineId: string): string {
+  return (lineId.split('.').at(-1) ?? lineId).replaceAll('-', ' ');
+}
+
+/** What the village is searched for (6.1): each house name and each living citizen's line name, in order, once each. */
+export function searchTerms(state: Pick<VillageState, 'houses' | 'citizens'>): string[] {
+  const living = Object.values(state.citizens).filter((citizen) => citizen.status !== 'dead');
+  const houses = new Set(living.map((citizen) => citizen.houseId));
+  const terms = [...Object.values(state.houses).flatMap((house) => (houses.has(house.id) ? [house.name.toLowerCase()] : [])), ...living.map((citizen) => lineTerm(citizen.lineId))];
+  return [...new Set(terms)].sort();
+}
+
+/**
+ * The terms searched in one hour: all of them when they fit, else a window that moves on by its own
+ * width every hour, so that every term is covered once every `ceil(terms / maxQueries)` hours (6.1).
+ */
+export function termsForHour(terms: readonly string[], hour: number, maxQueries: number): string[] {
+  if (terms.length <= maxQueries) return [...terms];
+  const start = (((hour * maxQueries) % terms.length) + terms.length) % terms.length;
+  return Array.from({ length: maxQueries }, (_unused, index) => terms[(start + index) % terms.length] ?? '').filter((term) => term.length > 0);
+}
+
+/** The hour signals arriving now take effect in: the next hour the village has yet to live, and never one that is past. */
+export function hourToApplyAt(input: { now: HourId; foundingHour: HourId; lastTick: HourId | null }): HourId {
+  const firstMissing = input.lastTick === null ? input.foundingHour : nextHour(input.lastTick);
+  return hoursBetween(firstMissing, input.now) > 0 ? input.now : firstMissing;
+}
+
+function degraded(sourceId: string, reason: string, count = 1): Degradation {
+  return { dependency: 'feeds', target: sourceId, reason: reason.slice(0, 200), count };
+}
+
+/** Use with the parts of the chain: `newsManager(config.feeds)({ feeds, interpreting, eventLog, rules })`. */
+export function newsManager(settings: NewsSettings): ReflectTheWorldChain['manager'] {
+  return (parts) => createNewsManager(parts, settings);
+}
+
+function createNewsManager(parts: { feeds: FeedsAccess; interpreting: InterpretingEngine; eventLog: EventLogAccess; rules: { load(): Promise<Rules> } }, settings: NewsSettings): NewsManager {
+  const { feeds, interpreting, eventLog } = parts;
+  const sources = settings.sources.filter((source) => source.enabled);
+
+  /** One poll of one source. A source that is down gives a degradation and no batch. */
+  async function poll<T>(sourceId: string, fetch: () => Promise<FeedBatch<T>>, degradations: Degradation[]): Promise<FeedBatch<T> | null> {
+    try {
+      const batch = await fetch();
+      if (batch.failedQueries > 0) degradations.push(degraded(sourceId, 'some searches failed while others succeeded', batch.failedQueries));
+      return batch.polled ? batch : null;
+    } catch (error) {
+      if (!(error instanceof ExternalError)) throw error;
+      degradations.push(degraded(sourceId, error.message));
+      return null;
+    }
+  }
+
+  /** `identity.unclassified` for catalog ids seen for the first time that the rules cannot read (6.2). */
+  function unclassifiedEvents(unclassified: readonly { catalogId: string; reason: string }[], hourId: HourId, rules: Rules): NewEvent[] {
+    return unclassified.map(({ catalogId, reason }) => managerEvent('identity.unclassified', { catalogId, reason: reason.slice(0, 200) }, { hourId, salt: catalogId, causes: [], rules }));
+  }
+
+  return {
+    async reflectTheWorld(context): Promise<NewsReport> {
+      const report: NewsReport = { feedItems: {}, signalsByKind: {}, itemsRejected: 0, holdsOpened: 0, holdsOpen: 0, eventsWritten: 0, degradations: [] };
+      if (await eventLog.isPaused()) return report;
+      const rules = await parts.rules.load();
+      const now = hourIdOf(context.now);
+      const founding = await eventLog.getFounding();
+      const lastTick = (await eventLog.latestCompletedTick())?.hourId ?? null;
+      const signals: Signal[] = [];
+      const events: NewEvent[] = [];
+
+      // The catalog: data signals, with no model (6.3, 6.4).
+      for (const source of sources) {
+        if (source.kind !== 'data') continue;
+        const batch = await poll<CatalogEntry>(source.id, () => feeds.fetchCatalog(source.id, context.now), report.degradations);
+        if (batch === null) continue;
+        report.feedItems[source.id] = batch.items.length;
+        const read = await interpreting.interpretCatalog({ hourId: now, entries: batch.items, rules });
+        signals.push(...read.signals);
+        events.push(...unclassifiedEvents(read.unclassified, now, rules));
+        if (read.hold !== null) report.holdsOpened += 1;
+      }
+
+      // Headlines: text signals, read by the model. Only a founded village is searched for by name.
+      if (founding !== null) {
+        const village = (await eventLog.loadCheckpoint(lastTick ?? genesisHour(founding)))?.state;
+        if (village === undefined) throw new InvariantError('the village is founded but has no checkpoint', { hourId: lastTick ?? genesisHour(founding) });
+        const terms = searchTerms(village);
+        const items: FeedItem[] = [];
+        for (const source of sources) {
+          if (source.kind !== 'text') continue;
+          const asked = source.format === 'hn-search' ? termsForHour(terms, hourIndex(now), source.maxQueriesPerRun) : [];
+          const request = { terms: asked, since: new Date(context.now.getTime() - SEARCH_BACK_HOURS * HOUR_MS), now: context.now };
+          const batch = await poll<FeedItem>(source.id, () => feeds.fetchHeadlines(source.id, request), report.degradations);
+          if (batch === null) continue;
+          report.feedItems[source.id] = batch.items.length;
+          items.push(...batch.items);
+        }
+        // The most discussed first: when there are more than one request may hold, those are the ones read.
+        items.sort((a, b) => b.points - a.points || (a.id < b.id ? -1 : 1));
+        const applyAt = hourToApplyAt({ now, foundingHour: founding.hour, lastTick });
+        const recent = await eventLog.readByType('signal.received', addHours(now, -RECENT_SIGNAL_HOURS), applyAt);
+        const read = await interpreting.interpretHeadlines({ hourId: now, items, recentSignals: recent.map((event) => event.payload.signal), rules });
+        signals.push(...read.signals);
+        report.itemsRejected += read.rejected.length;
+        report.degradations.push(...read.degradations);
+
+        for (const signal of signals) {
+          events.push(managerEvent('signal.received', { signal, applyAt }, { hourId: applyAt, salt: `${signal.id}:${String(signal.revision)}`, causes: [], rules }));
+          report.signalsByKind[signal.kind] = (report.signalsByKind[signal.kind] ?? 0) + 1;
+        }
+      }
+
+      report.eventsWritten = events.length === 0 ? 0 : (await eventLog.appendOutsideTick(events)).appended;
+      report.holdsOpen = (await interpreting.openHolds()).length;
+      return report;
+    },
+
+    async proposeFoundingCast(context): Promise<CastProposal> {
+      const rules = await parts.rules.load();
+      const now = hourIdOf(context.now);
+      // The first look at the catalog is the baseline: everything listed is registered, nothing is announced (D-048).
+      for (const source of sources) {
+        if (source.kind !== 'data') continue;
+        const batch = await feeds.fetchCatalog(source.id, context.now);
+        if (!batch.polled) continue;
+        const read = await interpreting.interpretCatalog({ hourId: now, entries: batch.items, rules });
+        const events = unclassifiedEvents(read.unclassified, now, rules);
+        if (events.length > 0) await eventLog.appendOutsideTick(events);
+      }
+      const models = await interpreting.registeredModels();
+      const counting = sources.find((source) => source.kind === 'text' && source.format === 'hn-search');
+      if (counting === undefined) throw new InvariantError('no enabled headline search to count stories with: the founding cast cannot be ranked', { sources: sources.map((source) => source.id) });
+
+      const since = new Date(context.now.getTime() - FOUNDING_WINDOW_DAYS * 24 * HOUR_MS);
+      const storiesOfLine = new Map<string, number>();
+      for (const lineId of [...new Set(models.map((model) => model.lineId))].sort()) {
+        storiesOfLine.set(lineId, await feeds.countStories(counting.id, { term: lineTerm(lineId), since }));
+      }
+      const candidates = models.map((portrait) => ({ portrait, stories: storiesOfLine.get(portrait.lineId) ?? 0 }));
+      const cast = interpreting.chooseFoundingCast({ candidates, rules });
+      return { cast, linesConsidered: storiesOfLine.size, stories: cast.map((portrait) => storiesOfLine.get(portrait.lineId) ?? 0) };
+    },
+
+    releaseHold: (context, holdId) => interpreting.releaseHold({ holdId, hourId: hourIdOf(context.now) }),
+  };
+}

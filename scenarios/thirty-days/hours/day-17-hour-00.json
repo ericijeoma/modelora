@@ -1,0 +1,51 @@
+{
+  "catalog": {
+    "change": [
+      {
+        "id": "stoneyard/flint-1",
+        "promptPrice": 1,
+        "completionPrice": 4.5
+      },
+      {
+        "id": "stoneyard/quill-1",
+        "promptPrice": 0.75,
+        "completionPrice": 3
+      },
+      {
+        "id": "stoneyard/gorse-1",
+        "promptPrice": 0.5,
+        "completionPrice": 5
+      },
+      {
+        "id": "stoneyard/birch-1",
+        "promptPrice": 1.5,
+        "completionPrice": 3.5
+      },
+      {
+        "id": "stoneyard/hazel-1",
+        "promptPrice": 1.25,
+        "completionPrice": 2
+      },
+      {
+        "id": "stoneyard/larch-1",
+        "promptPrice": 1,
+        "completionPrice": 4
+      },
+      {
+        "id": "stoneyard/plover-1",
+        "promptPrice": 0.75,
+        "completionPrice": 2.5
+      },
+      {
+        "id": "stoneyard/zinnia-1",
+        "promptPrice": 1.5,
+        "completionPrice": 3
+      },
+      {
+        "id": "stoneyard/garnet-1",
+        "promptPrice": 0.5,
+        "completionPrice": 4
+      }
+    ]
+  }
+}

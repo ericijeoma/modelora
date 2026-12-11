@@ -1,0 +1,107 @@
+# The nightly run (MODELORA.md 14.2): the thirty-day scenario, the year of soak, a replay of the
+# production log against its checkpoints (read-only), and the full mutation run. Every part runs
+# even when an earlier one failed, and a failure opens an issue with the failing output (13.4).
+name: Nightly
+
+on:
+  schedule:
+    - cron: '41 2 * * *'
+  workflow_dispatch:
+
+# issues: write opens the issue on failure.
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  nightly:
+    name: Nightly
+    runs-on: ubuntu-24.04
+    # The full mutation run tests every mutant of every scope again: hours, not minutes.
+    timeout-minutes: 350
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Scenario of thirty days
+        id: scenario
+        run: |
+          mkdir -p "$RUNNER_TEMP/nightly"
+          pnpm job scenario thirty-days 2>&1 | tee "$RUNNER_TEMP/nightly/scenario.log"
+
+      - name: Soak of one year
+        id: soak
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/nightly"
+          pnpm job soak --days 365 --seed 1 2>&1 | tee "$RUNNER_TEMP/nightly/soak.log"
+
+      # Read-only: the job is given the read-only token in the place of the write token.
+      - name: Replay of the production log
+        id: replay
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/nightly"
+          pnpm job replay --verify 2>&1 | tee "$RUNNER_TEMP/nightly/replay.log"
+        env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_READONLY_TOKEN }}
+
+      - name: Full mutation run
+        id: mutation
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/nightly"
+          failed=0
+          for scope in utilities contracts simulating interpreting narrating managers; do
+            pnpm mutate --scope "$scope" --full 2>&1 | tee --append "$RUNNER_TEMP/nightly/mutation.log" || failed=1
+          done
+          exit "$failed"
+
+      - name: Open an issue with the failing output
+        if: ${{ failure() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OUTCOMES: scenario=${{ steps.scenario.outcome }} soak=${{ steps.soak.outcome }} replay=${{ steps.replay.outcome }} mutation=${{ steps.mutation.outcome }}
+        run: |
+          body="$RUNNER_TEMP/nightly/issue.md"
+          mkdir -p "$RUNNER_TEMP/nightly"
+          {
+            echo "The nightly run failed: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo
+            echo "Outcomes: $OUTCOMES"
+            for part in $OUTCOMES; do
+              name="${part%%=*}"
+              if [ "${part##*=}" = "failure" ] && [ -f "$RUNNER_TEMP/nightly/$name.log" ]; then
+                echo
+                echo "### $name (the last 60 lines)"
+                echo
+                echo '```'
+                tail --lines 60 "$RUNNER_TEMP/nightly/$name.log"
+                echo '```'
+              fi
+            done
+          } > "$body"
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "Nightly run failed on $(date --utc +%F)" --body-file "$body"

@@ -1,0 +1,19 @@
+{
+  "headlines": [
+    {
+      "id": "hackernews:9021",
+      "minute": 27,
+      "title": "A short note on working with Thistle 1 this week (12.1)",
+      "domain": "notes1.example",
+      "points": 3,
+      "comments": 1,
+      "reading": {
+        "subject": "riverhall.thistle.1",
+        "house": "riverhall",
+        "kind": "praise",
+        "valence": 0.4,
+        "summary": "Thistle 1 is spoken of kindly for steady work."
+      }
+    }
+  ]
+}

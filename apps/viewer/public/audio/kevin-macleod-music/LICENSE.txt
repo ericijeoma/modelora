@@ -1,0 +1,50 @@
+Music for Modelora
+
+All seven pieces are by Kevin MacLeod (incompetech.com) and are licensed under
+Creative Commons: By Attribution 4.0 License, http://creativecommons.org/licenses/by/4.0/
+Licence read on each track's page and at https://incompetech.com/music/royalty-free/licenses/ on 2026-12-11.
+
+Change made: each piece was re-encoded from the original 320 kbps MP3 to Ogg Vorbis (quality 1,
+about 70 kbps, 44.1 kHz stereo) so the page loads less; the music itself is unchanged.
+
+"Village Consort" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0 License
+http://creativecommons.org/licenses/by/4.0/
+File: village-consort.ogg (played for the day)
+Source: https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1700007
+
+"Teller of the Tales" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0 License
+http://creativecommons.org/licenses/by/4.0/
+File: teller-of-the-tales.ogg (played for the night)
+Source: https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400020
+
+"Master of the Feast" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0 License
+http://creativecommons.org/licenses/by/4.0/
+File: master-of-the-feast.ogg (played for festivals and festive days)
+Source: https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400019
+
+"Lord of the Land" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0 License
+http://creativecommons.org/licenses/by/4.0/
+File: lord-of-the-land.ogg (played for tense days)
+Source: https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400022
+
+"Master Disorder" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0 License
+http://creativecommons.org/licenses/by/4.0/
+File: master-disorder.ogg (played for days of unrest)
+Source: https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1600034
+
+"Heavy Heart" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0 License
+http://creativecommons.org/licenses/by/4.0/
+File: heavy-heart.ogg (played for days of mourning)
+Source: https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1600002
+
+"Suonatore di Liuto" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0 License
+http://creativecommons.org/licenses/by/4.0/
+File: suonatore-di-liuto.ogg (played for inside the buildings)
+Source: https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400023

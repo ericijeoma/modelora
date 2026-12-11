@@ -1,0 +1,25 @@
+{
+  "catalog": {
+    "add": [
+      {
+        "id": "windmere/pebble-1",
+        "name": "windmere/pebble-1",
+        "createdAt": 1785270400,
+        "contextLength": 200000,
+        "inputModalities": [
+          "text"
+        ],
+        "outputModalities": [
+          "text"
+        ],
+        "supportedParameters": [],
+        "endpoints": [
+          "/api/v1/chat/completions"
+        ],
+        "promptPrice": 3,
+        "completionPrice": 18,
+        "expirationDate": null
+      }
+    ]
+  }
+}

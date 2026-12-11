@@ -1,0 +1,9 @@
+{
+  "villageName": "Modelora",
+  "leadHours": 2,
+  "maxCatchUpHoursPerRun": 6,
+  "longSleepAfterHours": 48,
+  "storage": {
+    "monthlyRowWriteAllowance": 10000000
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "headlines": [
+    {
+      "id": "hackernews:9027",
+      "minute": 9,
+      "title": "More hints that the model called Zephyr is real and close",
+      "domain": "whispers.example",
+      "points": 9,
+      "comments": 3,
+      "reading": {
+        "subject": "unknown",
+        "house": null,
+        "kind": "other",
+        "valence": 0.3,
+        "unknownName": "Zephyr",
+        "summary": "Word is that a newcomer called Zephyr is on the way."
+      }
+    }
+  ]
+}

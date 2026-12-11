@@ -1,0 +1,19 @@
+{
+  "headlines": [
+    {
+      "id": "hackernews:9022",
+      "minute": 34,
+      "title": "A short note on working with Gorse 1 this week (12.2)",
+      "domain": "notes2.example",
+      "points": 3,
+      "comments": 1,
+      "reading": {
+        "subject": "stoneyard.gorse.1",
+        "house": "stoneyard",
+        "kind": "praise",
+        "valence": 0.4,
+        "summary": "Gorse 1 is spoken of kindly for steady work."
+      }
+    }
+  ]
+}

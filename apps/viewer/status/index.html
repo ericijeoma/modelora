@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="How the village of Modelora is running." />
+    <title>Modelora status</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body class="status-page">
+    <header id="top">
+      <div class="title">
+        <h1><a href="/">Modelora</a> status</h1>
+        <p id="disclaimer"></p>
+      </div>
+      <p id="status-as-of" role="status">&nbsp;</p>
+    </header>
+    <main tabindex="0" aria-label="Village status">
+      <div id="problem" role="alert" hidden></div>
+      <ul id="tiles" aria-label="Status tiles"></ul>
+      <section id="degradations-panel" hidden>
+        <h2>Degradations</h2>
+        <ul id="degradations"></ul>
+      </section>
+    </main>
+    <script type="module" src="/src/status-main.ts"></script>
+  </body>
+</html>

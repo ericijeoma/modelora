@@ -1,0 +1,33 @@
+{
+  "foundingCast": {
+    "size": 35,
+    "maxPerHouse": 6,
+    "lookbackDays": 30,
+    "fameTop": 70,
+    "fameBottom": 20
+  },
+  "newcomer": {
+    "skillBase": 30,
+    "skillPerAbilityLevel": 6,
+    "wealthBase": 30,
+    "wealthPerPriceLevel": 0.4
+  },
+  "newHouse": {
+    "standing": 50,
+    "wealth": 50
+  },
+  "threshold": 3,
+  "windowDays": 7,
+  "populationCap": 60,
+  "persistence": {
+    "birth": 3,
+    "change": 3,
+    "removal": 72
+  },
+  "quarantine": {
+    "maxBirths": 3,
+    "maxDeaths": 2,
+    "maxCatalogChangeFraction": 0.2
+  },
+  "rumorFadeDays": 14
+}

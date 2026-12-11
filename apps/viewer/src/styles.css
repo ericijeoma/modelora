@@ -1,0 +1,731 @@
+/*
+ * The theme "Lantern-light storybook" (MODELORA.md 10.1). No colour is written in this file: each
+ * comes from a custom property that theme/tokens.ts sets on the page.
+ */
+@import '@fontsource/inter/400.css';
+@import '@fontsource/inter/600.css';
+@import '@fontsource/fraunces/600.css';
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  background: var(--parchment);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.45;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+}
+
+h1 {
+  font-size: 28px;
+  line-height: 1.1;
+}
+
+h2 {
+  font-size: 20px;
+}
+
+h3 {
+  font-size: 16px;
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: var(--ink);
+}
+
+.soft {
+  color: var(--inkSoft);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.skip {
+  position: absolute;
+  left: 8px;
+  top: -48px;
+  z-index: 20;
+  padding: 8px 12px;
+  background: var(--ink);
+  color: var(--parchment);
+  border-radius: var(--radius);
+}
+
+.skip:focus {
+  top: 8px;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px var(--lantern);
+}
+
+button {
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--parchment);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button:hover {
+  background: var(--path);
+}
+
+button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--parchment);
+}
+
+/* The top bar: title, clock, badge, mood. */
+#top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+#top .title {
+  margin-right: auto;
+}
+
+#disclaimer {
+  font-size: 12px;
+  color: var(--inkSoft);
+}
+
+#clock {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.badge {
+  padding: 2px 10px;
+  border: 1px solid var(--ink);
+  border-radius: var(--radius);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+
+.badge[data-kind='live'] {
+  background: var(--lantern);
+}
+
+.badge[data-kind='replay'] {
+  background: var(--ink);
+  color: var(--parchment);
+}
+
+.badge[data-kind='paused'] {
+  border: 2px solid var(--ember);
+  background: var(--ink);
+  color: var(--parchment);
+}
+
+#mood {
+  font-size: 14px;
+}
+
+#banner {
+  padding: 8px 16px;
+  background: var(--ink);
+  color: var(--parchment);
+  font-weight: 600;
+  text-align: center;
+}
+
+/*
+ * Each part of the page is given its row by name. Left to fall into the rows in order, the parts
+ * move up a row whenever the banner is hidden, and the row that stretches goes to the wrong one.
+ */
+#top {
+  grid-row: 1;
+}
+
+#banner {
+  grid-row: 2;
+}
+
+main {
+  grid-row: 3;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  min-height: 0;
+}
+
+#controls {
+  grid-row: 4;
+}
+
+/* The village. */
+#village {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--night);
+}
+
+#stage {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+
+#bubbles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.bubble {
+  position: absolute;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--parchment);
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.3;
+  overflow: hidden;
+}
+
+.bubble .speaker {
+  font-weight: 600;
+}
+
+#name-tag {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  padding: 2px 8px;
+  border-radius: var(--radius);
+  background: var(--ink);
+  color: var(--parchment);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+#resume-director {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+}
+
+/* The citizen's portrait, beside their name at the top of the card (HG-3). */
+.card-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 8px;
+}
+
+.card-portrait {
+  width: 88px;
+  height: 88px;
+  flex: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+/* How to look around (HG-3): where the "fiction" mark was, bottom left of the village. */
+#hint {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: min(560px, calc(100% - 24px));
+  padding: 8px 10px 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--parchment) 92%, transparent);
+  font-size: 13px;
+  line-height: 1.4;
+  animation: hint-in 600ms ease-out both;
+}
+
+#hint p {
+  margin: 0;
+}
+
+#hint-close,
+#hint-open {
+  min-height: 28px;
+  padding: 2px 9px;
+}
+
+#hint-open {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  border-radius: 999px;
+}
+
+#hint[hidden],
+#hint-open[hidden] {
+  display: none;
+}
+
+/* Above the replay controls while they are shown. */
+#village:has(#replay-bar:not([hidden])) #hint,
+#village:has(#replay-bar:not([hidden])) #hint-open {
+  bottom: 64px;
+}
+
+@keyframes hint-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+#replay-bar {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--parchment);
+}
+
+#replay-bar[hidden],
+#resume-director[hidden],
+#recap[hidden],
+#problem[hidden],
+#name-tag[hidden],
+#loading[hidden],
+#banner[hidden] {
+  display: none;
+}
+
+#scrubber {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--ink);
+}
+
+#recap {
+  position: absolute;
+  left: 50%;
+  top: 12px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: calc(100% - 24px);
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--parchment);
+}
+
+#problem,
+#loading {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  max-width: min(420px, calc(100% - 32px));
+  padding: 16px 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--parchment);
+  text-align: center;
+}
+
+#problem p {
+  margin-bottom: 12px;
+}
+
+/* The side panel: Chronicle and Storylines. */
+#side {
+  display: grid;
+  grid-template-rows: minmax(0, 3fr) minmax(0, 2fr);
+  min-height: 0;
+  border-left: 1px solid var(--border);
+}
+
+#side section {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 12px 14px;
+}
+
+#side section + section {
+  border-top: 1px solid var(--border);
+}
+
+#side ol,
+#side ul {
+  flex: 1;
+  min-height: 0;
+  margin: 8px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.entry {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+}
+
+.entry-pick {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  min-height: 0;
+  padding: 2px 4px;
+  border: 0;
+  background: none;
+  font-weight: 400;
+  text-align: left;
+}
+
+.entry-scene .entry-title {
+  font-weight: 600;
+}
+
+.entry-time {
+  color: var(--inkSoft);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.entry-lines {
+  margin: 2px 0 0 48px;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+
+.speaker {
+  font-weight: 600;
+}
+
+.storyline {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+}
+
+.storyline-type {
+  font-weight: 600;
+}
+
+.storyline .meter,
+.storyline-who {
+  grid-column: 1 / -1;
+}
+
+.storyline-who {
+  color: var(--inkSoft);
+  font-size: 12px;
+}
+
+.meter {
+  display: inline-block;
+  width: 100%;
+  height: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--parchment);
+  overflow: hidden;
+  vertical-align: middle;
+}
+
+.meter-fill {
+  display: block;
+  height: 100%;
+  background: var(--ember);
+}
+
+/* The bottom bar. */
+#controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 8px 16px;
+  border-top: 1px solid var(--border);
+}
+
+#controls .group {
+  display: flex;
+  gap: 6px;
+}
+
+/* The panel that opens over the page: Episodes, About, Sound, a citizen's card, the notice board. */
+dialog {
+  width: min(560px, calc(100% - 24px));
+  max-height: min(80vh, 720px);
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--parchment);
+  color: var(--ink);
+}
+
+dialog::backdrop {
+  background: var(--night);
+  opacity: 0.5;
+}
+
+dialog > header {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--parchment);
+}
+
+#panel-body {
+  padding: 12px 16px 16px;
+}
+
+#panel-body h3 {
+  margin-top: 14px;
+}
+
+#panel-body ul,
+#panel-body ol {
+  margin: 6px 0;
+  padding-left: 20px;
+}
+
+.card dl {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  gap: 6px 12px;
+  margin: 10px 0 14px;
+}
+
+.card-field {
+  display: contents;
+}
+
+.card dt {
+  color: var(--inkSoft);
+  font-size: 14px;
+}
+
+.card dd {
+  margin: 0;
+  font-size: 14px;
+}
+
+.card dd ul,
+.card dd ol {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.standing {
+  display: grid;
+  grid-template-columns: 60px 1fr;
+  align-items: center;
+}
+
+.episode-list {
+  padding: 0;
+  list-style: none;
+}
+
+.episode {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.episode p {
+  margin: 4px 0;
+  font-size: 14px;
+}
+
+.cliffhanger {
+  font-style: italic;
+}
+
+.pick-list {
+  padding: 0;
+  list-style: none;
+}
+
+.pick-list button {
+  width: 100%;
+  margin-bottom: 4px;
+  font-weight: 400;
+  text-align: left;
+}
+
+.slider {
+  display: grid;
+  grid-template-columns: 90px 1fr 44px;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0;
+  font-size: 14px;
+}
+
+.slider input {
+  accent-color: var(--ink);
+}
+
+.emblem {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 6px;
+  border: 1px solid var(--ink);
+  border-radius: 50%;
+  vertical-align: -2px;
+}
+
+/* The status page. */
+.status-page {
+  grid-template-rows: auto 1fr;
+}
+
+.status-page main {
+  grid-row: 2;
+  display: block;
+  padding: 16px;
+  overflow-y: auto;
+}
+
+#tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tile {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-left: 6px solid var(--moss);
+  border-radius: var(--radius);
+}
+
+.tile[data-red='true'] {
+  border-left-color: var(--ember);
+}
+
+.tile-state {
+  float: right;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+
+.tile ul {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.status-page #problem {
+  position: static;
+  transform: none;
+  margin: 0 auto 16px;
+}
+
+/* Narrow screens (10.4): the side panel becomes a sheet at the bottom. */
+@media (max-width: 799px) {
+  main {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 34vh);
+  }
+
+  #side {
+    grid-template-rows: none;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    border-left: 0;
+    border-top: 1px solid var(--border);
+    border-radius: var(--radius) var(--radius) 0 0;
+  }
+
+  #side section + section {
+    border-top: 0;
+    border-left: 1px solid var(--border);
+  }
+
+  #clock {
+    font-size: 16px;
+  }
+
+  h1 {
+    font-size: 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    scroll-behavior: auto !important;
+    transition: none !important;
+    animation: none !important;
+  }
+}

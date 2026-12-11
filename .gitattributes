@@ -1,0 +1,10 @@
+# Every text file is stored and checked out with LF line endings, on every machine.
+# The rules version is a hash of the exact bytes of rules/*.json (MODELORA.md 9.1), and migration
+# checksums are hashes of the SQL text, so the bytes must not depend on who checked the files out.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.webp binary
+*.ogg binary
+*.mp3 binary
+*.woff2 binary

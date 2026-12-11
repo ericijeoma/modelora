@@ -1,0 +1,14 @@
+{
+  "name": "@modelora/engines",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@modelora/contracts": "workspace:*",
+    "@modelora/utilities": "workspace:*",
+    "zod": "4.6.7"
+  }
+}

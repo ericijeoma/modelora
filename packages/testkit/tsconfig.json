@@ -1,0 +1,31 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "../../node_modules/.cache/tsbuild/testkit",
+    "tsBuildInfoFile": "../../node_modules/.cache/tsbuild/testkit.tsbuildinfo"
+  },
+  "include": [
+    "src/**/*.ts"
+  ],
+  "exclude": [
+    "src/**/*.test.ts"
+  ],
+  "references": [
+    {
+      "path": "../contracts"
+    },
+    {
+      "path": "../utilities"
+    },
+    {
+      "path": "../resource-access"
+    },
+    {
+      "path": "../engines"
+    },
+    {
+      "path": "../managers"
+    }
+  ]
+}

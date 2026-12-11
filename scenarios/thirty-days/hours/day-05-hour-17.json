@@ -1,0 +1,19 @@
+{
+  "headlines": [
+    {
+      "id": "hackernews:9013",
+      "minute": 31,
+      "title": "Second impressions of Garnet 1, take 2",
+      "domain": "notes0.example",
+      "points": 3,
+      "comments": 1,
+      "reading": {
+        "subject": "stoneyard.garnet.1",
+        "house": "stoneyard",
+        "kind": "praise",
+        "valence": 0.4,
+        "summary": "Garnet 1 keeps earning quiet praise."
+      }
+    }
+  ]
+}

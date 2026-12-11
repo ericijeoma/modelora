@@ -1,0 +1,128 @@
+/**
+ * The viewer API under a small Node server (MODELORA.md 14.3): the same web-standard handler
+ * that runs on Vercel, for development and for the end-to-end tests. It can also serve the built
+ * viewer from a folder, so one address gives the page and its data.
+ */
+import { createReadStream } from 'node:fs';
+import { stat } from 'node:fs/promises';
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { extname, join, resolve, sep } from 'node:path';
+import { Readable } from 'node:stream';
+import type { ReadableStream as WebReadableStream } from 'node:stream/web';
+
+import { API_PREFIX } from '@modelora/contracts/published';
+
+import type { Handler } from './handler.ts';
+
+export type ServerOptions = {
+  handler: Handler;
+  /** A folder of files to serve beside the API: the built viewer. */
+  staticDir?: string;
+  host?: string;
+  port: number;
+  /** The time the server says it is, in the Date header of every API answer. The real time when left out. */
+  now?: () => Date;
+};
+
+const TYPES: Readonly<Record<string, string>> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.ogg': 'audio/ogg',
+  '.woff2': 'font/woff2',
+  '.woff': 'font/woff',
+  '.txt': 'text/plain; charset=utf-8',
+};
+
+/** A request path with its escapes read. Null when they do not spell text. */
+function unescaped(pathname: string): string | null {
+  // A percent sign that does not begin an escape cannot be read.
+  if (/%(?![0-9A-Fa-f]{2})/.test(pathname)) return null;
+  const bytes = pathname
+    .split(/(%[0-9A-Fa-f]{2})/)
+    .map((piece) => (/^%[0-9A-Fa-f]{2}$/.test(piece) ? Buffer.from([Number.parseInt(piece.slice(1), 16)]) : Buffer.from(piece, 'utf8')));
+  const text = Buffer.concat(bytes).toString('utf8');
+  // Bytes that are not UTF-8 come out as the replacement character.
+  return text.includes('\uFFFD') || text.includes('\0') ? null : text;
+}
+
+/** The file a request path names inside a folder. Null when the path is malformed or would leave the folder. */
+export function fileFor(staticDir: string, pathname: string): string | null {
+  const path = unescaped(pathname);
+  if (path === null) return null;
+  const root = resolve(staticDir);
+  const file = resolve(root, `.${sep}${path}`);
+  return file === root || file.startsWith(root + sep) ? file : null;
+}
+
+async function isFile(path: string): Promise<boolean> {
+  const [found] = await Promise.allSettled([stat(path)]);
+  return found.status === 'fulfilled' && found.value.isFile();
+}
+
+async function serveStatic(staticDir: string, pathname: string, response: ServerResponse): Promise<void> {
+  const asked = fileFor(staticDir, pathname);
+  // A folder is served by its index page: `/status` is `status/index.html`.
+  const candidates = asked === null ? [] : [asked, join(asked, 'index.html')];
+  for (const file of candidates) {
+    if (!(await isFile(file))) continue;
+    response.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'x-content-type-options': 'nosniff', 'cache-control': 'no-cache' });
+    createReadStream(file).pipe(response);
+    return;
+  }
+  response.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
+  response.end('not found');
+}
+
+async function answer(options: ServerOptions, request: IncomingMessage, response: ServerResponse): Promise<void> {
+  const url = new URL(request.url ?? '/', `http://${request.headers.host ?? 'localhost'}`);
+  if (url.pathname !== API_PREFIX && !url.pathname.startsWith(`${API_PREFIX}/`)) {
+    if (options.staticDir === undefined) {
+      response.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
+      response.end('not found');
+      return;
+    }
+    await serveStatic(options.staticDir, url.pathname, response);
+    return;
+  }
+  const answered = await options.handler(new Request(url, { method: request.method ?? 'GET' }));
+  // The viewer reads the server's time from the Date header (10.5); Node adds one when none is given.
+  const headers: Record<string, string> = Object.fromEntries(answered.headers);
+  if (options.now !== undefined) headers.date = options.now().toUTCString();
+  response.writeHead(answered.status, headers);
+  if (answered.body === null) response.end();
+  else Readable.fromWeb(answered.body as WebReadableStream).pipe(response);
+}
+
+/** Starts the server. Resolves with it, and the address it listens on, once it is listening. */
+export function startServer(options: ServerOptions): Promise<{ server: Server; url: string; close: () => Promise<void> }> {
+  const server = createServer((request, response) => {
+    void answer(options, request, response).then(undefined, () => {
+      // The handler answers its own failures; what is left is a broken connection.
+      if (!response.headersSent) response.writeHead(500, { 'content-type': 'text/plain; charset=utf-8' });
+      response.end();
+    });
+  });
+  const host = options.host ?? '127.0.0.1';
+  return new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(options.port, host, () => {
+      const address = server.address();
+      const port = typeof address === 'object' && address !== null ? address.port : options.port;
+      resolve({
+        server,
+        url: `http://${host}:${String(port)}`,
+        close: () =>
+          new Promise((done, failed) => {
+            server.close((error) => {
+              if (error === undefined) done();
+              else failed(error);
+            });
+          }),
+      });
+    });
+  });
+}

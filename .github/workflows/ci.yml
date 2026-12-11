@@ -1,0 +1,77 @@
+# Runs on every push and pull request (MODELORA.md 14.2).
+# It runs the gate of the highest finished stage: every check of every stage up to that one.
+# Third-party actions are pinned to commit hashes. No secrets are used, so a fork gets the same run.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    name: Gate
+    runs-on: ubuntu-24.04
+    # The gate runs mutation testing. With the results of the last run restored it re-tests only the
+    # mutants of changed code and takes minutes; on a first run with nothing to restore it tests
+    # every mutant, which takes hours.
+    timeout-minutes: 330
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - name: Install gitleaks 8.30.1 (checksum verified)
+        run: |
+          curl --silent --show-error --fail --location --output gitleaks.tar.gz \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tar.gz" | sha256sum --check
+          tar --extract --gzip --file gitleaks.tar.gz gitleaks
+          sudo mv gitleaks /usr/local/bin/gitleaks
+          rm gitleaks.tar.gz
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Incremental mutation testing (11.6, 14.2): the results of earlier runs, so that only mutants
+      # in changed code are tested again. A cache written by a pull request from a fork is never
+      # restored on the default branch, and the nightly run ignores the cache altogether.
+      - name: Restore earlier mutation results
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: reports/stryker/*/incremental.json
+          key: mutation-${{ github.ref_name }}-${{ github.sha }}
+          restore-keys: |
+            mutation-${{ github.ref_name }}-
+            mutation-
+
+      # The end-to-end tests of the viewer run in Chromium (11.1): gate 7 and later need it. The
+      # browser comes from Playwright's own download, at the version the lockfile pins.
+      - name: Install the browser for the end-to-end tests
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Gate of the highest finished stage
+        run: pnpm gate:6
+
+      - name: Secret scan of the whole history
+        run: pnpm secrets:scan --history
+
+      - name: Dependency audit
+        run: pnpm audit --audit-level high

@@ -1,0 +1,7 @@
+packages:
+  - packages/*
+  - apps/*
+
+# pnpm 11 reads project settings from this file (docs/DECISIONS.md D-003).
+# Dependency build scripts must be approved one by one.
+allowBuilds: {}

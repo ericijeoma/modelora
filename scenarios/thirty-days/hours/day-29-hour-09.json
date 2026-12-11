@@ -1,0 +1,19 @@
+{
+  "headlines": [
+    {
+      "id": "hackernews:9054",
+      "minute": 18,
+      "title": "An overlooked model worth a second look: Zinnia 1",
+      "domain": "notes3.example",
+      "points": 5,
+      "comments": 2,
+      "reading": {
+        "subject": "stoneyard.zinnia.1",
+        "house": "stoneyard",
+        "kind": "praise",
+        "valence": 0.5,
+        "summary": "Zinnia 1 is praised at last for patient work."
+      }
+    }
+  ]
+}

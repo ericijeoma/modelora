@@ -1,0 +1,194 @@
+{
+  "rows": [
+    {
+      "id": "chat",
+      "capability": "base:chat",
+      "keywords": [],
+      "faculty": "knowing",
+      "level": 1,
+      "place": "school",
+      "textKey": "knows"
+    },
+    {
+      "id": "web-search",
+      "capability": "param:web_search_options",
+      "keywords": [
+        "search",
+        "retrieval",
+        "browsing",
+        "grounding"
+      ],
+      "faculty": "learning",
+      "level": 1,
+      "place": "library",
+      "textKey": "learns"
+    },
+    {
+      "id": "image-input",
+      "capability": "in:image",
+      "keywords": [
+        "vision",
+        "image input",
+        "multimodal"
+      ],
+      "faculty": "seeing",
+      "level": 1,
+      "place": "studio",
+      "textKey": "sees"
+    },
+    {
+      "id": "video-input",
+      "capability": "in:video",
+      "keywords": [
+        "video input",
+        "video understanding"
+      ],
+      "faculty": "seeing",
+      "level": 2,
+      "place": "studio",
+      "textKey": "sees"
+    },
+    {
+      "id": "audio-input",
+      "capability": "in:audio",
+      "keywords": [
+        "voice",
+        "speech",
+        "audio input"
+      ],
+      "faculty": "voice",
+      "level": 1,
+      "place": "square",
+      "textKey": "speaks"
+    },
+    {
+      "id": "audio-output",
+      "capability": "out:audio",
+      "keywords": [
+        "text to speech",
+        "voice output",
+        "speech output"
+      ],
+      "faculty": "voice",
+      "level": 2,
+      "place": "square",
+      "textKey": "speaks"
+    },
+    {
+      "id": "image-output",
+      "capability": "out:image",
+      "keywords": [
+        "image generation",
+        "image output"
+      ],
+      "faculty": "making",
+      "level": 1,
+      "place": "studio",
+      "textKey": "makes"
+    },
+    {
+      "id": "video-output",
+      "capability": "out:video",
+      "keywords": [
+        "video generation"
+      ],
+      "faculty": "making",
+      "level": 2,
+      "place": "studio",
+      "textKey": "makes"
+    },
+    {
+      "id": "tools",
+      "capability": "param:tools",
+      "keywords": [
+        "tool use",
+        "function calling",
+        "computer use"
+      ],
+      "faculty": "acting",
+      "level": 1,
+      "place": "workshop",
+      "textKey": "acts"
+    },
+    {
+      "id": "reasoning",
+      "capability": "param:reasoning",
+      "keywords": [
+        "reasoning",
+        "thinking",
+        "extended thinking"
+      ],
+      "faculty": "thinking",
+      "level": 1,
+      "place": "main_street",
+      "textKey": "thinks"
+    },
+    {
+      "id": "long-context",
+      "capability": "ctx:long",
+      "keywords": [
+        "long context",
+        "context window"
+      ],
+      "faculty": "remembering",
+      "level": 1,
+      "place": "library",
+      "textKey": "remembers"
+    },
+    {
+      "id": "vast-context",
+      "capability": "ctx:vast",
+      "keywords": [
+        "million tokens",
+        "memory"
+      ],
+      "faculty": "remembering",
+      "level": 2,
+      "place": "library",
+      "textKey": "remembers"
+    },
+    {
+      "id": "parallel-tools",
+      "capability": "param:parallel_tool_calls",
+      "keywords": [
+        "agents",
+        "agent",
+        "sub-agents",
+        "subagents",
+        "multi-agent"
+      ],
+      "faculty": "collaborating",
+      "level": 1,
+      "place": "workshop",
+      "textKey": "collaborates"
+    }
+  ],
+  "ignore": [
+    "in:text",
+    "out:text",
+    "in:file",
+    "param:max_tokens",
+    "param:max_completion_tokens",
+    "param:temperature",
+    "param:top_p",
+    "param:top_k",
+    "param:top_a",
+    "param:min_p",
+    "param:stop",
+    "param:seed",
+    "param:frequency_penalty",
+    "param:presence_penalty",
+    "param:repetition_penalty",
+    "param:logit_bias",
+    "param:logprobs",
+    "param:top_logprobs",
+    "param:response_format",
+    "param:structured_outputs",
+    "param:tool_choice",
+    "param:include_reasoning",
+    "param:reasoning_effort",
+    "param:verbosity",
+    "param:prediction",
+    "param:strict_tool_schemas"
+  ]
+}

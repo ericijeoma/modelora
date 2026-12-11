@@ -1,0 +1,19 @@
+{
+  "headlines": [
+    {
+      "id": "hackernews:9048",
+      "minute": 36,
+      "title": "A short note on working with Dapple 1 this week (25.0)",
+      "domain": "notes0.example",
+      "points": 3,
+      "comments": 1,
+      "reading": {
+        "subject": "oakhouse.dapple.1",
+        "house": "oakhouse",
+        "kind": "praise",
+        "valence": 0.4,
+        "summary": "Dapple 1 is spoken of kindly for steady work."
+      }
+    }
+  ]
+}

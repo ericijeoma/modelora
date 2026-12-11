@@ -1,0 +1,107 @@
+{
+  "userAgent": "fiction-village-simulator/0.1 (hobby project; reads a model catalog and the headlines of AI news feeds about once an hour)",
+  "timeoutSeconds": 15,
+  "maxRetries": 2,
+  "maxHeadlinesPerRun": 20,
+  "sources": [
+    {
+      "id": "openrouter",
+      "kind": "data",
+      "format": "openrouter-catalog",
+      "url": "https://openrouter.ai/api/v1/models",
+      "pollIntervalMinutes": 55,
+      "enabled": true
+    },
+    {
+      "id": "hackernews",
+      "kind": "text",
+      "format": "hn-search",
+      "url": "https://hn.algolia.com/api/v1/search_by_date",
+      "pollIntervalMinutes": 55,
+      "enabled": true,
+      "maxQueriesPerRun": 30,
+      "coverEveryHours": 3,
+      "hitsPerQuery": 20
+    },
+    {
+      "id": "openai-news",
+      "kind": "text",
+      "format": "rss",
+      "url": "https://openai.com/news/rss.xml",
+      "pollIntervalMinutes": 180,
+      "enabled": true
+    },
+    {
+      "id": "deepmind-blog",
+      "kind": "text",
+      "format": "rss",
+      "url": "https://deepmind.google/blog/rss.xml",
+      "pollIntervalMinutes": 55,
+      "enabled": true
+    },
+    {
+      "id": "google-ai",
+      "kind": "text",
+      "format": "rss",
+      "url": "https://blog.google/innovation-and-ai/technology/ai/rss/",
+      "pollIntervalMinutes": 55,
+      "enabled": true
+    },
+    {
+      "id": "huggingface-blog",
+      "kind": "text",
+      "format": "rss",
+      "url": "https://huggingface.co/blog/feed.xml",
+      "pollIntervalMinutes": 120,
+      "enabled": true
+    },
+    {
+      "id": "mistral-news",
+      "kind": "text",
+      "format": "rss",
+      "url": "https://mistral.ai/news/rss",
+      "pollIntervalMinutes": 55,
+      "enabled": true
+    },
+    {
+      "id": "microsoft-research",
+      "kind": "text",
+      "format": "rss",
+      "url": "https://www.microsoft.com/en-us/research/feed/",
+      "pollIntervalMinutes": 55,
+      "enabled": true
+    },
+    {
+      "id": "verge-ai",
+      "kind": "text",
+      "format": "rss",
+      "url": "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml",
+      "pollIntervalMinutes": 55,
+      "enabled": true
+    },
+    {
+      "id": "ars-technica-ai",
+      "kind": "text",
+      "format": "rss",
+      "url": "https://arstechnica.com/ai/feed/",
+      "pollIntervalMinutes": 55,
+      "enabled": true
+    },
+    {
+      "id": "techcrunch-ai",
+      "kind": "text",
+      "format": "rss",
+      "url": "https://techcrunch.com/category/artificial-intelligence/feed/",
+      "pollIntervalMinutes": 55,
+      "enabled": true
+    },
+    {
+      "id": "wired-ai",
+      "kind": "text",
+      "format": "rss",
+      "url": "https://www.wired.com/feed/tag/ai/latest/rss",
+      "pollIntervalMinutes": 55,
+      "enabled": true
+    }
+  ]
+}

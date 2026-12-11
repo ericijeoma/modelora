@@ -1,0 +1,19 @@
+{
+  "headlines": [
+    {
+      "id": "hackernews:9026",
+      "minute": 2,
+      "title": "A short note on working with Osier 1 this week (16.1)",
+      "domain": "notes1.example",
+      "points": 3,
+      "comments": 1,
+      "reading": {
+        "subject": "oakhouse.osier.1",
+        "house": "oakhouse",
+        "kind": "praise",
+        "valence": 0.4,
+        "summary": "Osier 1 is spoken of kindly for steady work."
+      }
+    }
+  ]
+}

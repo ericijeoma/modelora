@@ -1,0 +1,134 @@
+/**
+ * Inside the buildings (HG-3: "a movie has both indoor and outdoor experience").
+ *
+ * The published map puts every spot of a building in the yard in front of it. The viewer takes
+ * the work, seats, stage and beds of a building indoors: whoever is at one of them walks in
+ * through the door when their action begins, stays at a place inside the room, and walks out
+ * when it ends. Only the entrance and the gathering spots stay outside. All of this is how the
+ * scene is shown; what happens, where and when, is the published script's.
+ *
+ * A room is drawn only while its building is open to view (the director looks at a scene in it,
+ * the visitor follows someone in it, or clicks it). Otherwise its roof is on, and whoever is
+ * inside is out of sight.
+ */
+import type { PlaceType } from '@modelora/contracts/published';
+
+import type { Furniture } from '../art/generators/furniture.ts';
+import { ROOM_TYPES, type RoomType } from '../art/keys.ts';
+import type { Point } from '../iso/projection.ts';
+import type { Footprint } from './depth.ts';
+
+/** The kinds of spot that are indoors when their place is a building. */
+const INDOOR_SPOT_KINDS: ReadonlySet<string> = new Set(['work', 'seat', 'stage', 'notice', 'bed']);
+/** How long, in town minutes, walking in through the door or out of it takes. */
+export const DOORWAY_MINUTES = 0.6;
+
+export type Room = {
+  placeId: string;
+  type: RoomType;
+  footprint: Footprint;
+  /** The point just inside the door, in tiles. */
+  door: Point;
+  /** The point just outside the door: the place's entrance. */
+  outside: Point;
+  furniture: { name: Furniture; at: Point }[];
+  /** Where people stand or sit inside, the most visible first. */
+  slots: Point[];
+  /** The spots of the place that are indoors, by id, with the slot each leads to. */
+  indoor: ReadonlyMap<string, Point>;
+};
+
+export type RoomPlace = {
+  id: string;
+  type: PlaceType;
+  state: string;
+  geometry: Footprint & { form: string; spots: readonly { id: string; kind: string; x: number; y: number }[] };
+};
+
+export function isRoomType(type: string): type is RoomType {
+  return (ROOM_TYPES as readonly string[]).includes(type);
+}
+
+/** What stands in the middle of the floor, and against the back wall, by the type of room. */
+const LAYOUT: Readonly<Record<RoomType, { middle: Furniture; wall: Furniture[] }>> = {
+  tavern: { middle: 'table', wall: ['counter', 'barrel'] },
+  library: { middle: 'desk', wall: ['chest'] },
+  school: { middle: 'desk', wall: ['chest'] },
+  studio: { middle: 'easel', wall: ['chest'] },
+  workshop: { middle: 'workbench', wall: ['anvil', 'barrel'] },
+  infirmary: { middle: 'bed', wall: ['chest'] },
+  town_hall: { middle: 'longtable', wall: ['chest'] },
+  house_hall: { middle: 'longtable', wall: ['barrel'] },
+  home: { middle: 'table', wall: ['bed', 'chest'] },
+};
+
+const inside = (box: Footprint, point: Point): Point => ({
+  x: Math.min(box.x + box.width - 0.65, Math.max(box.x - 0.35, point.x)),
+  y: Math.min(box.y + box.height - 0.65, Math.max(box.y - 0.35, point.y)),
+});
+
+/** The room of a place, when the place is a finished building one can look into. */
+export function roomOf(place: RoomPlace): Room | null {
+  if (place.geometry.form !== 'building' || !isRoomType(place.type) || place.state.startsWith('construction')) return null;
+  const box: Footprint = { x: place.geometry.x, y: place.geometry.y, width: place.geometry.width, height: place.geometry.height };
+  const layout = LAYOUT[place.type];
+  const furniture: Room['furniture'] = [];
+  const slots: Point[] = [];
+
+  // Pieces in the middle of the floor, on every other tile, leaving the back row for the walls.
+  for (let i = 1; i <= Math.max(1, box.width - 2); i += 2) {
+    for (let j = 1; j <= Math.max(1, box.height - 2); j += 2) {
+      const at = { x: box.x + Math.min(i, box.width - 1), y: box.y + Math.min(j, box.height - 1) };
+      furniture.push({ name: layout.middle, at });
+      // People stand on the near sides of a piece first, where nothing hides them, then the far sides.
+      slots.push({ x: at.x + 0.75, y: at.y }, { x: at.x, y: at.y + 0.75 });
+    }
+  }
+  for (const piece of furniture.slice()) slots.push({ x: piece.at.x - 0.75, y: piece.at.y }, { x: piece.at.x, y: piece.at.y - 0.75 });
+  // Against the back walls: the first pieces along one, the rest along the other.
+  layout.wall.forEach((name, index) => {
+    furniture.push({ name, at: index % 2 === 0 ? { x: box.x + Math.floor(box.width / 2), y: box.y } : { x: box.x, y: box.y + Math.floor(box.height / 2) } });
+  });
+
+  const spots = place.geometry.spots;
+  const entrance = spots.find((spot) => spot.kind === 'entrance');
+  const outside = entrance === undefined ? { x: box.x + box.width / 2, y: box.y + box.height } : { x: entrance.x, y: entrance.y };
+  const door = inside(box, outside);
+  const held = slots.map((slot) => inside(box, slot));
+  const indoor = new Map<string, Point>();
+  let next = 0;
+  for (const spot of spots) {
+    if (!INDOOR_SPOT_KINDS.has(spot.kind)) continue;
+    const slot = held[next % Math.max(1, held.length)] ?? door;
+    indoor.set(spot.id, slot);
+    next += 1;
+  }
+  return { placeId: place.id, type: place.type, footprint: box, door, outside, furniture, slots: held, indoor };
+}
+
+/** Whether a point is on the floor of a room: inside its walls. */
+export function onFloor(room: Pick<Room, 'footprint'>, point: Point): boolean {
+  const box = room.footprint;
+  return point.x > box.x - 0.5 && point.x < box.x + box.width - 0.5 && point.y > box.y - 0.5 && point.y < box.y + box.height - 0.5;
+}
+
+function lerp(from: Point, to: Point, share: number): Point {
+  return { x: from.x + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share };
+}
+
+/**
+ * Where someone at an indoor spot is, `share` of the way from the spot in the yard (0) to their
+ * place inside (1): to the entrance, through the door, then across the floor.
+ */
+export function wayIn(room: Room, from: Point, slot: Point, share: number): Point {
+  const k = Math.min(1, Math.max(0, share));
+  if (k < 1 / 3) return lerp(from, room.outside, k * 3);
+  if (k < 2 / 3) return lerp(room.outside, room.door, (k - 1 / 3) * 3);
+  return lerp(room.door, slot, (k - 2 / 3) * 3);
+}
+
+/** How far in someone is, 0 to 1, from the minute of their action: in at its start, out at its end. */
+export function inwardShare(minute: number, arriveMinute: number, endMinute: number, doorway = DOORWAY_MINUTES): number {
+  if (minute < arriveMinute || minute >= endMinute) return 0;
+  return Math.min(1, (minute - arriveMinute) / doorway, (endMinute - minute) / doorway);
+}

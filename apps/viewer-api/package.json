@@ -1,0 +1,14 @@
+{
+  "name": "@modelora/viewer-api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@libsql/client": "0.18.0",
+    "@modelora/contracts": "workspace:*",
+    "@modelora/utilities": "workspace:*"
+  }
+}

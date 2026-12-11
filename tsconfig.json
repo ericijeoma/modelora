@@ -1,0 +1,15 @@
+{
+  "files": [],
+  "references": [
+    { "path": "packages/contracts" },
+    { "path": "packages/utilities" },
+    { "path": "packages/resource-access" },
+    { "path": "packages/engines" },
+    { "path": "packages/managers" },
+    { "path": "packages/testkit" },
+    { "path": "apps/job" },
+    { "path": "apps/viewer" },
+    { "path": "apps/viewer-api" },
+    { "path": "tsconfig.test.json" }
+  ]
+}

@@ -1,0 +1,89 @@
+{
+  "phaseStartHour": {
+    "dawn": 5,
+    "day": 7,
+    "dusk": 18,
+    "evening": 20,
+    "night": 22
+  },
+  "marketDay": "saturday",
+  "restDay": "sunday",
+  "restDayWorkFactor": 0.4,
+  "tavernUntilHour": 23,
+  "election": {
+    "everyDays": 30,
+    "calledAtHour": 8,
+    "decidedAtHour": 18,
+    "maxCandidates": 4,
+    "fameWeight": 1,
+    "affinityWeight": 0.5
+  },
+  "foundersFestival": {
+    "startHour": 10,
+    "durationHours": 10
+  },
+  "birthday": {
+    "startHour": 17,
+    "durationHours": 2
+  },
+  "marketHours": {
+    "startHour": 8,
+    "endHour": 16
+  },
+  "funeral": {
+    "hour": 15,
+    "durationHours": 2
+  },
+  "seasons": {
+    "winter": [
+      12,
+      1,
+      2
+    ],
+    "spring": [
+      3,
+      4,
+      5
+    ],
+    "summer": [
+      6,
+      7,
+      8
+    ],
+    "autumn": [
+      9,
+      10,
+      11
+    ]
+  },
+  "weather": {
+    "winter": {
+      "clear": 3,
+      "cloudy": 4,
+      "rain": 2,
+      "fog": 2,
+      "snow": 3
+    },
+    "spring": {
+      "clear": 5,
+      "cloudy": 3,
+      "rain": 4,
+      "fog": 1,
+      "snow": 0
+    },
+    "summer": {
+      "clear": 8,
+      "cloudy": 2,
+      "rain": 2,
+      "fog": 0,
+      "snow": 0
+    },
+    "autumn": {
+      "clear": 3,
+      "cloudy": 4,
+      "rain": 4,
+      "fog": 3,
+      "snow": 0
+    }
+  }
+}

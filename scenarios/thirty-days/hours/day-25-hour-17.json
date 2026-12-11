@@ -1,0 +1,19 @@
+{
+  "headlines": [
+    {
+      "id": "hackernews:9050",
+      "minute": 50,
+      "title": "A short note on working with Hazel 1 this week (25.2)",
+      "domain": "notes2.example",
+      "points": 3,
+      "comments": 1,
+      "reading": {
+        "subject": "stoneyard.hazel.1",
+        "house": "stoneyard",
+        "kind": "praise",
+        "valence": 0.4,
+        "summary": "Hazel 1 is spoken of kindly for steady work."
+      }
+    }
+  ]
+}

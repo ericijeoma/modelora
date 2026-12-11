@@ -1,0 +1,697 @@
+{
+  "signals": {
+    "birth": {
+      "priority": 10,
+      "place": "gate",
+      "spot": "entrance",
+      "valence": 0.6,
+      "baseLoudness": 2,
+      "subject": {
+        "skill": {
+          "mode": "add",
+          "flat": 0,
+          "perLoudness": 0
+        },
+        "wealth": {
+          "mode": "add",
+          "flat": 0,
+          "perLoudness": 0
+        },
+        "fame": {
+          "mode": "set",
+          "flat": 0,
+          "perLoudness": 10
+        }
+      },
+      "house": {
+        "mode": "add",
+        "flat": 0,
+        "perLoudness": 0
+      },
+      "festivalAtLoudness": 7,
+      "followUps": [
+        {
+          "event": "introductions",
+          "afterDays": 0,
+          "atHour": null,
+          "durationHours": 2,
+          "place": "square"
+        }
+      ],
+      "opensStoryline": "newcomer"
+    },
+    "heir_born": {
+      "priority": 11,
+      "place": "house_hall",
+      "spot": "gather",
+      "valence": 0.7,
+      "baseLoudness": 4,
+      "subject": {
+        "skill": {
+          "mode": "add",
+          "flat": 0,
+          "perLoudness": 0
+        },
+        "wealth": {
+          "mode": "add",
+          "flat": 0,
+          "perLoudness": 0
+        },
+        "fame": {
+          "mode": "set",
+          "flat": 0,
+          "perLoudness": 8
+        }
+      },
+      "house": {
+        "mode": "add",
+        "flat": 1,
+        "perLoudness": 0
+      },
+      "festivalAtLoudness": null,
+      "followUps": [],
+      "opensStoryline": "newcomer"
+    },
+    "update": {
+      "priority": 20,
+      "place": "library",
+      "spot": "seat",
+      "valence": 0.3,
+      "baseLoudness": 1,
+      "subject": {
+        "skill": {
+          "mode": "add",
+          "flat": 2,
+          "perLoudness": 0
+        },
+        "wealth": {
+          "mode": "add",
+          "flat": 0,
+          "perLoudness": 0
+        },
+        "fame": {
+          "mode": "add",
+          "flat": 0,
+          "perLoudness": 0
+        }
+      },
+      "house": {
+        "mode": "add",
+        "flat": 0,
+        "perLoudness": 0
+      },
+      "festivalAtLoudness": null,
+      "followUps": [],
+      "opensStoryline": null
+    },
+    "feature_gained": {
+      "priority": 21,
+      "place": "square",
+      "spot": "gather",
+      "valence": 0.6,
+      "baseLoudness": 2,
+      "subject": {
+        "skill": {
+          "mode": "add",
+          "flat": 4,
+          "perLoudness": 0
+        },
+        "wealth": {
+          "mode": "add",
+          "flat": 0,
+          "perLoudness": 0
+        },
+        "fame": {
+          "mode": "add",
+          "flat": 0,
+          "perLoudness": 0
+        }
+      },
+      "house": {
+        "mode": "add",
+        "flat": 0,
+        "perLoudness": 0
+      },
+      "festivalAtLoudness": null,
+      "followUps": [],
+      "opensStoryline": null
+    },
+    "feature_lost": {
+      "priority": 22,
+      "place": "infirmary",
+      "spot": "seat",
+      "valence": -0.5,
+      "baseLoudness": 2,
+      "subject": {
+        "skill": {
+          "mode": "add",
+          "flat": -4,
+          "perLoudness": 0
+        },
+        "wealth": {
+          "mode": "add",
+          "flat": 0,
+          "perLoudness": 0
+        },
+        "fame": {
+          "mode": "add",
+          "flat": 0,
+          "perLoudness": 0
+        }
+      },
+      "house": {
+        "mode": "add",
+        "flat": 0,
+        "perLoudness": 0
+      },
+      "festivalAtLoudness": null,
+      "followUps": [],
+      "opensStoryline": null
+    },
+    "price_cut": {
+      "priority": 23,
+      "place": "market",
+      "spot": "gather",
+      "valence": 0.4,
+      "baseLoudness": 2,
+      "subject": {
+        "skill": {
+          "mode": "add",
+          "flat": 0,
+          "perLoudness": 0
+        },
+        "wealth": {
+          "mode": "add",
+          "flat": -4,
+          "perLoudness": -0.5
+        },
+        "fame": {
+          "mode": "add",
+          "flat": 0,
+          "perLoudness": 0
+        }
+      },
+      "house": {
+        "mode": "add",
+        "flat": 0,
+        "perLoudness": 0
+      },
+      "festivalAtLoudness": null,
+      "followUps": [],
+      "opensStoryline": null
+    },
+    "price_rise": {
+      "priority": 24,
+      "place": "market",
+      "spot": "gather",
+      "valence": -0.2,
+      "baseLoudness": 2,
+      "subject": {
+        "skill": {
+          "mode": "add",
+          "flat": 0,
+          "perLoudness": 0
+        },
+        "wealth": {
+          "mode": "add",
+          "flat": 4,
+          "perLoudness": 0.5
+        },
+        "fame": {
+          "mode": "add",
+          "flat": 0,
+          "perLoudness": 0
+        }
+      },
+      "house": {
+        "mode": "add",
+        "flat": 0,
+        "perLoudness": 0
+      },
+      "festivalAtLoudness": null,
+      "followUps": [],
+      "opensStoryline": null
+    },
+    "death": {
+      "priority": 30,
+      "place": "home",
+      "spot": "bed",
+      "valence": -1,
+      "baseLoudness": 6,
+      "subject": {
+        "skill": {
+          "mode": "add",
+          "flat": 0,
+          "perLoudness": 0
+        },
+        "wealth": {
+          "mode": "add",
+          "flat": 0,
+          "perLoudness": 0
+        },
+        "fame": {
+          "mode": "add",
+          "flat": 0,
+          "perLoudness": 0
+        }
+      },
+      "house": {
+        "mode": "add",
+        "flat": 0,
+        "perLoudness": 0
+      },
+      "festivalAtLoudness": null,
+      "followUps": [
+        {
+          "event": "vigil",
+          "afterDays": 0,
+          "atHour": null,
+          "durationHours": 3,
+          "place": "house_hall"
+        },
+        {
+          "event": "funeral",
+          "afterDays": 1,
+          "atHour": 15,
+          "durationHours": 2,
+          "place": "graveyard"
+        }
+      ],
+      "opensStoryline": "mourning"
+    },
+    "retirement_announced": {
+      "priority": 40,
+      "place": "infirmary",
+      "spot": "bed",
+      "valence": null,
+      "baseLoudness": null,
+      "subject": {
+        "skill": {
+          "mode": "add",
+          "flat": 0,
+          "perLoudness": 0
+        },
+        "wealth": {
+          "mode": "add",
+          "flat": 0,
+          "perLoudness": 0
+        },
+        "fame": {
+          "mode": "add",
+          "flat": 0,
+          "perLoudness": 0
+        }
+      },
+      "house": {
+        "mode": "add",
+        "flat": 0,
+        "perLoudness": 0
+      },
+      "festivalAtLoudness": null,
+      "followUps": [],
+      "opensStoryline": "illness"
+    },
+    "outage": {
+      "priority": 41,
+      "place": "home",
+      "spot": "bed",
+      "valence": null,
+      "baseLoudness": null,
+      "subject": {
+        "skill": {
+          "mode": "add",
+          "flat": 0,
+          "perLoudness": 0
+        },
+        "wealth": {
+          "mode": "add",
+          "flat": 0,
+          "perLoudness": 0
+        },
+        "fame": {
+          "mode": "add",
+          "flat": 0,
+          "perLoudness": 0
+        }
+      },
+      "house": {
+        "mode": "add",
+        "flat": 0,
+        "perLoudness": 0
+      },
+      "festivalAtLoudness": null,
+      "followUps": [],
+      "opensStoryline": null
+    },
+    "praise": {
+      "priority": 50,
+      "place": "square",
+      "spot": "gather",
+      "valence": null,
+      "baseLoudness": null,
+      "subject": {
+        "skill": {
+          "mode": "add",
+          "flat": 0,
+          "perLoudness": 0
+        },
+        "wealth": {
+          "mode": "add",
+          "flat": 0,
+          "perLoudness": 0
+        },
+        "fame": {
+          "mode": "add",
+          "flat": 0,
+          "perLoudness": 1
+        }
+      },
+      "house": {
+        "mode": "add",
+        "flat": 0,
+        "perLoudness": 0
+      },
+      "festivalAtLoudness": null,
+      "followUps": [],
+      "opensStoryline": null
+    },
+    "criticism": {
+      "priority": 51,
+      "place": "square",
+      "spot": "gather",
+      "valence": null,
+      "baseLoudness": null,
+      "subject": {
+        "skill": {
+          "mode": "add",
+          "flat": 0,
+          "perLoudness": 0
+        },
+        "wealth": {
+          "mode": "add",
+          "flat": 0,
+          "perLoudness": 0
+        },
+        "fame": {
+          "mode": "add",
+          "flat": 0,
+          "perLoudness": -1
+        }
+      },
+      "house": {
+        "mode": "add",
+        "flat": 0,
+        "perLoudness": 0
+      },
+      "festivalAtLoudness": null,
+      "followUps": [],
+      "opensStoryline": null
+    },
+    "contest_win": {
+      "priority": 52,
+      "place": "square",
+      "spot": "stage",
+      "valence": null,
+      "baseLoudness": null,
+      "subject": {
+        "skill": {
+          "mode": "add",
+          "flat": 1,
+          "perLoudness": 0.3
+        },
+        "wealth": {
+          "mode": "add",
+          "flat": 0,
+          "perLoudness": 0
+        },
+        "fame": {
+          "mode": "add",
+          "flat": 0,
+          "perLoudness": 1
+        }
+      },
+      "house": {
+        "mode": "add",
+        "flat": 0,
+        "perLoudness": 0
+      },
+      "festivalAtLoudness": null,
+      "followUps": [
+        {
+          "event": "contest",
+          "afterDays": 0,
+          "atHour": null,
+          "durationHours": 1,
+          "place": "square"
+        }
+      ],
+      "opensStoryline": null
+    },
+    "contest_loss": {
+      "priority": 53,
+      "place": "square",
+      "spot": "stage",
+      "valence": null,
+      "baseLoudness": null,
+      "subject": {
+        "skill": {
+          "mode": "add",
+          "flat": -1,
+          "perLoudness": -0.3
+        },
+        "wealth": {
+          "mode": "add",
+          "flat": 0,
+          "perLoudness": 0
+        },
+        "fame": {
+          "mode": "add",
+          "flat": 0,
+          "perLoudness": -1
+        }
+      },
+      "house": {
+        "mode": "add",
+        "flat": 0,
+        "perLoudness": 0
+      },
+      "festivalAtLoudness": null,
+      "followUps": [
+        {
+          "event": "contest",
+          "afterDays": 0,
+          "atHour": null,
+          "durationHours": 1,
+          "place": "square"
+        }
+      ],
+      "opensStoryline": null
+    },
+    "feature_announced": {
+      "priority": 54,
+      "place": "square",
+      "spot": "notice",
+      "valence": null,
+      "baseLoudness": null,
+      "subject": {
+        "skill": {
+          "mode": "add",
+          "flat": 0,
+          "perLoudness": 0
+        },
+        "wealth": {
+          "mode": "add",
+          "flat": 0,
+          "perLoudness": 0
+        },
+        "fame": {
+          "mode": "add",
+          "flat": 0,
+          "perLoudness": 0
+        }
+      },
+      "house": {
+        "mode": "add",
+        "flat": 0,
+        "perLoudness": 0
+      },
+      "festivalAtLoudness": null,
+      "followUps": [],
+      "opensStoryline": null
+    },
+    "house_good_news": {
+      "priority": 60,
+      "place": "house_hall",
+      "spot": "gather",
+      "valence": null,
+      "baseLoudness": null,
+      "subject": {
+        "skill": {
+          "mode": "add",
+          "flat": 0,
+          "perLoudness": 0
+        },
+        "wealth": {
+          "mode": "add",
+          "flat": 0,
+          "perLoudness": 0
+        },
+        "fame": {
+          "mode": "add",
+          "flat": 0,
+          "perLoudness": 0
+        }
+      },
+      "house": {
+        "mode": "add",
+        "flat": 0,
+        "perLoudness": 1.5
+      },
+      "festivalAtLoudness": null,
+      "followUps": [],
+      "opensStoryline": null
+    },
+    "house_bad_news": {
+      "priority": 61,
+      "place": "house_hall",
+      "spot": "gather",
+      "valence": null,
+      "baseLoudness": null,
+      "subject": {
+        "skill": {
+          "mode": "add",
+          "flat": 0,
+          "perLoudness": 0
+        },
+        "wealth": {
+          "mode": "add",
+          "flat": 0,
+          "perLoudness": 0
+        },
+        "fame": {
+          "mode": "add",
+          "flat": 0,
+          "perLoudness": 0
+        }
+      },
+      "house": {
+        "mode": "add",
+        "flat": 0,
+        "perLoudness": -1.5
+      },
+      "festivalAtLoudness": null,
+      "followUps": [],
+      "opensStoryline": null
+    },
+    "alliance": {
+      "priority": 62,
+      "place": "tavern",
+      "spot": "seat",
+      "valence": null,
+      "baseLoudness": null,
+      "subject": {
+        "skill": {
+          "mode": "add",
+          "flat": 0,
+          "perLoudness": 0
+        },
+        "wealth": {
+          "mode": "add",
+          "flat": 0,
+          "perLoudness": 0
+        },
+        "fame": {
+          "mode": "add",
+          "flat": 0,
+          "perLoudness": 0
+        }
+      },
+      "house": {
+        "mode": "add",
+        "flat": 1,
+        "perLoudness": 0
+      },
+      "festivalAtLoudness": null,
+      "followUps": [
+        {
+          "event": "feast",
+          "afterDays": 0,
+          "atHour": null,
+          "durationHours": 2,
+          "place": "tavern"
+        }
+      ],
+      "opensStoryline": null
+    },
+    "rumor": {
+      "priority": 70,
+      "place": "tavern",
+      "spot": "notice",
+      "valence": null,
+      "baseLoudness": null,
+      "subject": {
+        "skill": {
+          "mode": "add",
+          "flat": 0,
+          "perLoudness": 0
+        },
+        "wealth": {
+          "mode": "add",
+          "flat": 0,
+          "perLoudness": 0
+        },
+        "fame": {
+          "mode": "add",
+          "flat": 0,
+          "perLoudness": 0
+        }
+      },
+      "house": {
+        "mode": "add",
+        "flat": 0,
+        "perLoudness": 0
+      },
+      "festivalAtLoudness": null,
+      "followUps": [],
+      "opensStoryline": "rumor"
+    },
+    "other": {
+      "priority": 80,
+      "place": "square",
+      "spot": "gather",
+      "valence": null,
+      "baseLoudness": null,
+      "subject": {
+        "skill": {
+          "mode": "add",
+          "flat": 0,
+          "perLoudness": 0
+        },
+        "wealth": {
+          "mode": "add",
+          "flat": 0,
+          "perLoudness": 0
+        },
+        "fame": {
+          "mode": "add",
+          "flat": 0,
+          "perLoudness": 0
+        }
+      },
+      "house": {
+        "mode": "add",
+        "flat": 0,
+        "perLoudness": 0
+      },
+      "festivalAtLoudness": null,
+      "followUps": [],
+      "opensStoryline": null
+    }
+  },
+  "festival": {
+    "durationHours": 6
+  },
+  "heirParentPride": 30,
+  "rumorBelieverPride": 15,
+  "allianceAffinityPerLoudness": 4
+}

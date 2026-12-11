@@ -1,0 +1,164 @@
+{
+  "headlines": [
+    {
+      "id": "hackernews:9035",
+      "minute": 5,
+      "title": "Willow 1 will be retired next week, the maker confirms, report 0",
+      "domain": "press0.example",
+      "points": 30,
+      "comments": 10,
+      "reading": {
+        "subject": "riverhall.willow.1",
+        "house": "riverhall",
+        "kind": "retirement_announced",
+        "valence": -0.9,
+        "summary": "Willow 1 is to be retired within the week.",
+        "effectiveDate": "2027-03-24"
+      }
+    },
+    {
+      "id": "hackernews:9036",
+      "minute": 12,
+      "title": "Willow 1 will be retired next week, the maker confirms, report 1",
+      "domain": "press1.example",
+      "points": 30,
+      "comments": 10,
+      "reading": {
+        "subject": "riverhall.willow.1",
+        "house": "riverhall",
+        "kind": "retirement_announced",
+        "valence": -0.9,
+        "summary": "Willow 1 is to be retired within the week.",
+        "effectiveDate": "2027-03-24"
+      }
+    },
+    {
+      "id": "hackernews:9037",
+      "minute": 19,
+      "title": "Willow 1 will be retired next week, the maker confirms, report 2",
+      "domain": "press2.example",
+      "points": 30,
+      "comments": 10,
+      "reading": {
+        "subject": "riverhall.willow.1",
+        "house": "riverhall",
+        "kind": "retirement_announced",
+        "valence": -0.9,
+        "summary": "Willow 1 is to be retired within the week.",
+        "effectiveDate": "2027-03-24"
+      }
+    },
+    {
+      "id": "hackernews:9038",
+      "minute": 26,
+      "title": "Willow 1 will be retired next week, the maker confirms, report 3",
+      "domain": "press3.example",
+      "points": 30,
+      "comments": 10,
+      "reading": {
+        "subject": "riverhall.willow.1",
+        "house": "riverhall",
+        "kind": "retirement_announced",
+        "valence": -0.9,
+        "summary": "Willow 1 is to be retired within the week.",
+        "effectiveDate": "2027-03-24"
+      }
+    },
+    {
+      "id": "hackernews:9039",
+      "minute": 33,
+      "title": "Willow 1 will be retired next week, the maker confirms, report 4",
+      "domain": "press4.example",
+      "points": 30,
+      "comments": 10,
+      "reading": {
+        "subject": "riverhall.willow.1",
+        "house": "riverhall",
+        "kind": "retirement_announced",
+        "valence": -0.9,
+        "summary": "Willow 1 is to be retired within the week.",
+        "effectiveDate": "2027-03-24"
+      }
+    },
+    {
+      "id": "hackernews:9040",
+      "minute": 40,
+      "title": "Willow 1 will be retired next week, the maker confirms, report 5",
+      "domain": "press5.example",
+      "points": 30,
+      "comments": 10,
+      "reading": {
+        "subject": "riverhall.willow.1",
+        "house": "riverhall",
+        "kind": "retirement_announced",
+        "valence": -0.9,
+        "summary": "Willow 1 is to be retired within the week.",
+        "effectiveDate": "2027-03-24"
+      }
+    },
+    {
+      "id": "hackernews:9041",
+      "minute": 47,
+      "title": "Willow 1 will be retired next week, the maker confirms, report 6",
+      "domain": "press6.example",
+      "points": 30,
+      "comments": 10,
+      "reading": {
+        "subject": "riverhall.willow.1",
+        "house": "riverhall",
+        "kind": "retirement_announced",
+        "valence": -0.9,
+        "summary": "Willow 1 is to be retired within the week.",
+        "effectiveDate": "2027-03-24"
+      }
+    },
+    {
+      "id": "hackernews:9042",
+      "minute": 54,
+      "title": "Willow 1 will be retired next week, the maker confirms, report 7",
+      "domain": "press7.example",
+      "points": 30,
+      "comments": 10,
+      "reading": {
+        "subject": "riverhall.willow.1",
+        "house": "riverhall",
+        "kind": "retirement_announced",
+        "valence": -0.9,
+        "summary": "Willow 1 is to be retired within the week.",
+        "effectiveDate": "2027-03-24"
+      }
+    },
+    {
+      "id": "hackernews:9043",
+      "minute": 1,
+      "title": "Willow 1 will be retired next week, the maker confirms, report 8",
+      "domain": "press8.example",
+      "points": 30,
+      "comments": 10,
+      "reading": {
+        "subject": "riverhall.willow.1",
+        "house": "riverhall",
+        "kind": "retirement_announced",
+        "valence": -0.9,
+        "summary": "Willow 1 is to be retired within the week.",
+        "effectiveDate": "2027-03-24"
+      }
+    },
+    {
+      "id": "hackernews:9044",
+      "minute": 8,
+      "title": "Willow 1 will be retired next week, the maker confirms, report 9",
+      "domain": "press9.example",
+      "points": 30,
+      "comments": 10,
+      "reading": {
+        "subject": "riverhall.willow.1",
+        "house": "riverhall",
+        "kind": "retirement_announced",
+        "valence": -0.9,
+        "summary": "Willow 1 is to be retired within the week.",
+        "effectiveDate": "2027-03-24"
+      }
+    }
+  ]
+}

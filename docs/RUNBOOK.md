@@ -1,0 +1,148 @@
+# Runbook
+
+How to run Modelora, and what to do when something needs you. For "where is the code for X",
+see `docs/WHERE_TO_FIX.md`. For why things are as they are, `docs/DECISIONS.md`.
+
+## The one rule to remember
+
+**Every `pnpm job` command that uses a database goes to production when it is not told
+otherwise.** On a machine whose `.env` sets `TURSO_DATABASE_URL`, a command without `--database`
+reads and writes the production database. Locally, always say which file:
+
+```
+pnpm job <command> --database local            # the file .data/modelora.db
+pnpm job <command> --database file:<path>      # any other local file
+```
+
+`demo-seed` never uses a remote database, and `pnpm dev` and `pnpm serve` read a local file only.
+Secrets are never printed by any command: `pnpm job doctor` shows names and pass or fail only.
+
+## Exit codes
+
+| Code | Means | What to do |
+|---|---|---|
+| 0 | Done; nothing needs attention | Nothing |
+| 1 | A bug or a configuration error. Nothing was written for the failing hour | Read the run's log: the last `error` line names the component, the key and the file. Fix, then let the next scheduled run catch up |
+| 2 | Done, but something needs the owner | Open the status page: the Feeds, Model and Holds tiles say what |
+
+## What runs by itself
+
+| Workflow | When | Does |
+|---|---|---|
+| `tick.yml` | 7 minutes past every hour, and by hand | `pnpm job tick`: lives every missing hour up to the lead, publishes, records a `runs` row. With the repository variable `MODELORA_PAUSED=true` it runs `tick --paused` instead: nothing is simulated, status `paused` is published |
+| `daily.yml` | 03:23 UTC, and by hand | `pnpm job daily`: checks the day's checkpoint, exports the previous day's log to the `backups` branch, reports budgets, and re-enables the scheduled workflows |
+| `nightly.yml` | 02:41 UTC, and by hand | Full mutation run, soak, scenario, and `replay --verify` against production (read-only). Opens an issue when it fails |
+| `ci.yml` | Every push and pull request | The gate of the highest finished stage, the secret scan, and the dependency audit |
+
+A failed workflow run emails the repository owner (GitHub's own notification).
+
+## Every command of the job (MODELORA.md 14.1)
+
+### `pnpm job doctor`
+Checks the environment, the configuration, the rules data, that the database answers, and the
+schema version. Prints each check's name and PASS or FAIL, never a value. Run it first whenever
+something seems wrong. Exits 1 when a check fails.
+
+### `pnpm job migrate`
+Applies pending migrations to the database. Safe to run again: it applies only what is missing
+and says "schema version: N". Run once before founding, and after an update that adds a
+migration. `pnpm db:migrate` does the same for a local file only.
+
+### `pnpm job found --dry-run` / `--confirm`
+`--dry-run` computes the founding cast from the live catalog and the story counts and prints it,
+writing nothing. `--confirm` founds the village: it writes the Founding Hour. **This cannot be
+undone** (HG-5): run `--dry-run` first and read the cast. Options: `--now <iso>`,
+`--feeds live|fixture:<dir>`.
+
+### `pnpm job tick [--now <iso>] [--feeds live|fixture:<dir>] [--model live|fake] [--paused]`
+One run: News, Town and Broadcast for every hour that is missing, up to the lead. This is what
+`tick.yml` runs every hour. Running it twice for the same hour changes nothing. After a long gap
+it writes one `world.time_skipped` event and resumes at the current hour. `--paused` publishes
+status `paused` and simulates nothing. Locally, add `--database local`, and `--model fake` to
+spend no model budget.
+
+### `pnpm job daily [--now <iso>] [--backups <dir>]`
+The day's housekeeping: checks the checkpoint, exports the previous day's log (compressed) for
+backup, and reports budgets. `daily.yml` commits the export to the `backups` branch.
+
+### `pnpm job replay --verify`
+Rebuilds the village from the event log and compares its hash with every checkpoint. Exits 0
+when they all match. Run it against production (read-only) when anything seems inconsistent;
+`nightly.yml` runs it every night.
+
+### `pnpm job scenario thirty-days`
+Lives the thirty scripted days of Section 11.4 on fakes and checks every assertion. A developer
+check: run it after changing rules or engines. Exits 0 when every assertion holds.
+
+### `pnpm job soak --days <n> --seed <s>`
+Lives `n` days on fakes with a seed and checks the bands of Section 11.5 (moods, deaths,
+storylines, arguments). `pnpm job soak --days 365 --seed 1` is the year the gate runs.
+
+### `pnpm job redact <eventId> --reason <text> [--line <n>]`
+Takes down a published scene, or one line of it: appends `moderation.redacted` and republishes
+the hour with a new `rev`, so caches fetch the new text. Use it when a line must come down. The
+event id is in the hour's published scene (`id`).
+
+### `pnpm job release-hold <id>`
+Applies a quarantined change. When the catalog changes in a way that looks like a glitch (many
+models vanishing at once, for example), the change is held and the Holds tile on the status page
+turns red with its id. Read what it is; if it is real, release it with this command. Holds that
+are not released are kept, not lost.
+
+### `pnpm job pause` / `pnpm job resume`
+Sets or clears the `kv.paused` flag in the database. A paused village publishes status `paused`
+and shows the paused banner; on `resume` the next run catches up. The repository variable
+`MODELORA_PAUSED` pauses the scheduled runs without touching the database.
+
+### `pnpm job demo-seed [--now <iso>] --database file:<path>`
+Local only. Founds a village in a local file from the saved real model catalog
+(`scenarios/fixtures/openrouter-models.json`), ranked by the saved story counts
+(`scenarios/demo/story-counts.json`), and lives 72 hours with no news and no model: the lines
+come from `rules/templates.json`. Takes a minute or two. Then `pnpm serve --database file:<path>`
+and open http://127.0.0.1:4173. The village is live for about two hours after `--now`.
+
+## Looking at the village on this machine
+
+```
+pnpm job demo-seed --database file:.data/review.db     # a village to look at
+pnpm viewer:build
+pnpm serve --database file:.data/review.db              # http://127.0.0.1:4173
+pnpm dev --database file:.data/review.db                # the same, with the page rebuilt as you edit
+pnpm viewer:shots                                       # pictures of the page in many moods: .data/review/
+pnpm viewer:art                                         # every picture the village draws: .data/art/
+```
+
+## When something is wrong
+
+| You see | Do |
+|---|---|
+| The site says `QUIET` or `ASLEEP` | Status page Heartbeat tile. GitHub Actions: did `tick.yml` run? Is `MODELORA_PAUSED` set? Start a tick run by hand |
+| An email about a failed run | Open the run; follow the exit code above, then `docs/WHERE_TO_FIX.md` |
+| A red Holds tile | Read the hold; `pnpm job release-hold <id>` if the change is real |
+| A red Model tile | A model may be retired or out of budget. `config/models.json` (replace a retired id); `config/budgets.json` |
+| A red Feeds tile | `pnpm test:live:feeds` shows which source fails. Set `"enabled": false` for it in `config/feeds.json` until it is back; docs/VERSIONS.md lists checked replacements |
+| A line that must come down | `pnpm job redact <eventId> --reason "..."` |
+| The scheduled runs stopped altogether | GitHub disables schedules after 60 days without activity. Re-enable them in the Actions tab; the daily run normally prevents it |
+| The state looks wrong | `pnpm job replay --verify` (against production, read-only) |
+
+## Restoring from a backup
+
+The `backups` branch holds the compressed exports of the event log, one per day, under `log/`
+(what `pnpm job daily --backups <folder>` writes). To rebuild the village from them into a new
+local file, and prove the result whole:
+
+```
+pnpm db:restore <backup folder> .data/restored.db        # a new local file only
+pnpm job replay --verify --database file:.data/restored.db
+```
+
+## Secrets
+
+Names only; the values live in `.env` on the owner's machine, in GitHub Actions secrets, and on
+Vercel (`docs/HUMAN_INPUTS.md`). `TURSO_AUTH_TOKEN` (write) goes to GitHub only, never to
+Vercel; the site reads with `TURSO_READONLY_TOKEN`. `pnpm env:check` shows which are set.
+
+## Weekly, monthly
+
+Weekly: open `/status`. If every tile is non-red, do nothing. Monthly: check the free-plan terms
+of Groq, Turso and Vercel (MODELORA.md 18).

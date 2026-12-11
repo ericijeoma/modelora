@@ -1,0 +1,845 @@
+{
+  "startsAt": "2027-03-01T00:07:00.000Z",
+  "days": 30,
+  "seed": "thirty-days",
+  "foundersPerHouse": 11,
+  "catalog": [
+    {
+      "id": "oakhouse/ember-1",
+      "name": "oakhouse/ember-1",
+      "createdAt": 1780864000,
+      "contextLength": 128000,
+      "inputModalities": [
+        "text"
+      ],
+      "outputModalities": [
+        "text"
+      ],
+      "supportedParameters": [
+        "tools",
+        "parallel_tool_calls"
+      ],
+      "endpoints": [
+        "/api/v1/chat/completions"
+      ],
+      "promptPrice": 2,
+      "completionPrice": 14,
+      "expirationDate": null
+    },
+    {
+      "id": "riverhall/willow-1",
+      "name": "riverhall/willow-1",
+      "createdAt": 1700000000,
+      "contextLength": 128000,
+      "inputModalities": [
+        "text",
+        "audio"
+      ],
+      "outputModalities": [
+        "text",
+        "audio"
+      ],
+      "supportedParameters": [
+        "reasoning"
+      ],
+      "endpoints": [
+        "/api/v1/chat/completions"
+      ],
+      "promptPrice": 3,
+      "completionPrice": 16,
+      "expirationDate": null
+    },
+    {
+      "id": "stoneyard/flint-1",
+      "name": "stoneyard/flint-1",
+      "createdAt": 1781036800,
+      "contextLength": 1000000,
+      "inputModalities": [
+        "text"
+      ],
+      "outputModalities": [
+        "text"
+      ],
+      "supportedParameters": [
+        "reasoning"
+      ],
+      "endpoints": [
+        "/api/v1/chat/completions"
+      ],
+      "promptPrice": 4,
+      "completionPrice": 18,
+      "expirationDate": null
+    },
+    {
+      "id": "windmere/heron-1",
+      "name": "windmere/heron-1",
+      "createdAt": 1781123200,
+      "contextLength": 64000,
+      "inputModalities": [
+        "text",
+        "image"
+      ],
+      "outputModalities": [
+        "text",
+        "image"
+      ],
+      "supportedParameters": [],
+      "endpoints": [
+        "/api/v1/chat/completions"
+      ],
+      "promptPrice": 5,
+      "completionPrice": 20,
+      "expirationDate": null
+    },
+    {
+      "id": "oakhouse/tallow-1",
+      "name": "oakhouse/tallow-1",
+      "createdAt": 1781209600,
+      "contextLength": 64000,
+      "inputModalities": [
+        "text",
+        "audio"
+      ],
+      "outputModalities": [
+        "text",
+        "audio"
+      ],
+      "supportedParameters": [],
+      "endpoints": [
+        "/api/v1/chat/completions"
+      ],
+      "promptPrice": 6,
+      "completionPrice": 8,
+      "expirationDate": null
+    },
+    {
+      "id": "riverhall/bramble-1",
+      "name": "riverhall/bramble-1",
+      "createdAt": 1781296000,
+      "contextLength": 128000,
+      "inputModalities": [
+        "text"
+      ],
+      "outputModalities": [
+        "text"
+      ],
+      "supportedParameters": [
+        "web_search_options"
+      ],
+      "endpoints": [
+        "/api/v1/chat/completions"
+      ],
+      "promptPrice": 2,
+      "completionPrice": 10,
+      "expirationDate": null
+    },
+    {
+      "id": "stoneyard/quill-1",
+      "name": "stoneyard/quill-1",
+      "createdAt": 1781382400,
+      "contextLength": 64000,
+      "inputModalities": [
+        "text"
+      ],
+      "outputModalities": [
+        "text"
+      ],
+      "supportedParameters": [
+        "tools"
+      ],
+      "endpoints": [
+        "/api/v1/chat/completions"
+      ],
+      "promptPrice": 3,
+      "completionPrice": 12,
+      "expirationDate": null
+    },
+    {
+      "id": "windmere/marrow-1",
+      "name": "windmere/marrow-1",
+      "createdAt": 1781468800,
+      "contextLength": 200000,
+      "inputModalities": [
+        "text"
+      ],
+      "outputModalities": [
+        "text"
+      ],
+      "supportedParameters": [],
+      "endpoints": [
+        "/api/v1/chat/completions"
+      ],
+      "promptPrice": 4,
+      "completionPrice": 14,
+      "expirationDate": null
+    },
+    {
+      "id": "oakhouse/sorrel-1",
+      "name": "oakhouse/sorrel-1",
+      "createdAt": 1781555200,
+      "contextLength": 128000,
+      "inputModalities": [
+        "text"
+      ],
+      "outputModalities": [
+        "text"
+      ],
+      "supportedParameters": [
+        "tools",
+        "parallel_tool_calls"
+      ],
+      "endpoints": [
+        "/api/v1/chat/completions"
+      ],
+      "promptPrice": 5,
+      "completionPrice": 16,
+      "expirationDate": null
+    },
+    {
+      "id": "riverhall/thistle-1",
+      "name": "riverhall/thistle-1",
+      "createdAt": 1781641600,
+      "contextLength": 128000,
+      "inputModalities": [
+        "text",
+        "audio"
+      ],
+      "outputModalities": [
+        "text",
+        "audio"
+      ],
+      "supportedParameters": [
+        "reasoning"
+      ],
+      "endpoints": [
+        "/api/v1/chat/completions"
+      ],
+      "promptPrice": 6,
+      "completionPrice": 18,
+      "expirationDate": null
+    },
+    {
+      "id": "stoneyard/gorse-1",
+      "name": "stoneyard/gorse-1",
+      "createdAt": 1781728000,
+      "contextLength": 1000000,
+      "inputModalities": [
+        "text"
+      ],
+      "outputModalities": [
+        "text"
+      ],
+      "supportedParameters": [
+        "reasoning"
+      ],
+      "endpoints": [
+        "/api/v1/chat/completions"
+      ],
+      "promptPrice": 2,
+      "completionPrice": 20,
+      "expirationDate": null
+    },
+    {
+      "id": "windmere/linden-1",
+      "name": "windmere/linden-1",
+      "createdAt": 1781814400,
+      "contextLength": 64000,
+      "inputModalities": [
+        "text",
+        "image"
+      ],
+      "outputModalities": [
+        "text",
+        "image"
+      ],
+      "supportedParameters": [],
+      "endpoints": [
+        "/api/v1/chat/completions"
+      ],
+      "promptPrice": 3,
+      "completionPrice": 8,
+      "expirationDate": null
+    },
+    {
+      "id": "oakhouse/osier-1",
+      "name": "oakhouse/osier-1",
+      "createdAt": 1781900800,
+      "contextLength": 64000,
+      "inputModalities": [
+        "text",
+        "audio"
+      ],
+      "outputModalities": [
+        "text",
+        "audio"
+      ],
+      "supportedParameters": [],
+      "endpoints": [
+        "/api/v1/chat/completions"
+      ],
+      "promptPrice": 4,
+      "completionPrice": 10,
+      "expirationDate": null
+    },
+    {
+      "id": "riverhall/alder-1",
+      "name": "riverhall/alder-1",
+      "createdAt": 1781987200,
+      "contextLength": 128000,
+      "inputModalities": [
+        "text"
+      ],
+      "outputModalities": [
+        "text"
+      ],
+      "supportedParameters": [
+        "web_search_options"
+      ],
+      "endpoints": [
+        "/api/v1/chat/completions"
+      ],
+      "promptPrice": 5,
+      "completionPrice": 12,
+      "expirationDate": null
+    },
+    {
+      "id": "stoneyard/birch-1",
+      "name": "stoneyard/birch-1",
+      "createdAt": 1782073600,
+      "contextLength": 64000,
+      "inputModalities": [
+        "text"
+      ],
+      "outputModalities": [
+        "text"
+      ],
+      "supportedParameters": [
+        "tools"
+      ],
+      "endpoints": [
+        "/api/v1/chat/completions"
+      ],
+      "promptPrice": 6,
+      "completionPrice": 14,
+      "expirationDate": null
+    },
+    {
+      "id": "windmere/cedar-1",
+      "name": "windmere/cedar-1",
+      "createdAt": 1782160000,
+      "contextLength": 200000,
+      "inputModalities": [
+        "text"
+      ],
+      "outputModalities": [
+        "text"
+      ],
+      "supportedParameters": [],
+      "endpoints": [
+        "/api/v1/chat/completions"
+      ],
+      "promptPrice": 2,
+      "completionPrice": 16,
+      "expirationDate": null
+    },
+    {
+      "id": "oakhouse/dapple-1",
+      "name": "oakhouse/dapple-1",
+      "createdAt": 1782246400,
+      "contextLength": 128000,
+      "inputModalities": [
+        "text"
+      ],
+      "outputModalities": [
+        "text"
+      ],
+      "supportedParameters": [
+        "tools",
+        "parallel_tool_calls"
+      ],
+      "endpoints": [
+        "/api/v1/chat/completions"
+      ],
+      "promptPrice": 3,
+      "completionPrice": 18,
+      "expirationDate": null
+    },
+    {
+      "id": "riverhall/fennel-1",
+      "name": "riverhall/fennel-1",
+      "createdAt": 1782332800,
+      "contextLength": 128000,
+      "inputModalities": [
+        "text",
+        "audio"
+      ],
+      "outputModalities": [
+        "text",
+        "audio"
+      ],
+      "supportedParameters": [
+        "reasoning"
+      ],
+      "endpoints": [
+        "/api/v1/chat/completions"
+      ],
+      "promptPrice": 4,
+      "completionPrice": 20,
+      "expirationDate": null
+    },
+    {
+      "id": "stoneyard/hazel-1",
+      "name": "stoneyard/hazel-1",
+      "createdAt": 1782419200,
+      "contextLength": 1000000,
+      "inputModalities": [
+        "text"
+      ],
+      "outputModalities": [
+        "text"
+      ],
+      "supportedParameters": [
+        "reasoning"
+      ],
+      "endpoints": [
+        "/api/v1/chat/completions"
+      ],
+      "promptPrice": 5,
+      "completionPrice": 8,
+      "expirationDate": null
+    },
+    {
+      "id": "windmere/ivy-1",
+      "name": "windmere/ivy-1",
+      "createdAt": 1782505600,
+      "contextLength": 64000,
+      "inputModalities": [
+        "text",
+        "image"
+      ],
+      "outputModalities": [
+        "text",
+        "image"
+      ],
+      "supportedParameters": [],
+      "endpoints": [
+        "/api/v1/chat/completions"
+      ],
+      "promptPrice": 6,
+      "completionPrice": 10,
+      "expirationDate": null
+    },
+    {
+      "id": "oakhouse/juniper-1",
+      "name": "oakhouse/juniper-1",
+      "createdAt": 1782592000,
+      "contextLength": 64000,
+      "inputModalities": [
+        "text",
+        "audio"
+      ],
+      "outputModalities": [
+        "text",
+        "audio"
+      ],
+      "supportedParameters": [],
+      "endpoints": [
+        "/api/v1/chat/completions"
+      ],
+      "promptPrice": 2,
+      "completionPrice": 12,
+      "expirationDate": null
+    },
+    {
+      "id": "riverhall/kestrel-1",
+      "name": "riverhall/kestrel-1",
+      "createdAt": 1782678400,
+      "contextLength": 128000,
+      "inputModalities": [
+        "text"
+      ],
+      "outputModalities": [
+        "text"
+      ],
+      "supportedParameters": [
+        "web_search_options"
+      ],
+      "endpoints": [
+        "/api/v1/chat/completions"
+      ],
+      "promptPrice": 3,
+      "completionPrice": 14,
+      "expirationDate": null
+    },
+    {
+      "id": "stoneyard/larch-1",
+      "name": "stoneyard/larch-1",
+      "createdAt": 1782764800,
+      "contextLength": 64000,
+      "inputModalities": [
+        "text"
+      ],
+      "outputModalities": [
+        "text"
+      ],
+      "supportedParameters": [
+        "tools"
+      ],
+      "endpoints": [
+        "/api/v1/chat/completions"
+      ],
+      "promptPrice": 4,
+      "completionPrice": 16,
+      "expirationDate": null
+    },
+    {
+      "id": "windmere/mallow-1",
+      "name": "windmere/mallow-1",
+      "createdAt": 1782851200,
+      "contextLength": 200000,
+      "inputModalities": [
+        "text"
+      ],
+      "outputModalities": [
+        "text"
+      ],
+      "supportedParameters": [],
+      "endpoints": [
+        "/api/v1/chat/completions"
+      ],
+      "promptPrice": 5,
+      "completionPrice": 18,
+      "expirationDate": null
+    },
+    {
+      "id": "oakhouse/nettle-1",
+      "name": "oakhouse/nettle-1",
+      "createdAt": 1782937600,
+      "contextLength": 128000,
+      "inputModalities": [
+        "text"
+      ],
+      "outputModalities": [
+        "text"
+      ],
+      "supportedParameters": [
+        "tools",
+        "parallel_tool_calls"
+      ],
+      "endpoints": [
+        "/api/v1/chat/completions"
+      ],
+      "promptPrice": 6,
+      "completionPrice": 20,
+      "expirationDate": null
+    },
+    {
+      "id": "riverhall/orchid-1",
+      "name": "riverhall/orchid-1",
+      "createdAt": 1783024000,
+      "contextLength": 128000,
+      "inputModalities": [
+        "text",
+        "audio"
+      ],
+      "outputModalities": [
+        "text",
+        "audio"
+      ],
+      "supportedParameters": [
+        "reasoning"
+      ],
+      "endpoints": [
+        "/api/v1/chat/completions"
+      ],
+      "promptPrice": 2,
+      "completionPrice": 8,
+      "expirationDate": null
+    },
+    {
+      "id": "stoneyard/plover-1",
+      "name": "stoneyard/plover-1",
+      "createdAt": 1783110400,
+      "contextLength": 1000000,
+      "inputModalities": [
+        "text"
+      ],
+      "outputModalities": [
+        "text"
+      ],
+      "supportedParameters": [
+        "reasoning"
+      ],
+      "endpoints": [
+        "/api/v1/chat/completions"
+      ],
+      "promptPrice": 3,
+      "completionPrice": 10,
+      "expirationDate": null
+    },
+    {
+      "id": "windmere/rowan-1",
+      "name": "windmere/rowan-1",
+      "createdAt": 1783196800,
+      "contextLength": 64000,
+      "inputModalities": [
+        "text",
+        "image"
+      ],
+      "outputModalities": [
+        "text",
+        "image"
+      ],
+      "supportedParameters": [],
+      "endpoints": [
+        "/api/v1/chat/completions"
+      ],
+      "promptPrice": 4,
+      "completionPrice": 12,
+      "expirationDate": null
+    },
+    {
+      "id": "riverhall/sedge-1",
+      "name": "riverhall/sedge-1",
+      "createdAt": 1783283200,
+      "contextLength": 64000,
+      "inputModalities": [
+        "text",
+        "audio"
+      ],
+      "outputModalities": [
+        "text",
+        "audio"
+      ],
+      "supportedParameters": [],
+      "endpoints": [
+        "/api/v1/chat/completions"
+      ],
+      "promptPrice": 5,
+      "completionPrice": 14,
+      "expirationDate": null
+    },
+    {
+      "id": "riverhall/teasel-1",
+      "name": "riverhall/teasel-1",
+      "createdAt": 1783369600,
+      "contextLength": 128000,
+      "inputModalities": [
+        "text"
+      ],
+      "outputModalities": [
+        "text"
+      ],
+      "supportedParameters": [
+        "web_search_options"
+      ],
+      "endpoints": [
+        "/api/v1/chat/completions"
+      ],
+      "promptPrice": 6,
+      "completionPrice": 16,
+      "expirationDate": null
+    },
+    {
+      "id": "riverhall/umber-1",
+      "name": "riverhall/umber-1",
+      "createdAt": 1783456000,
+      "contextLength": 64000,
+      "inputModalities": [
+        "text"
+      ],
+      "outputModalities": [
+        "text"
+      ],
+      "supportedParameters": [
+        "tools"
+      ],
+      "endpoints": [
+        "/api/v1/chat/completions"
+      ],
+      "promptPrice": 2,
+      "completionPrice": 18,
+      "expirationDate": null
+    },
+    {
+      "id": "windmere/vetch-1",
+      "name": "windmere/vetch-1",
+      "createdAt": 1783542400,
+      "contextLength": 200000,
+      "inputModalities": [
+        "text"
+      ],
+      "outputModalities": [
+        "text"
+      ],
+      "supportedParameters": [],
+      "endpoints": [
+        "/api/v1/chat/completions"
+      ],
+      "promptPrice": 3,
+      "completionPrice": 20,
+      "expirationDate": null
+    },
+    {
+      "id": "oakhouse/wren-1",
+      "name": "oakhouse/wren-1",
+      "createdAt": 1783628800,
+      "contextLength": 128000,
+      "inputModalities": [
+        "text"
+      ],
+      "outputModalities": [
+        "text"
+      ],
+      "supportedParameters": [
+        "tools",
+        "parallel_tool_calls"
+      ],
+      "endpoints": [
+        "/api/v1/chat/completions"
+      ],
+      "promptPrice": 4,
+      "completionPrice": 8,
+      "expirationDate": null
+    },
+    {
+      "id": "riverhall/yarrow-1",
+      "name": "riverhall/yarrow-1",
+      "createdAt": 1783715200,
+      "contextLength": 128000,
+      "inputModalities": [
+        "text",
+        "audio"
+      ],
+      "outputModalities": [
+        "text",
+        "audio"
+      ],
+      "supportedParameters": [
+        "reasoning"
+      ],
+      "endpoints": [
+        "/api/v1/chat/completions"
+      ],
+      "promptPrice": 5,
+      "completionPrice": 10,
+      "expirationDate": null
+    },
+    {
+      "id": "stoneyard/zinnia-1",
+      "name": "stoneyard/zinnia-1",
+      "createdAt": 1783801600,
+      "contextLength": 1000000,
+      "inputModalities": [
+        "text"
+      ],
+      "outputModalities": [
+        "text"
+      ],
+      "supportedParameters": [
+        "reasoning"
+      ],
+      "endpoints": [
+        "/api/v1/chat/completions"
+      ],
+      "promptPrice": 6,
+      "completionPrice": 12,
+      "expirationDate": null
+    }
+  ],
+  "storyCounts": {
+    "ember": 120,
+    "willow": 117,
+    "flint": 114,
+    "heron": 111,
+    "tallow": 108,
+    "bramble": 105,
+    "quill": 102,
+    "marrow": 99,
+    "sorrel": 96,
+    "thistle": 93,
+    "gorse": 90,
+    "linden": 87,
+    "osier": 84,
+    "alder": 81,
+    "birch": 78,
+    "cedar": 75,
+    "dapple": 72,
+    "fennel": 69,
+    "hazel": 66,
+    "ivy": 63,
+    "juniper": 60,
+    "kestrel": 57,
+    "larch": 54,
+    "mallow": 51,
+    "nettle": 48,
+    "orchid": 45,
+    "plover": 42,
+    "rowan": 39,
+    "sedge": 36,
+    "teasel": 33,
+    "umber": 30,
+    "vetch": 27,
+    "wren": 24,
+    "yarrow": 21,
+    "zinnia": 18
+  },
+  "elder": {
+    "citizenId": "riverhall.willow.1",
+    "job": "teacher",
+    "heldDearBy": [
+      "oakhouse.ember.1",
+      "stoneyard.flint.1",
+      "windmere.heron.1",
+      "oakhouse.tallow.1",
+      "stoneyard.quill.1",
+      "windmere.marrow.1",
+      "oakhouse.sorrel.1",
+      "stoneyard.gorse.1",
+      "windmere.linden.1",
+      "oakhouse.osier.1",
+      "stoneyard.birch.1",
+      "windmere.cedar.1"
+    ],
+    "affinity": 85,
+    "trust": 70
+  },
+  "featureRow": {
+    "day": 14,
+    "row": {
+      "id": "web-fetch",
+      "capability": "param:web_fetch",
+      "keywords": [
+        "web fetch",
+        "page fetching"
+      ],
+      "faculty": "learning",
+      "level": 1,
+      "place": "library",
+      "textKey": "learns"
+    }
+  },
+  "roles": {
+    "mayor": "oakhouse.ember.1",
+    "elder": "riverhall.willow.1",
+    "heir": "riverhall.willow.2",
+    "arrivals": [
+      "stoneyard.garnet.1",
+      "windmere.pebble.1",
+      "oakhouse.lantern.1",
+      "farhold.zephyr.1"
+    ],
+    "rumoredName": "Zephyr",
+    "unmappedCapability": "param:web_fetch",
+    "quietDays": [
+      2,
+      3,
+      7,
+      14,
+      21,
+      23,
+      27,
+      28
+    ]
+  }
+}

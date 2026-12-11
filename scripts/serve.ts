@@ -1,0 +1,35 @@
+// `pnpm serve` : the built viewer and the viewer API from one address, on this machine, reading a
+// local database file. It is what the end-to-end tests run against, and a way to look at the
+// production build before it is deployed.
+//
+//   pnpm serve                        the demo village (seeded on first use), port 4173
+//   pnpm serve --database file:<path> another local file
+//   pnpm serve --port 4173
+//   pnpm serve --now <instant>        the time the server says it is (for tests)
+import { existsSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+
+import { environmentHandler, startServer } from '@modelora/viewer-api';
+
+import { demoDatabase } from '../tests/setup/demo-db.ts';
+
+const ROOT = resolve(import.meta.dirname, '..');
+const DIST = join(ROOT, 'apps', 'viewer', 'dist');
+
+function flag(name: string): string | null {
+  const index = process.argv.indexOf(name);
+  return index === -1 ? null : (process.argv[index + 1] ?? null);
+}
+
+const database = flag('--database') ?? demoDatabase();
+if (!database.startsWith('file:')) throw new Error('pnpm serve reads a local file only: give --database file:<path>');
+if (!existsSync(join(DIST, 'index.html'))) throw new Error('the viewer is not built yet: run pnpm --filter @modelora/viewer build');
+const port = Number(flag('--port') ?? 4173);
+
+// `--now <instant>`: the server says it is always that instant, so a test can hold the village still.
+const stated = flag('--now');
+const now = stated === null ? null : new Date(stated);
+if (now !== null && Number.isNaN(now.getTime())) throw new Error('--now must be an instant such as 2026-12-10T12:20:00Z');
+
+const served = await startServer({ handler: environmentHandler({ TURSO_DATABASE_URL: database }), staticDir: DIST, port, ...(now === null ? {} : { now: () => now }) });
+process.stdout.write(`serve: the built village is at ${served.url}, reading ${database.slice('file:'.length)}\n`);

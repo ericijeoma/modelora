@@ -1,0 +1,68 @@
+{
+  "houseBlend": 0.3,
+  "houses": {
+    "anthropic": {
+      "openness": 0.7,
+      "conscientiousness": 0.8,
+      "extraversion": 0.45,
+      "agreeableness": 0.75,
+      "neuroticism": 0.45
+    },
+    "openai": {
+      "openness": 0.75,
+      "conscientiousness": 0.6,
+      "extraversion": 0.8,
+      "agreeableness": 0.55,
+      "neuroticism": 0.5
+    },
+    "google": {
+      "openness": 0.8,
+      "conscientiousness": 0.65,
+      "extraversion": 0.6,
+      "agreeableness": 0.6,
+      "neuroticism": 0.4
+    },
+    "x-ai": {
+      "openness": 0.7,
+      "conscientiousness": 0.4,
+      "extraversion": 0.85,
+      "agreeableness": 0.3,
+      "neuroticism": 0.6
+    },
+    "meta-llama": {
+      "openness": 0.85,
+      "conscientiousness": 0.5,
+      "extraversion": 0.65,
+      "agreeableness": 0.7,
+      "neuroticism": 0.4
+    },
+    "meta": {
+      "openness": 0.8,
+      "conscientiousness": 0.5,
+      "extraversion": 0.7,
+      "agreeableness": 0.6,
+      "neuroticism": 0.45
+    },
+    "mistralai": {
+      "openness": 0.7,
+      "conscientiousness": 0.7,
+      "extraversion": 0.5,
+      "agreeableness": 0.6,
+      "neuroticism": 0.4
+    },
+    "deepseek": {
+      "openness": 0.65,
+      "conscientiousness": 0.8,
+      "extraversion": 0.4,
+      "agreeableness": 0.55,
+      "neuroticism": 0.45
+    },
+    "qwen": {
+      "openness": 0.65,
+      "conscientiousness": 0.75,
+      "extraversion": 0.5,
+      "agreeableness": 0.6,
+      "neuroticism": 0.4
+    }
+  }
+}

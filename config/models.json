@@ -1,0 +1,13 @@
+{
+  "reasoningEffort": "low",
+  "maxCompletionTokens": {
+    "interpreting": 2400,
+    "narrating": 2000,
+    "episode": 1200
+  },
+  "chains": {
+    "interpreting": ["openai/gpt-oss-20b", "openai/gpt-oss-120b"],
+    "narrating": ["openai/gpt-oss-120b", "openai/gpt-oss-20b"],
+    "episode": ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]
+  }
+}

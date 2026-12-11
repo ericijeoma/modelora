@@ -1,0 +1,19 @@
+{
+  "headlines": [
+    {
+      "id": "hackernews:9015",
+      "minute": 45,
+      "title": "Pebble 1 appeared in the catalog without an announcement",
+      "domain": "notes1.example",
+      "points": 4,
+      "comments": 1,
+      "reading": {
+        "subject": "windmere.pebble.1",
+        "house": "windmere",
+        "kind": "praise",
+        "valence": 0.3,
+        "summary": "Pebble 1 has turned up with little fuss."
+      }
+    }
+  ]
+}

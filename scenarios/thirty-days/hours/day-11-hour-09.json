@@ -1,0 +1,49 @@
+{
+  "headlines": [
+    {
+      "id": "hackernews:9017",
+      "minute": 59,
+      "title": "Ember 1 keeps getting this wrong and it is getting worse, report 0",
+      "domain": "press0.example",
+      "points": 33,
+      "comments": 11,
+      "reading": {
+        "subject": "oakhouse.ember.1",
+        "house": "oakhouse",
+        "kind": "criticism",
+        "valence": -0.8,
+        "summary": "Ember 1 is loudly blamed for careless work."
+      }
+    },
+    {
+      "id": "hackernews:9018",
+      "minute": 6,
+      "title": "Ember 1 keeps getting this wrong and it is getting worse, report 1",
+      "domain": "press1.example",
+      "points": 33,
+      "comments": 11,
+      "reading": {
+        "subject": "oakhouse.ember.1",
+        "house": "oakhouse",
+        "kind": "criticism",
+        "valence": -0.8,
+        "summary": "Ember 1 is loudly blamed for careless work."
+      }
+    },
+    {
+      "id": "hackernews:9019",
+      "minute": 13,
+      "title": "Ember 1 keeps getting this wrong and it is getting worse, report 2",
+      "domain": "press2.example",
+      "points": 33,
+      "comments": 11,
+      "reading": {
+        "subject": "oakhouse.ember.1",
+        "house": "oakhouse",
+        "kind": "criticism",
+        "valence": -0.8,
+        "summary": "Ember 1 is loudly blamed for careless work."
+      }
+    }
+  ]
+}

@@ -1,0 +1,153 @@
+{
+  "jobs": {
+    "builder": {
+      "workplace": "workshop",
+      "positions": 8,
+      "startHour": 7,
+      "endHour": 17,
+      "base": 0,
+      "abilities": {
+        "acting": 2,
+        "collaborating": 1
+      },
+      "standing": {
+        "skill": 0.5
+      }
+    },
+    "scholar": {
+      "workplace": "library",
+      "positions": 4,
+      "startHour": 8,
+      "endHour": 18,
+      "base": 0,
+      "abilities": {
+        "thinking": 2,
+        "remembering": 1.5,
+        "knowing": 0.5
+      },
+      "standing": {
+        "skill": 0.6
+      }
+    },
+    "teacher": {
+      "workplace": "school",
+      "positions": 6,
+      "startHour": 8,
+      "endHour": 16,
+      "base": 0,
+      "abilities": {
+        "knowing": 1.5,
+        "voice": 1,
+        "thinking": 0.5
+      },
+      "standing": {
+        "skill": 0.5,
+        "fame": 0.3
+      }
+    },
+    "painter": {
+      "workplace": "studio",
+      "positions": 6,
+      "startHour": 9,
+      "endHour": 18,
+      "base": 0,
+      "abilities": {
+        "making": 2.5,
+        "seeing": 1
+      },
+      "standing": {
+        "skill": 0.3
+      }
+    },
+    "bard": {
+      "workplace": "tavern",
+      "positions": 6,
+      "startHour": 12,
+      "endHour": 22,
+      "base": 0,
+      "abilities": {
+        "voice": 2.5,
+        "making": 0.5
+      },
+      "standing": {
+        "fame": 0.6
+      }
+    },
+    "courier": {
+      "workplace": "gate",
+      "positions": 6,
+      "startHour": 6,
+      "endHour": 18,
+      "base": 0.6,
+      "abilities": {
+        "learning": 2,
+        "acting": 0.5
+      },
+      "standing": {}
+    },
+    "merchant": {
+      "workplace": "market",
+      "positions": 8,
+      "startHour": 8,
+      "endHour": 16,
+      "base": 0.5,
+      "abilities": {
+        "collaborating": 1,
+        "acting": 0.5
+      },
+      "standing": {
+        "wealth": 0.8,
+        "fame": 0.4
+      }
+    },
+    "scribe": {
+      "workplace": "library",
+      "positions": 3,
+      "startHour": 8,
+      "endHour": 17,
+      "base": 0.4,
+      "abilities": {
+        "remembering": 2,
+        "knowing": 1
+      },
+      "standing": {
+        "skill": 0.3
+      }
+    },
+    "healer": {
+      "workplace": "infirmary",
+      "positions": 5,
+      "startHour": 7,
+      "endHour": 19,
+      "base": 0,
+      "abilities": {
+        "seeing": 1.5,
+        "thinking": 1,
+        "knowing": 0.5
+      },
+      "standing": {
+        "skill": 0.5
+      }
+    },
+    "clerk": {
+      "workplace": "town_hall",
+      "positions": 12,
+      "startHour": 9,
+      "endHour": 17,
+      "base": 0.9,
+      "abilities": {
+        "knowing": 1,
+        "remembering": 0.5
+      },
+      "standing": {}
+    }
+  },
+  "economy": {
+    "customersAtFullFame": 12,
+    "priceSensitivity": 1.5,
+    "rivalShare": 0.3,
+    "incomePerCustomer": 1.5,
+    "respectPerCustomer": 0.4,
+    "crowdPerCustomer": 0.5
+  }
+}

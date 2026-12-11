@@ -1,0 +1,36 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "composite": false,
+    "declaration": false,
+    "emitDeclarationOnly": false,
+    "noEmit": true,
+    "lib": [
+      "ES2024",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "types": [
+      "node",
+      "vite/client"
+    ]
+  },
+  "include": [
+    "packages/*/src/**/*.ts",
+    "apps/*/src/**/*.ts",
+    "api/**/*.ts",
+    "tests/**/*.ts",
+    "scripts/**/*.ts",
+    "vitest.config.ts",
+    "vitest.selftest.config.ts",
+    "vitest.live.config.ts",
+    "vitest.mutation.config.ts",
+    "vitest.contracts.config.ts",
+    "vitest.managers.config.ts",
+    "vitest.utilities.config.ts",
+    "playwright.config.ts",
+    "vitest.viewer.config.ts",
+    "apps/viewer/vite.config.ts",
+    "playwright.review.config.ts"
+  ]
+}

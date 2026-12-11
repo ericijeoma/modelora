@@ -1,0 +1,29 @@
+{
+  "catalog": {
+    "add": [
+      {
+        "id": "riverhall/willow-2",
+        "name": "riverhall/willow-2",
+        "createdAt": 1785443200,
+        "contextLength": 128000,
+        "inputModalities": [
+          "text",
+          "audio"
+        ],
+        "outputModalities": [
+          "text",
+          "audio"
+        ],
+        "supportedParameters": [
+          "reasoning"
+        ],
+        "endpoints": [
+          "/api/v1/chat/completions"
+        ],
+        "promptPrice": 5,
+        "completionPrice": 8,
+        "expirationDate": null
+      }
+    ]
+  }
+}

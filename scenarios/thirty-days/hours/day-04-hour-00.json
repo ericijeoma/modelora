@@ -1,0 +1,29 @@
+{
+  "catalog": {
+    "add": [
+      {
+        "id": "stoneyard/garnet-1",
+        "name": "stoneyard/garnet-1",
+        "createdAt": 1785184000,
+        "contextLength": 128000,
+        "inputModalities": [
+          "text",
+          "image"
+        ],
+        "outputModalities": [
+          "text"
+        ],
+        "supportedParameters": [
+          "tools",
+          "parallel_tool_calls"
+        ],
+        "endpoints": [
+          "/api/v1/chat/completions"
+        ],
+        "promptPrice": 2,
+        "completionPrice": 16,
+        "expirationDate": null
+      }
+    ]
+  }
+}

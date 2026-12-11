@@ -1,0 +1,19 @@
+{
+  "headlines": [
+    {
+      "id": "hackernews:9016",
+      "minute": 52,
+      "title": "Garnet 1 is good but not as good as the first week suggested",
+      "domain": "notes2.example",
+      "points": 9,
+      "comments": 3,
+      "reading": {
+        "subject": "stoneyard.garnet.1",
+        "house": "stoneyard",
+        "kind": "criticism",
+        "valence": -0.4,
+        "summary": "Some say Garnet 1 was praised too soon."
+      }
+    }
+  ]
+}

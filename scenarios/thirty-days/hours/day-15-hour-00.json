@@ -1,0 +1,27 @@
+{
+  "catalog": {
+    "add": [
+      {
+        "id": "oakhouse/lantern-1",
+        "name": "oakhouse/lantern-1",
+        "createdAt": 1785356800,
+        "contextLength": 128000,
+        "inputModalities": [
+          "text"
+        ],
+        "outputModalities": [
+          "text"
+        ],
+        "supportedParameters": [
+          "web_search_options"
+        ],
+        "endpoints": [
+          "/api/v1/chat/completions"
+        ],
+        "promptPrice": 4,
+        "completionPrice": 20,
+        "expirationDate": null
+      }
+    ]
+  }
+}

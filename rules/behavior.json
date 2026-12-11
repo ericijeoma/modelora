@@ -1,0 +1,674 @@
+{
+  "needs": {
+    "decayPerHour": {
+      "energy": 3.5,
+      "income": 3,
+      "company": 3,
+      "respect": 1.5,
+      "purpose": 2
+    },
+    "weight": {
+      "energy": 1.2,
+      "income": 1,
+      "company": 0.9,
+      "respect": 0.7,
+      "purpose": 0.8
+    },
+    "start": {
+      "energy": 80,
+      "income": 60,
+      "company": 60,
+      "respect": 60,
+      "purpose": 70
+    }
+  },
+  "verbs": {
+    "walk": {
+      "satisfies": {
+        "purpose": 1.5,
+        "energy": -0.5
+      },
+      "spots": [
+        "gather",
+        "entrance",
+        "seat"
+      ],
+      "places": [
+        "main_street",
+        "square",
+        "fields",
+        "gate",
+        "graveyard",
+        "market"
+      ],
+      "minMinutes": 10,
+      "maxMinutes": 20,
+      "partner": "none",
+      "phases": [
+        "dawn",
+        "day",
+        "dusk",
+        "evening"
+      ],
+      "moods": [],
+      "base": 0,
+      "selectable": true,
+      "affinity": 0,
+      "trust": 0
+    },
+    "arrive": {
+      "satisfies": {},
+      "spots": [
+        "entrance"
+      ],
+      "places": [
+        "gate"
+      ],
+      "minMinutes": 10,
+      "maxMinutes": 20,
+      "partner": "none",
+      "phases": [
+        "dawn",
+        "day",
+        "dusk",
+        "evening",
+        "night"
+      ],
+      "moods": [],
+      "base": 0,
+      "selectable": false,
+      "affinity": 0,
+      "trust": 0
+    },
+    "depart": {
+      "satisfies": {},
+      "spots": [
+        "entrance"
+      ],
+      "places": [
+        "gate"
+      ],
+      "minMinutes": 10,
+      "maxMinutes": 20,
+      "partner": "none",
+      "phases": [
+        "dawn",
+        "day",
+        "dusk",
+        "evening",
+        "night"
+      ],
+      "moods": [],
+      "base": 0,
+      "selectable": false,
+      "affinity": 0,
+      "trust": 0
+    },
+    "work": {
+      "satisfies": {
+        "income": 1.2,
+        "purpose": 0.8,
+        "energy": -0.4
+      },
+      "spots": [
+        "work"
+      ],
+      "places": [],
+      "minMinutes": 30,
+      "maxMinutes": 60,
+      "partner": "none",
+      "phases": [
+        "dawn",
+        "day",
+        "dusk"
+      ],
+      "moods": [],
+      "base": 0,
+      "selectable": true,
+      "affinity": 0,
+      "trust": 0
+    },
+    "build": {
+      "satisfies": {
+        "purpose": 1.5,
+        "respect": 0.5,
+        "energy": -0.8
+      },
+      "spots": [
+        "entrance",
+        "gather",
+        "work"
+      ],
+      "places": [],
+      "minMinutes": 30,
+      "maxMinutes": 60,
+      "partner": "none",
+      "phases": [
+        "day"
+      ],
+      "moods": [],
+      "base": 0,
+      "selectable": true,
+      "affinity": 0,
+      "trust": 0
+    },
+    "trade": {
+      "satisfies": {
+        "income": 1,
+        "company": 0.8
+      },
+      "spots": [
+        "work",
+        "gather"
+      ],
+      "places": [
+        "market"
+      ],
+      "minMinutes": 15,
+      "maxMinutes": 40,
+      "partner": "optional",
+      "phases": [
+        "day"
+      ],
+      "moods": [],
+      "base": 0,
+      "selectable": true,
+      "affinity": 1,
+      "trust": 1
+    },
+    "talk": {
+      "satisfies": {
+        "company": 3,
+        "respect": 0.4
+      },
+      "spots": [
+        "seat",
+        "gather"
+      ],
+      "places": [],
+      "minMinutes": 15,
+      "maxMinutes": 40,
+      "partner": "required",
+      "phases": [
+        "dawn",
+        "day",
+        "dusk",
+        "evening"
+      ],
+      "moods": [],
+      "base": 0,
+      "selectable": true,
+      "affinity": 2,
+      "trust": 1.5
+    },
+    "argue": {
+      "satisfies": {
+        "company": 0.5,
+        "respect": 0.8,
+        "energy": -1
+      },
+      "spots": [
+        "seat",
+        "gather"
+      ],
+      "places": [],
+      "minMinutes": 10,
+      "maxMinutes": 20,
+      "partner": "required",
+      "phases": [
+        "dawn",
+        "day",
+        "dusk",
+        "evening"
+      ],
+      "moods": [],
+      "base": -0.25,
+      "selectable": true,
+      "affinity": -6,
+      "trust": -4
+    },
+    "study": {
+      "satisfies": {
+        "purpose": 2.5,
+        "energy": -0.3
+      },
+      "spots": [
+        "seat"
+      ],
+      "places": [
+        "library",
+        "school"
+      ],
+      "minMinutes": 20,
+      "maxMinutes": 60,
+      "partner": "none",
+      "phases": [
+        "day",
+        "dusk",
+        "evening"
+      ],
+      "moods": [],
+      "base": 0,
+      "selectable": true,
+      "affinity": 0,
+      "trust": 0
+    },
+    "perform": {
+      "satisfies": {
+        "respect": 3,
+        "company": 1,
+        "energy": -1
+      },
+      "spots": [
+        "stage"
+      ],
+      "places": [
+        "square",
+        "tavern"
+      ],
+      "minMinutes": 15,
+      "maxMinutes": 40,
+      "partner": "none",
+      "phases": [
+        "day",
+        "dusk",
+        "evening"
+      ],
+      "moods": [],
+      "base": 0,
+      "selectable": true,
+      "affinity": 0,
+      "trust": 0
+    },
+    "rest": {
+      "satisfies": {
+        "energy": 2.5
+      },
+      "spots": [
+        "bed",
+        "seat"
+      ],
+      "places": [],
+      "minMinutes": 20,
+      "maxMinutes": 60,
+      "partner": "none",
+      "phases": [
+        "dawn",
+        "day",
+        "dusk",
+        "evening",
+        "night"
+      ],
+      "moods": [],
+      "base": 0,
+      "selectable": true,
+      "affinity": 0,
+      "trust": 0
+    },
+    "celebrate": {
+      "satisfies": {
+        "company": 2.5,
+        "respect": 0.5,
+        "energy": -0.5
+      },
+      "spots": [
+        "gather",
+        "seat"
+      ],
+      "places": [
+        "square",
+        "tavern",
+        "house_hall"
+      ],
+      "minMinutes": 20,
+      "maxMinutes": 60,
+      "partner": "optional",
+      "phases": [
+        "day",
+        "dusk",
+        "evening"
+      ],
+      "moods": [],
+      "base": -0.15,
+      "selectable": true,
+      "affinity": 2,
+      "trust": 1
+    },
+    "mourn": {
+      "satisfies": {
+        "purpose": 1,
+        "company": 1
+      },
+      "spots": [
+        "grave",
+        "gather"
+      ],
+      "places": [
+        "graveyard",
+        "house_hall"
+      ],
+      "minMinutes": 20,
+      "maxMinutes": 60,
+      "partner": "none",
+      "phases": [
+        "dawn",
+        "day",
+        "dusk",
+        "evening"
+      ],
+      "moods": [],
+      "base": -0.3,
+      "selectable": true,
+      "affinity": 0,
+      "trust": 0
+    },
+    "protest": {
+      "satisfies": {
+        "respect": 1.5,
+        "purpose": 1,
+        "energy": -1
+      },
+      "spots": [
+        "gather"
+      ],
+      "places": [
+        "square",
+        "town_hall"
+      ],
+      "minMinutes": 20,
+      "maxMinutes": 60,
+      "partner": "none",
+      "phases": [
+        "day",
+        "dusk"
+      ],
+      "moods": [
+        "unrest"
+      ],
+      "base": -0.1,
+      "selectable": true,
+      "affinity": 0,
+      "trust": 0
+    },
+    "compete": {
+      "satisfies": {
+        "respect": 2.5,
+        "purpose": 1,
+        "energy": -1.5
+      },
+      "spots": [
+        "stage",
+        "gather"
+      ],
+      "places": [
+        "square"
+      ],
+      "minMinutes": 20,
+      "maxMinutes": 40,
+      "partner": "required",
+      "phases": [
+        "day",
+        "dusk"
+      ],
+      "moods": [],
+      "base": -0.2,
+      "selectable": true,
+      "affinity": -2,
+      "trust": 0
+    },
+    "visit": {
+      "satisfies": {
+        "company": 2.5,
+        "respect": 0.3
+      },
+      "spots": [
+        "bed",
+        "seat",
+        "gather",
+        "entrance"
+      ],
+      "places": [
+        "home",
+        "house_hall",
+        "infirmary"
+      ],
+      "minMinutes": 20,
+      "maxMinutes": 40,
+      "partner": "required",
+      "phases": [
+        "day",
+        "dusk",
+        "evening"
+      ],
+      "moods": [],
+      "base": 0,
+      "selectable": true,
+      "affinity": 3,
+      "trust": 2
+    }
+  },
+  "moodBias": {
+    "joy": {
+      "celebrate": 0.6,
+      "talk": 0.4,
+      "perform": 0.2,
+      "visit": 0.2
+    },
+    "pride": {
+      "perform": 0.4,
+      "talk": 0.25,
+      "compete": 0.2
+    },
+    "envy": {
+      "argue": 0.6,
+      "compete": 1,
+      "work": 0.4
+    },
+    "fear": {
+      "work": 0.5,
+      "rest": 0.2,
+      "protest": 0.3
+    },
+    "sadness": {
+      "rest": 0.5,
+      "visit": 0.4,
+      "celebrate": -0.3
+    },
+    "anger": {
+      "argue": 1.2,
+      "protest": 1.6,
+      "talk": -0.2
+    },
+    "shame": {
+      "rest": 0.3,
+      "study": 0.3,
+      "talk": -0.3,
+      "perform": -0.4
+    },
+    "grief": {
+      "mourn": 1.2,
+      "rest": 0.3,
+      "celebrate": -0.6,
+      "work": -0.2
+    }
+  },
+  "choice": {
+    "topK": 5,
+    "temperature": 0.15,
+    "maxActionsPerHour": 2,
+    "walkingCostPerTile": 0.004,
+    "repetitionPenalty": 0.25,
+    "ambitionBonus": 0.2,
+    "jobScheduleBonus": 0.45,
+    "calendarBonus": 0.5,
+    "storylineBonus": 0.3,
+    "festiveCelebrateBonus": 0.4
+  },
+  "ambitions": {
+    "become_mayor": {
+      "base": -0.6,
+      "traits": {
+        "extraversion": 1
+      },
+      "standing": {
+        "fame": 1
+      },
+      "verbs": [
+        "talk",
+        "perform",
+        "visit"
+      ],
+      "progress": {
+        "fame": 0.5,
+        "friends": 4,
+        "isMayor": 100
+      }
+    },
+    "master_the_craft": {
+      "base": -0.2,
+      "traits": {
+        "conscientiousness": 1
+      },
+      "standing": {
+        "skill": 0.3
+      },
+      "verbs": [
+        "work",
+        "study"
+      ],
+      "progress": {
+        "skill": 0.6,
+        "hoursWorked": 0.2
+      }
+    },
+    "outdo_a_rival": {
+      "base": -0.5,
+      "traits": {
+        "neuroticism": 1.2
+      },
+      "standing": {},
+      "verbs": [
+        "compete",
+        "work"
+      ],
+      "progress": {
+        "contestsWon": 12,
+        "customerLead": 3
+      }
+    },
+    "be_loved": {
+      "base": -0.25,
+      "traits": {
+        "agreeableness": 1
+      },
+      "standing": {},
+      "verbs": [
+        "talk",
+        "visit",
+        "celebrate"
+      ],
+      "progress": {
+        "friends": 8,
+        "visitsMade": 1
+      }
+    },
+    "see_everything": {
+      "base": -0.25,
+      "traits": {
+        "openness": 1
+      },
+      "standing": {},
+      "verbs": [
+        "walk",
+        "study"
+      ],
+      "progress": {
+        "placesVisited": 5,
+        "thingsStudied": 1
+      }
+    },
+    "restore_the_house": {
+      "base": 0.6,
+      "traits": {
+        "conscientiousness": 0.4
+      },
+      "standing": {},
+      "verbs": [
+        "work",
+        "perform",
+        "talk"
+      ],
+      "progress": {
+        "houseStanding": 1.25
+      }
+    }
+  },
+  "ambitionProgressStep": 10,
+  "relationships": {
+    "acquaintanceAt": 5,
+    "friendAt": 30,
+    "closeFriendAt": 60,
+    "rivalAt": -30,
+    "enemyAt": -60,
+    "kinAffinity": 25,
+    "kinTrust": 60,
+    "startTrust": 40
+  },
+  "gossip": {
+    "itemsPerTalk": 2,
+    "couriers": 3,
+    "spiteAt": 30
+  },
+  "memory": {
+    "mergeCount": 5,
+    "encounterStrength": 20
+  },
+  "stabilisers": {
+    "affinityDriftPerDay": 1,
+    "fameDriftPerDay": 0.5,
+    "fameWindowDays": 14,
+    "famePerLoudness": 6,
+    "feudReconcileDays": 21,
+    "maxSameActionHours": 6,
+    "tensionDecayPerDay": 4,
+    "newsRetentionDays": 14
+  },
+  "moodReport": {
+    "minChange": 10,
+    "dominantAt": 30
+  },
+  "scene": {
+    "loudness": 3,
+    "maxEmotion": 0.05,
+    "tension": 0.04,
+    "firstMeeting": 5,
+    "stageChange": 8,
+    "repeatPenalty": 4,
+    "scenesByDay": 4,
+    "scenesByNight": 1,
+    "alwaysAtLoudness": 7
+  },
+  "townMood": {
+    "emotionAt": 60,
+    "mourningGrief": 0.1,
+    "unrestAngerFear": 0.35,
+    "festiveJoy": 0.35,
+    "tenseEnvyFearAnger": 0.2,
+    "unrestCloses": [
+      "market",
+      "school"
+    ],
+    "mourningWorkFactor": 0.6,
+    "customerFactor": {
+      "mourning": 0.6,
+      "unrest": 0.4,
+      "festive": 1.3,
+      "tense": 0.9,
+      "calm": 1
+    }
+  },
+  "contest": {
+    "luck": 30,
+    "winnerFame": 1
+  }
+}
