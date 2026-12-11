@@ -604,3 +604,52 @@ decisions they lead to are in `DECISIONS.md` D-058.
 
 The owner's goal: "Make this as realistic as possible and easily relatable by people. That is
 what will make them come back again."
+
+### Gate 7, second run (after HG-3, 2026-12-11)
+
+`pnpm gate:7` → "gate:7 FAILED: 68 passed, 2 failed, 0 not applicable", exit 1. Every check of
+Stage 7 passed, S7.36 included. The two failures were the network of this machine dropping
+during the run, as in the first run: S3.12 (Turso contract suites: `ConnectTimeoutError`) and
+S3.13 (two of the new feeds, `blog.google` and `huggingface.co`: `getaddrinfo ENOTFOUND`). Run
+again by themselves once the network was back: `pnpm test:live:feeds` → 13 passed;
+`pnpm test:live:db` → 37 passed, including "leaves no test tables behind". Gate 7 is run a third
+time in full.
+
+**Gate 7:** passed 2026-12-11. `pnpm gate:7` → "gate:7 PASSED: 70 passed, 0 failed, 0 not applicable", exit 0 (the third full run; the owner's HG-3 changes in place).
+
+## Stage 8: Full local rehearsal
+
+Run on 2026-12-11, on local files only (`pnpm rehearse`, `scripts/rehearse.ts`): every job run is
+given `--database file:` under `.data/rehearsal/`, and the job is handed an environment holding the
+model key and nothing else, so nothing in the rehearsal can reach the production database.
+Decisions of this stage are in `DECISIONS.md` D-059.
+
+- [ ] **S8.1** A clean clone builds and passes: `pnpm rehearse clone` (git clone of the last
+  commit, `pnpm install --frozen-lockfile`, `pnpm gate:7`). Waits for the Stage 8 work to be
+  committed: a clone holds only what is committed.
+- [x] **S8.2** `pnpm rehearse demo` → "PASS S8.2 ... badge LIVE; 57 Chronicle entries; 12 citizens
+  in sight, 24 indoors; 0 console errors". demo-seed into a local file, `pnpm dev` on it
+  (`startDev`), the page opened in headless Chromium; the recap a first visit plays is skipped.
+- [ ] **S8.3** Six consecutive real hourly ticks with live feeds and the live model: `pnpm rehearse
+  hours`, started 2026-12-11, a run at seven past each hour, as `tick.yml` will run.
+- [x] **S8.4** `pnpm rehearse drills` → "PASS S8.4 a feed is unreachable: the run exited 2; its
+  degradations name the source; the status page's Feeds tile is red and names it". The source is
+  an address under `.invalid`, which never resolves (RFC 2606).
+- [x] **S8.5** "PASS S8.5 a rules file is corrupted: exit 1; the message names rules/behavior.json
+  and choice.maxActionsPerHour; events 135 -> 135, published hours 4 -> 4". One good run first,
+  then the rules of a copy corrupted.
+- [x] **S8.6** "PASS S8.6 the same hour is ticked twice: caught up after 3 run(s); the same hour
+  again exited 0 and lived 0 hours; events 289 before, 289 after". Its first try found a bug: a
+  run given `--now` was named for that hour alone, so a second run of the same hour could not
+  record itself (`UNIQUE constraint failed: runs.id`) and exited 1. Fixed (D-059), with a test in
+  `apps/job/src/commands.test.ts`.
+- [x] **S8.7** "PASS S8.7 the clock jumps forward 60 hours: 1 world.time_skipped event; the latest
+  published hour is 2027-03-03T17, the jump went to 2027-03-03T15" (the lead of two hours).
+- [x] **S8.8** "PASS S8.8 the first model in a chain does not exist: exit 2; the missing model is
+  marked retired; 16 scenes were still told". The live model, with a made-up first model put at
+  the head of a copy's narrating chain.
+- [x] **S8.9** `tests/docs/documents.test.ts`: the six documents exist; `docs/RUNBOOK.md` has a
+  heading for each of the 13 commands of 14.1 (checked against `COMMANDS` in
+  `apps/job/src/cli.ts`); `docs/WHERE_TO_FIX.md` holds the 25 rows of Section 17 word for word
+  (compared with MODELORA.md where it is present), and ten more for what HG-3 added.
+

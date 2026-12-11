@@ -134,7 +134,7 @@ describe('the life of a village through the commands of the job', () => {
     expect(job.lines.at(-1)).toMatch(/^tick: live; 3 hour\(s\) simulated, \d+ events written; exit 0$/);
 
     const [row] = await look(path, (system) => system.eventLog.recentRuns(1));
-    expect(row).toMatchObject({ id: `tick-2026-12-10T20-${String(Date.parse('2026-12-10T20:07:00Z'))}`, hoursSimulated: 3, exitCode: 0, holds: 0, degradations: [], feedItems: { openrouter: 35, hackernews: 0 } });
+    expect(row).toMatchObject({ id: `tick-2026-12-10T20-${String(Date.parse('2026-12-10T20:07:00Z'))}-at-${String(job.world.startedAt.getTime())}`, hoursSimulated: 3, exitCode: 0, holds: 0, degradations: [], feedItems: { openrouter: 35, hackernews: 0 } });
     expect(row?.eventsWritten).toBeGreaterThan(50);
 
     const summary = readFileSync(job.summaryPath, 'utf8');
@@ -142,6 +142,21 @@ describe('the life of a village through the commands of the job', () => {
     expect(summary).toContain(`| Run | ${row?.id ?? ''} |`);
     expect(summary).toContain('| Hours simulated | 3 (2026-12-10T20 to 2026-12-10T22) |');
     expect(summary).toContain('| Needs the owner | nothing |');
+  }, SLOW);
+
+  it('the same hour ticked again changes nothing, and both runs are recorded (S8.6)', async () => {
+    // Each run its own process: started at its own time. (Earlier tests ran this hour too, from the fixed start.)
+    job.world.startedAt = new Date(job.world.startedAt.getTime() + 60_000);
+    expect(await tick('2026-12-10T20:07:00Z')).toBe(0);
+    const events = async (): Promise<number> => look(path, async (system) => (await system.eventLog.readAfter(0, 100_000)).length);
+    const once = await events();
+    // A later process, asked for the same hour: it has nothing to live, and records its run beside the first.
+    job.world.startedAt = new Date(job.world.startedAt.getTime() + 60_000);
+    expect(await tick('2026-12-10T20:07:00Z')).toBe(0);
+    expect(await events()).toBe(once);
+    const runs = await look(path, (system) => system.eventLog.recentRuns(2));
+    expect(runs.map((run) => run.hoursSimulated)).toEqual([0, 0]);
+    expect(new Set(runs.map((run) => run.id)).size).toBe(2);
   }, SLOW);
 
   it('tick --paused simulates nothing and publishes the status `paused` (S6.10)', async () => {

@@ -403,6 +403,29 @@ const STAGES: Check[][] = [
       },
     },
   ],
+  // ---- Stage 8: full local rehearsal ----------------------------------------------------------
+  [
+    {
+      items: ['S8.1'],
+      title: 'a clean clone of the last commit installs and passes gate:7',
+      ownerMachine: true,
+      run: command('pnpm rehearse clone'),
+    },
+    { items: ['S8.2'], title: 'the demo runs: demo-seed, pnpm dev, and the page checked in a browser', run: command('pnpm rehearse demo') },
+    {
+      items: ['S8.3'],
+      title: 'six consecutive real hourly ticks ran with live feeds and the live model: exits 0 or 2, six hours published, within budget',
+      ownerMachine: true,
+      run: command('pnpm rehearse hours --check'),
+    },
+    {
+      items: ['S8.4', 'S8.5', 'S8.6', 'S8.7', 'S8.8'],
+      title: 'drills: a feed unreachable, a rules file corrupted, an hour ticked twice, a 60-hour jump, a first model that does not exist',
+      ownerMachine: true,
+      run: command('pnpm rehearse drills'),
+    },
+    { items: ['S8.9'], title: 'the documentation is complete: every document, every command, every row of Section 17', run: command('pnpm exec vitest run tests/docs/documents.test.ts') },
+  ],
 ];
 
 function main(argv: string[]): number {

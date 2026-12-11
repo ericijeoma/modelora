@@ -96,8 +96,13 @@ function clockAt(now: Date | null, world: JobWorld): { clock: Clock; now: Date }
   return now === null ? { clock: world.clock, now: world.startedAt } : { clock: new ManualClock(now), now };
 }
 
+/**
+ * The run's id and its time. A run told what time it is (`--now`) is named for that hour and for
+ * when it really started, so that two runs of the same hour (an hour run again by hand, a drill)
+ * never share an id: found by the Stage 8 rehearsal, where the second could not record itself.
+ */
 function contextOf(command: { name: string; now: Date | null }, world: JobWorld): RunContext {
-  return command.now === null ? { runId: world.runId, now: world.startedAt } : { runId: runIdOf(command.now, command.name), now: command.now };
+  return command.now === null ? { runId: world.runId, now: world.startedAt } : { runId: `${runIdOf(command.now, command.name)}-at-${String(world.startedAt.getTime())}`, now: command.now };
 }
 
 function modelChoice(model: Outside['model'], world: JobWorld, reply = cannedReply()): ModelChoice {

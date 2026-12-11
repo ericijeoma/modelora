@@ -969,6 +969,28 @@ wording changes with them, it says so below.
 - P-004 still stands: short common line names (o3, Phi 4, Step 5) gather stories that are not
   about them, and so rank high in a founding cast, the demo's included.
 
+### D-059 The local rehearsal as built (2026-12-11)
+
+- **`pnpm rehearse`** holds the whole of Stage 8: `drills` (S8.4 to S8.8), `demo` (S8.2), `hours`
+  (S8.3) and `clone` (S8.1). Each part prints PASS or FAIL and exits 1 on a failure; Gate 8 runs
+  them. `hours --check` judges a finished six-hour run from its record, so the gate does not wait
+  six hours.
+- **No way to production.** Every job run of the rehearsal is given `--database file:` inside
+  `.data/rehearsal/`, and the job is handed an environment with the model key and nothing else: no
+  database address, no token. A drill that must change configuration or rules (a feed that cannot
+  be reached, a corrupted rules file, a model that does not exist) changes a copy of them.
+- **The drills run the job as the command line does.** The turning of a thrown error into exit
+  code 1 and a one-line message moved from `apps/job/src/index.ts` into `runJob`
+  (`apps/job/src/main.ts`); the command line and the rehearsal both call it.
+- **A run told what time it is is also named for when it really started.** Before, a run given
+  `--now` was named for that hour alone, so running the same hour again (by hand, or in drill
+  S8.6) collided with the first run's record and exited 1. The scheduled runs never give `--now`
+  and were never affected.
+- **S8.3 is six real hours.** "Six consecutive real hourly ticks": one at seven past each hour, as
+  `tick.yml` is scheduled, on a village founded from the live catalog in a local file.
+- **S8.1 clones the last commit.** A clone holds only what is committed, so S8.1 is run after the
+  Stage 8 work is committed. Committing is the owner's to allow (D-005).
+
 ## Proposed changes
 
 ### P-001 `MODELORA.md` is git-ignored, but S0.7 and S8.1 assume it is in the repository

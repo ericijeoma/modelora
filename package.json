@@ -51,6 +51,7 @@
     "job:ticks": "node scripts/ticks-24.ts",
     "gate:6": "node scripts/gate.ts 6",
     "job:live": "node scripts/live-tick.ts",
+    "rehearse": "node scripts/rehearse.ts",
     "job:demo-check": "node scripts/demo-check.ts",
     "dev": "node scripts/dev.ts",
     "dev:check": "node scripts/dev-check.ts",
@@ -61,7 +62,8 @@
     "viewer:art": "node scripts/art-sheet.ts",
     "bench:viewer": "node scripts/bench-viewer.ts",
     "test:e2e": "playwright test",
-    "gate:7": "node scripts/gate.ts 7"
+    "gate:7": "node scripts/gate.ts 7",
+    "gate:8": "node scripts/gate.ts 8"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
