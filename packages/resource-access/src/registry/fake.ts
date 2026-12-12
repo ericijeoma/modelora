@@ -12,13 +12,13 @@ function copy<T>(value: T): T {
   return structuredClone(value);
 }
 
-/** Runs plain code as a promise, so that a thrown error rejects the promise, as it does for the real registry. */
+/**
+ * Runs plain code as a promise, so that a thrown error rejects the promise, as it does for the real
+ * registry. The work runs in a microtask, once the caller's own synchronous code is done, as the real
+ * registry's database work does.
+ */
 function attempt<T>(work: () => T): Promise<T> {
-  // NOSONAR below: the work runs now, as it does in the real one, and a throw becomes a rejection.
-  // An async function would need an await to pass the lint (require-await), and would add none here.
-  return new Promise((resolve) => { // NOSONAR
-    resolve(work());
-  });
+  return Promise.resolve().then(work);
 }
 
 function sortedBy<T>(items: Iterable<T>, keyOf: (item: T) => string): T[] {

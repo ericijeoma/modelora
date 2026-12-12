@@ -15,13 +15,17 @@ export const VOLUME_STORAGE_KEY = 'modelora.volumes.v1';
 /** "off" once the visitor has turned the sound off; anything else, or nothing, is on. */
 export const SOUND_STORAGE_KEY = 'modelora.sound.v1';
 
-/** Whether the sound is to be on: it is, unless the visitor has turned it off (HG-3). */
-export function loadSoundOn(storage: StorageSource): boolean {
-  return readStored(storage, SOUND_STORAGE_KEY) !== 'off';
+/** The visitor's choice of sound, as it is stored. */
+export type SoundSetting = 'on' | 'off';
+
+/** The sound is on unless the visitor has turned it off (HG-3). */
+export function loadSound(storage: StorageSource): SoundSetting {
+  return readStored(storage, SOUND_STORAGE_KEY) === 'off' ? 'off' : 'on';
 }
 
-export function saveSoundOn(storage: StorageSource, on: boolean): boolean {
-  return writeStored(storage, SOUND_STORAGE_KEY, on ? 'on' : 'off');
+/** Keeps the visitor's choice. Returns whether it was kept. */
+export function saveSound(storage: StorageSource, sound: SoundSetting): boolean {
+  return writeStored(storage, SOUND_STORAGE_KEY, sound);
 }
 
 const level = (value: unknown, fallback: number): number => (typeof value === 'number' && Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : fallback);

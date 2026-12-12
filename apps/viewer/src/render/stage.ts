@@ -95,24 +95,27 @@ export class Stage {
   #water: Point[] = [];
   #groundKey = '';
   #frames = 0;
+  /** Art keys drawn from picture files instead of by code (`FILE_OVERRIDES` unless a test gives its own). */
+  readonly #files: Readonly<Record<string, string>>;
 
-  private constructor(app: Application, canvas: HTMLCanvasElement) {
+  private constructor(app: Application, canvas: HTMLCanvasElement, files: Readonly<Record<string, string>>) {
     this.#app = app;
     this.#canvas = canvas;
+    this.#files = files;
     this.#things.sortableChildren = true;
     this.#world.addChild(this.#ground, this.#glints, this.#things, this.#smoke, this.#clouds, this.#overhead, this.#confetti);
     app.stage.addChild(this.#world, this.#birds, this.#veil, this.#lights, this.#weather, this.#fireflies);
   }
 
   /** Starts the renderer on a canvas. WebGL is asked for by name: it is what the tests run on. */
-  static async create(canvas: HTMLCanvasElement): Promise<Stage> {
+  static async create(canvas: HTMLCanvasElement, files: Readonly<Record<string, string>> = FILE_OVERRIDES): Promise<Stage> {
     const app = new Application();
     const size = sizeOf(canvas);
     await app.init({ canvas, width: size.width, height: size.height, preference: 'webgl', antialias: true, autoStart: false, autoDensity: false, resolution: Math.min(2, globalThis.devicePixelRatio), backgroundColor: numberOf(COLOURS.night) });
     // Pictures that come from files are fetched before the first frame; the drawn ones are made as they are needed.
-    const files = Object.values(FILE_OVERRIDES).map((file) => `/art/${file}`);
-    if (files.length > 0) await Assets.load(files);
-    return new Stage(app, canvas);
+    const urls = Object.values(files).map((file) => `/art/${file}`);
+    if (urls.length > 0) await Assets.load(urls);
+    return new Stage(app, canvas, files);
   }
 
   /** The size of the canvas on the page, in CSS pixels. */
@@ -163,31 +166,43 @@ export class Stage {
     this.#drawSmoke(frame.calm ? [] : frame.items, frame.realMs);
     this.#drawGlints(frame.calm || frame.glow ? [] : this.#water, frame.realMs);
 
-    const clouds = life.clouds ? cloudsOf(frame.realMs, CLOUD_AREA) : [];
-    this.#place(this.#clouds, 'fx.cloud', clouds.map((cloud) => ({ x: CLOUD_AREA.left + cloud.x, y: CLOUD_AREA.top + cloud.y, scale: cloud.scale })));
-    const birds = life.birds ? birdsOf(frame.realMs, screen) : [];
-    this.#place(this.#birds, null, birds.map((bird) => ({ x: bird.x, y: bird.y, scale: bird.scale, art: `fx.bird-${String(bird.wings)}` })));
-    const flies = life.fireflies ? firefliesOf(frame.realMs, screen) : [];
-    this.#place(this.#fireflies, 'fx.firefly', flies.map((fly) => ({ x: fly.x, y: fly.y, alpha: fly.alpha, add: true })));
+    this.#drawSky(life, frame.realMs, screen);
+    this.#drawVeil(frame, screen);
+    this.#drawWeather(frame, screen);
 
+    this.#app.render();
+    this.#frames += 1;
+  }
+
+  /** The shadows of clouds over the ground, birds across the sky, and fireflies, as the moment calls for them. */
+  #drawSky(life: Life, realMs: number, screen: Size): void {
+    const clouds = life.clouds ? cloudsOf(realMs, CLOUD_AREA) : [];
+    this.#place(this.#clouds, 'fx.cloud', clouds.map((cloud) => ({ x: CLOUD_AREA.left + cloud.x, y: CLOUD_AREA.top + cloud.y, scale: cloud.scale })));
+    const birds = life.birds ? birdsOf(realMs, screen) : [];
+    this.#place(this.#birds, null, birds.map((bird) => ({ x: bird.x, y: bird.y, scale: bird.scale, art: `fx.bird-${String(bird.wings)}` })));
+    const flies = life.fireflies ? firefliesOf(realMs, screen) : [];
+    this.#place(this.#fireflies, 'fx.firefly', flies.map((fly) => ({ x: fly.x, y: fly.y, alpha: fly.alpha, add: true })));
+  }
+
+  /** The colours laid over the whole picture: the light of the hour, the tint of the town's mood, and its greying. */
+  #drawVeil(frame: StageFrame, screen: Size): void {
     this.#veil.clear();
     if (frame.overlay.opacity > 0) this.#veil.rect(0, 0, screen.width, screen.height).fill({ color: numberOf(frame.overlay.colour), alpha: frame.overlay.opacity });
     if (frame.tint !== null) this.#veil.rect(0, 0, screen.width, screen.height).fill({ color: numberOf(frame.tint.colour), alpha: frame.tint.opacity });
-
     if (frame.desaturation > 0) {
       this.#grey.saturate(-frame.desaturation, false);
       this.#world.filters = [this.#grey];
     } else {
       this.#world.filters = [];
     }
+  }
 
+  /** The weather over the whole screen, and confetti over the square when it falls. */
+  #drawWeather(frame: StageFrame, screen: Size): void {
     const weather = frame.particles.filter((key) => key !== 'fx.confetti');
     this.#drawParticles(this.#weather, weather, frame.realMs, screen, { x: 0, y: 0 });
     const square = frame.confettiAt === null ? null : tileToScreen(frame.confettiAt);
     this.#drawParticles(this.#confetti, square !== null && frame.particles.includes('fx.confetti') ? ['fx.confetti'] : [], frame.realMs, CONFETTI_AREA, square === null ? { x: 0, y: 0 } : { x: square.x - CONFETTI_AREA.width / 2, y: square.y - CONFETTI_AREA.height });
-
-    this.#app.render();
-    this.#frames += 1;
   }
 
   /** The box a drawn thing covers on the page, in CSS pixels from the top left of the canvas. */
@@ -212,7 +227,7 @@ export class Stage {
     const key = artCacheKey(art, options);
     const known = this.#textures.get(key);
     if (known !== undefined) return known;
-    const source = resolveArt(art, options);
+    const source = resolveArt(art, options, this.#files);
     let made: Made;
     if (source.kind === 'file') {
       const texture = Texture.from(source.url);
@@ -312,15 +327,7 @@ export class Stage {
 
   /** The emblem of the house and the mood icon, above each citizen's head (10.8). */
   #drawOverhead(items: readonly SceneItem[]): void {
-    const marks: { art: string; options: ArtOptions; at: Point; size: number }[] = [];
-    for (const item of items) {
-      if (item.kind !== 'citizen') continue;
-      const at = tileToScreen(item.at);
-      const top = at.y - HEAD_ROOM - 4;
-      const both = item.emblem !== undefined && item.icon !== undefined;
-      if (item.emblem !== undefined) marks.push({ art: item.emblem, options: item.options.colour === undefined ? {} : { colour: item.options.colour }, at: { x: at.x - (both ? 8 : 0), y: top }, size: 14 });
-      if (item.icon !== undefined) marks.push({ art: item.icon, options: {}, at: { x: at.x + (both ? 8 : 0), y: top }, size: 14 });
-    }
+    const marks = items.flatMap((item) => overheadMarksOf(item));
     const pool = this.#pool(this.#overhead, marks.length);
     marks.forEach((mark, index) => {
       const sprite = pool[index];
@@ -390,6 +397,21 @@ export class Stage {
       sprite.alpha = particle.alpha;
     });
   }
+}
+
+/** A mark drawn above a citizen's head, in world pixels. */
+type OverheadMark = { art: string; options: ArtOptions; at: Point; size: number };
+
+/** The marks above a citizen's head: the house emblem and the mood icon side by side, or whichever they have alone in the middle. */
+function overheadMarksOf(item: SceneItem): OverheadMark[] {
+  if (item.kind !== 'citizen') return [];
+  const at = tileToScreen(item.at);
+  const top = at.y - HEAD_ROOM - 4;
+  const both = item.emblem !== undefined && item.icon !== undefined;
+  const marks: OverheadMark[] = [];
+  if (item.emblem !== undefined) marks.push({ art: item.emblem, options: item.options.colour === undefined ? {} : { colour: item.options.colour }, at: { x: at.x - (both ? 8 : 0), y: top }, size: 14 });
+  if (item.icon !== undefined) marks.push({ art: item.icon, options: {}, at: { x: at.x + (both ? 8 : 0), y: top }, size: 14 });
+  return marks;
 }
 
 function sizeOf(canvas: HTMLCanvasElement): Size {

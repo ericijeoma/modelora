@@ -12,7 +12,8 @@ test('the nine tiles, none red for a village that is well (S7.26)', async ({ pag
   const tiles = page.locator('#tiles > li');
   await expect(tiles).toHaveCount(9);
   expect(await tiles.evaluateAll((items) => items.map((item) => item.getAttribute('data-tile')))).toEqual(TILES);
-  for (const tile of await tiles.all()) await expect(tile).not.toBeEmpty();
+  // Only looked at: the tiles are checked at the same time.
+  await Promise.all((await tiles.all()).map((tile) => expect(tile).not.toBeEmpty()));
   await expect(page.locator('#tiles li[data-tile="heartbeat"]')).toHaveAttribute('data-red', 'false');
   await expect(page.locator('#tiles li[data-tile="village"]')).toHaveAttribute('data-red', 'false');
   await expect(page.locator('#status-as-of')).toContainText('2026');
@@ -39,7 +40,7 @@ test('a village behind the clock, a failed run and an open hold turn their tiles
     ],
   });
   await expect(page.locator('#tiles > li')).toHaveCount(9);
-  for (const tile of ['heartbeat', 'runs', 'holds']) await expect(page.locator(`#tiles li[data-tile="${tile}"]`), tile).toHaveAttribute('data-red', 'true');
+  await Promise.all(['heartbeat', 'runs', 'holds'].map((tile) => expect(page.locator(`#tiles li[data-tile="${tile}"]`), tile).toHaveAttribute('data-red', 'true')));
   await expect(page.locator('#tiles li[data-tile="versions"]')).toHaveAttribute('data-red', 'false');
   // Red is said in words as well as in colour.
   await expect(page.locator('#tiles li[data-tile="heartbeat"]')).toContainText('Last successful tick: 5 h 00 min ago');

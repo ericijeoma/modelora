@@ -137,6 +137,47 @@ function ambientOf(after: VillageState, rules: Rules, hourId: HourId): Published
   };
 }
 
+type ActionEvent = Extract<StoredEvent, { type: 'action.performed' }>;
+type Point = { x: number; y: number };
+
+/** One action as the viewer plays it: `from` is where the viewer last saw the citizen. */
+function publishedAction(event: ActionEvent, from: Point | null, names: Teller, rules: Rules): PublishedAction {
+  const { payload } = event;
+  const start = payload.path[0];
+  const captions = rules.templates.captions[payload.verb];
+  const caption = captions[Number.parseInt(event.id.slice(0, 8), 16) % captions.length] ?? '';
+  const actor = names.nameOf(payload.citizenId);
+  return {
+    id: event.id,
+    citizenId: payload.citizenId,
+    verb: payload.verb,
+    placeId: payload.placeId,
+    spotId: payload.spotId,
+    startMinute: payload.startMinute,
+    walkMinutes: payload.walkMinutes,
+    durationMinutes: payload.durationMinutes,
+    path: payload.path,
+    partnerId: payload.partnerId,
+    // The walk begins somewhere other than where the viewer last saw them: they must be put there (10.6).
+    teleport: start !== undefined && (from?.x !== start[0] || from.y !== start[1]),
+    caption: fillSlots(caption, { actor, partner: names.nameOf(payload.partnerId), place: names.placeName(payload.placeId), subject: actor, house: 'a house', summary: 'something happened', day: '1', count: '1', name: actor }).slice(0, TEXT_CHARS),
+  };
+}
+
+/** Adds an action of the scene `sceneKey` to the hint for that scene: when it is played, where (`at`, where the action ends), how good, and who is in it. */
+function addToHint(hints: Map<string, PublishedHint>, sceneKey: string, payload: ActionEvent['payload'], at: Point, sceneId: string | null): void {
+  const until = Math.min(60, payload.startMinute + Math.ceil(payload.walkMinutes) + payload.durationMinutes);
+  const known = hints.get(sceneKey);
+  if (known === undefined) {
+    hints.set(sceneKey, { fromMinute: payload.startMinute, toMinute: until, placeId: payload.placeId, x: at.x, y: at.y, score: payload.score, citizenIds: [payload.citizenId], sceneId });
+    return;
+  }
+  known.fromMinute = Math.min(known.fromMinute, payload.startMinute);
+  known.toMinute = Math.max(known.toMinute, until);
+  known.score = Math.max(known.score, payload.score);
+  if (!known.citizenIds.includes(payload.citizenId)) known.citizenIds.push(payload.citizenId);
+}
+
 /**
  * `hours/{hourId}`: the script of one hour (9.4). `before` is the village as the hour began and
  * `after` as it ended; `events` are everything stored for the hour, in order.
@@ -144,7 +185,7 @@ function ambientOf(after: VillageState, rules: Rules, hourId: HourId): Published
 export function publishedHour(input: { hourId: HourId; founding: Founding; before: VillageState; after: VillageState; events: readonly StoredEvent[]; rules: Rules }): PublishedHour {
   const { hourId, before, after, events, rules } = input;
   const names = new Teller(rules, after);
-  const where = new Map<string, { x: number; y: number } | null>(Object.values(before.citizens).map((citizen) => [citizen.id, citizen.residence === 'town' ? citizen.position : null]));
+  const where = new Map<string, Point | null>(Object.values(before.citizens).map((citizen) => [citizen.id, citizen.residence === 'town' ? citizen.position : null]));
   const sceneIdOf = new Map<string, string>();
   for (const event of events) if (event.type === 'scene.narrated') sceneIdOf.set(event.payload.sceneKey, event.id);
 
@@ -154,40 +195,12 @@ export function publishedHour(input: { hourId: HourId; founding: Founding; befor
     if (event.type !== 'action.performed') continue;
     const { payload } = event;
     const from = where.get(payload.citizenId) ?? null;
-    const start = payload.path[0];
     const end = payload.path.at(-1);
     const to = end === undefined ? from : { x: end[0], y: end[1] };
     where.set(payload.citizenId, to);
-    const captions = rules.templates.captions[payload.verb];
-    const caption = captions[Number.parseInt(event.id.slice(0, 8), 16) % captions.length] ?? '';
-    const actor = names.nameOf(payload.citizenId);
-    actions.push({
-      id: event.id,
-      citizenId: payload.citizenId,
-      verb: payload.verb,
-      placeId: payload.placeId,
-      spotId: payload.spotId,
-      startMinute: payload.startMinute,
-      walkMinutes: payload.walkMinutes,
-      durationMinutes: payload.durationMinutes,
-      path: payload.path,
-      partnerId: payload.partnerId,
-      // The walk begins somewhere other than where the viewer last saw them: they must be put there (10.6).
-      teleport: start !== undefined && (from?.x !== start[0] || from.y !== start[1]),
-      caption: fillSlots(caption, { actor, partner: names.nameOf(payload.partnerId), place: names.placeName(payload.placeId), subject: actor, house: 'a house', summary: 'something happened', day: '1', count: '1', name: actor }).slice(0, TEXT_CHARS),
-    });
-
-    if (payload.sceneKey === null || to === null) continue;
-    const until = Math.min(60, payload.startMinute + Math.ceil(payload.walkMinutes) + payload.durationMinutes);
-    const known = hints.get(payload.sceneKey);
-    if (known === undefined) {
-      hints.set(payload.sceneKey, { fromMinute: payload.startMinute, toMinute: until, placeId: payload.placeId, x: to.x, y: to.y, score: payload.score, citizenIds: [payload.citizenId], sceneId: sceneIdOf.get(payload.sceneKey) ?? null });
-    } else {
-      known.fromMinute = Math.min(known.fromMinute, payload.startMinute);
-      known.toMinute = Math.max(known.toMinute, until);
-      known.score = Math.max(known.score, payload.score);
-      if (!known.citizenIds.includes(payload.citizenId)) known.citizenIds.push(payload.citizenId);
-    }
+    actions.push(publishedAction(event, from, names, rules));
+    const { sceneKey } = payload;
+    if (sceneKey !== null && to !== null) addToHint(hints, sceneKey, payload, to, sceneIdOf.get(sceneKey) ?? null);
   }
 
   return {

@@ -3,7 +3,7 @@
 import { NO_EFFECTS, NewEventSchema, TICKER_EVENT_TYPES } from '@modelora/contracts';
 import type { EventType, NewEvent, NewEventOf, Rules } from '@modelora/contracts';
 import { SAMPLE_HOUR, SAMPLE_RULES_VERSION, rulesWith, sampleActionEvent, sampleCitizen, sampleHash, sampleHouse, samplePlace, sampleState, sampleStoryline, shippedRules } from '@modelora/testkit';
-import { InvariantError } from '@modelora/utilities';
+import { compareText, InvariantError } from '@modelora/utilities';
 import { describe, expect, it } from 'vitest';
 
 import { Teller, fillSlots, happeningsOf, minuteOf, placeNameOf } from './telling.ts';
@@ -357,7 +357,7 @@ describe('the happenings of a day (5.9)', () => {
     const backwards = [...notable].reverse().map((kind) => telling(kind, kind));
     expect(happeningsOf(backwards, 100)).toEqual(notable);
     // Sorted by the name of the kind, so no order of arrival helps.
-    const shuffled = [...notable].sort().map((kind) => telling(kind, kind));
+    const shuffled = [...notable].sort(compareText).map((kind) => telling(kind, kind));
     expect(happeningsOf(shuffled, 100)).toEqual(notable);
   });
 

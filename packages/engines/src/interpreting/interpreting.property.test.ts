@@ -46,8 +46,8 @@ describe('required properties of the Interpreting engine (11.3)', () => {
             expect((await registry.listEntities()).filter((entity) => entity.id.startsWith('new'))).toEqual([]);
           } else {
             expect(result.hold).toBeNull();
-            expect(kinds.filter((kind) => kind === 'birth').length).toBe(added);
-            expect(kinds.filter((kind) => kind === 'death').length).toBe(gone);
+            expect(kinds.filter((kind) => kind === 'birth')).toHaveLength(added);
+            expect(kinds.filter((kind) => kind === 'death')).toHaveLength(gone);
           }
         }),
       );

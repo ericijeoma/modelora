@@ -91,6 +91,64 @@ export function directionOf(dx: number, dy: number, fallback: Direction = 'se'):
 }
 
 /**
+ * Cuts a walk still under way short where it has got to at `at`. What already happened at this
+ * very minute stays: a jump made by an earlier action is not turned into a glide.
+ */
+function cutShortAt(steps: Step[], at: number, here: Point | null): void {
+  while ((steps.at(-1)?.minute ?? -1) > at) steps.pop();
+  if (here !== null && (steps.at(-1)?.minute ?? -1) < at) steps.push({ minute: at, x: here.x, y: here.y });
+}
+
+/** The points an action walks through: its path, or, for one that comes without a path, its spot. */
+function routeOf(action: PublishedAction, spotOf: (action: PublishedAction) => Point | null): Point[] {
+  if (action.path.length > 0) return action.path.map(([x, y]) => ({ x, y }));
+  const spot = spotOf(action);
+  return spot === null ? [] : [spot];
+}
+
+/** The length of a way, in tiles. */
+function lengthOf(way: readonly Point[], from: Point): number {
+  let length = 0;
+  for (let index = 1; index < way.length; index += 1) length += distance(way[index - 1] ?? from, way[index] ?? from);
+  return length;
+}
+
+/** When a walk sets off, how many minutes it takes, and how many tiles long it is. */
+type WalkTiming = { at: number; minutes: number; length: number };
+
+/** A step at every point of a way, each at the minute the walk reaches it, at an even pace. */
+function pushWalk(steps: Step[], way: readonly Point[], from: Point, timing: WalkTiming): void {
+  let walked = 0;
+  for (let index = 1; index < way.length; index += 1) {
+    const point = way[index] ?? from;
+    const leg = distance(way[index - 1] ?? from, point);
+    if (leg === 0) continue;
+    walked += leg;
+    steps.push({ minute: timing.at + (timing.minutes * walked) / timing.length, x: point.x, y: point.y });
+  }
+}
+
+/** Walks an action's route from where its citizen is (`here`), adding the steps; the minute they arrive. */
+function walkRoute(steps: Step[], action: PublishedAction, here: Point | null, route: readonly Point[]): number {
+  const at = action.startMinute;
+  const [first] = route;
+  if (first === undefined) return at;
+  // Put there without a walk: someone new to the scene, or an action flagged `teleport`.
+  const placed = here === null || action.teleport;
+  const from = placed ? first : here;
+  if (placed) steps.push({ minute: at, x: first.x, y: first.y });
+  const way = [from, ...route];
+  const length = lengthOf(way, from);
+  // A way of no length (already there) takes no time.
+  if (length > 0) {
+    const minutes = Math.max(action.walkMinutes, length / MAX_TILES_PER_MINUTE);
+    pushWalk(steps, way, from, { at, minutes, length });
+    return at + minutes;
+  }
+  return at;
+}
+
+/**
  * The track of one citizen: from where they stand as the hour begins (null when they are not in
  * town), through their actions in order of start.
  *
@@ -104,38 +162,8 @@ export function buildTrack(citizenId: string, start: Point | null, actions: read
   for (const { action } of ordered) {
     const at = action.startMinute;
     const here = positionAt(steps, at);
-    // A walk still under way is cut short where it has got to. What already happened at this very
-    // minute stays: a jump made by an earlier action is not turned into a glide.
-    while ((steps.at(-1)?.minute ?? -1) > at) steps.pop();
-    if (here !== null && (steps.at(-1)?.minute ?? -1) < at) steps.push({ minute: at, x: here.x, y: here.y });
-
-    const route: Point[] = action.path.map(([x, y]) => ({ x, y }));
-    if (route.length === 0) {
-      const spot = spotOf(action);
-      if (spot !== null) route.push(spot);
-    }
-    const [first] = route;
-    let arriveMinute = at;
-    if (first !== undefined) {
-      const from = here === null || action.teleport ? first : here;
-      // Put there without a walk: someone new to the scene, or an action flagged `teleport`.
-      if (here === null || action.teleport) steps.push({ minute: at, x: first.x, y: first.y });
-      const way = [from, ...route];
-      let length = 0;
-      for (let index = 1; index < way.length; index += 1) length += distance(way[index - 1] ?? from, way[index] ?? from);
-      if (length > 0) {
-        const walk = Math.max(action.walkMinutes, length / MAX_TILES_PER_MINUTE);
-        let walked = 0;
-        for (let index = 1; index < way.length; index += 1) {
-          const point = way[index] ?? from;
-          const leg = distance(way[index - 1] ?? from, point);
-          if (leg === 0) continue;
-          walked += leg;
-          steps.push({ minute: at + (walk * walked) / length, x: point.x, y: point.y });
-        }
-        arriveMinute = at + walk;
-      }
-    }
+    cutShortAt(steps, at, here);
+    const arriveMinute = walkRoute(steps, action, here, routeOf(action, spotOf));
     activities.push({ startMinute: at, arriveMinute, endMinute: arriveMinute + action.durationMinutes, action });
   }
   return { citizenId, steps, activities };

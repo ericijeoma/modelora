@@ -50,9 +50,11 @@ describe('the Storylines panel (S7.23, 10.10)', () => {
   const storyline = (id: string, tension: number, over: Partial<PublishedStoryline> = {}): PublishedStoryline => ({ id: id.repeat(16), type: 'rivalry', stage: 'rising_action', tension, subjectIds: ['oak.ember.1', 'elm.rook.1'], openedHour: '2026-12-20T09', ...over });
   const names: Record<string, string> = { 'oak.ember.1': 'Ember', 'elm.rook.1': 'Rook' };
 
+  const people = (meet: (citizenId: string) => void = () => undefined, citizens: readonly string[] = Object.keys(names)) => ({ nameOf: (id: string) => names[id] ?? id, canMeet: (id: string) => citizens.includes(id), meet });
+
   it('shows open storylines with a tension bar and who is involved, the tensest first', () => {
     const list = el('ul');
-    renderStorylines(list, [storyline('a', 20), storyline('b', 81.4), storyline('c', 55)], (id) => names[id] ?? id);
+    renderStorylines(list, [storyline('a', 20), storyline('b', 81.4), storyline('c', 55)], people());
     const rows = [...list.querySelectorAll<HTMLElement>('.storyline')];
     expect(rows.map((row) => row.dataset.storyline?.charAt(0))).toEqual(['b', 'c', 'a']);
     const [first] = rows;
@@ -65,10 +67,25 @@ describe('the Storylines panel (S7.23, 10.10)', () => {
 
   it('orders equal tensions the same way every time, and says so when none is open', () => {
     const list = el('ul');
-    renderStorylines(list, [storyline('b', 50), storyline('a', 50)], (id) => id);
+    renderStorylines(list, [storyline('b', 50), storyline('a', 50)], people());
     expect([...list.querySelectorAll<HTMLElement>('.storyline')].map((row) => row.dataset.storyline?.charAt(0))).toEqual(['a', 'b']);
-    renderStorylines(list, [], (id) => id);
+    renderStorylines(list, [], people());
     expect(list.textContent).toBe('No story is open just now.');
+  });
+
+  it('makes each citizen involved a button that opens their card, and leaves others as names', () => {
+    const met: string[] = [];
+    const list = el('ul');
+    renderStorylines(list, [storyline('a', 40, { subjectIds: ['oak.ember.1', 'house.oak', 'elm.rook.1'] })], people((citizenId) => met.push(citizenId)));
+    const buttons = [...list.querySelectorAll<HTMLButtonElement>('.storyline-person')];
+    expect(buttons.map((button) => [button.textContent, button.type, button.title])).toEqual([
+      ['Ember', 'button', 'Meet Ember'],
+      ['Rook', 'button', 'Meet Rook'],
+    ]);
+    expect(list.querySelector('.storyline-who')?.textContent).toBe('Ember, house.oak, Rook');
+    buttons[1]?.click();
+    buttons[0]?.click();
+    expect(met).toEqual(['elm.rook.1', 'oak.ember.1']);
   });
 });
 

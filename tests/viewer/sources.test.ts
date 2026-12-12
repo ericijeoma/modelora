@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { repoPath } from '@modelora/testkit';
+import { compareText } from '@modelora/utilities';
 import { describe, expect, it } from 'vitest';
 
 const VIEWER = repoPath('apps/viewer');
@@ -16,7 +17,7 @@ function files(folder: string, endings: readonly string[]): string[] {
   return readdirSync(join(VIEWER, folder), { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile() && endings.some((ending) => entry.name.endsWith(ending)))
     .map((entry) => `${entry.parentPath.slice(VIEWER.length + 1)}/${entry.name}`.replaceAll('\\', '/'))
-    .sort();
+    .toSorted(compareText);
 }
 
 const read = (file: string): string => readFileSync(join(VIEWER, file), 'utf8');

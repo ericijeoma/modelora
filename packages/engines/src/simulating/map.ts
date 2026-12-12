@@ -109,82 +109,108 @@ function buildingRows(rules: MapRules): number {
 
 const cache = new WeakMap<MapRules, TownMap>();
 
+type Box = { x: number; y: number; width: number; height: number };
+
+/** The map being drawn: one character per tile, row by row, every tile grass to begin with. */
+type Canvas = { width: number; grid: string[][] };
+
+function blankCanvas(width: number, height: number): Canvas {
+  return { width, grid: Array.from({ length: height }, () => Array.from({ length: width }, () => 'g')) };
+}
+
+/** Paints one tile. `what` names what is painted, for the error when it lies outside the map. */
+function paint(canvas: Canvas, x: number, y: number, kind: string, what: string): void {
+  const row = canvas.grid[y];
+  if (row === undefined || x < 0 || x >= canvas.width) throw new SimulationError(`map: ${what} lies outside the map at ${String(x)},${String(y)}`);
+  row[x] = kind;
+}
+
+function paintBox(canvas: Canvas, box: Box, kind: string, what: string): void {
+  for (let y = box.y; y < box.y + box.height; y += 1) for (let x = box.x; x < box.x + box.width; x += 1) paint(canvas, x, y, kind, what);
+}
+
+/** Paints the main street along its centre line, widened toward the south and east of it. */
+function paintMainStreet(canvas: Canvas, centreLine: readonly Tile[], streetWidth: number): void {
+  const height = canvas.grid.length;
+  for (const [x, y] of centreLine) {
+    for (let offset = 0; offset < streetWidth; offset += 1) {
+      if (x + offset < canvas.width) paint(canvas, x + offset, y, 'p', 'the main street');
+      if (y + offset < height) paint(canvas, x, y + offset, 'p', 'the main street');
+    }
+  }
+}
+
+/** Paints a fixed place and returns its geometry. The grass in front of a building, where its spots stand, becomes path. */
+function placeOnCanvas(canvas: Canvas, place: MapRules['places'][number]): PlaceGeometry {
+  const box = { x: place.x, y: place.y, width: place.width, height: place.height };
+  if (place.form === 'ground') {
+    paintBox(canvas, box, GROUND_CHAR[place.ground], place.id);
+    return { id: place.id, type: place.type, ...box, form: place.form, spots: groundSpots(box, place.spots) };
+  }
+  paintBox(canvas, box, 'b', place.id);
+  const spots = frontSpots(box, place.front, place.spots);
+  for (const spot of spots) {
+    const kind = canvas.grid[spot.y]?.[spot.x];
+    if (kind === undefined) throw new SimulationError(`map: spot ${spot.id} of ${place.id} lies outside the map`);
+    if (kind === 'g') paint(canvas, spot.x, spot.y, 'p', place.id);
+  }
+  return { id: place.id, type: place.type, ...box, form: place.form, spots };
+}
+
+/** Which tiles can be walked on: all but water and buildings, and never the building rows of a plot, built or not. */
+function walkableTiles(canvas: Canvas, plots: readonly Tile[], plotWidth: number, reservedRows: number): Uint8Array {
+  const { width } = canvas;
+  const walkable = new Uint8Array(width * canvas.grid.length);
+  canvas.grid.forEach((row, y) => {
+    row.forEach((kind, x) => {
+      walkable[y * width + x] = BLOCKED.has(kind) ? 0 : 1;
+    });
+  });
+  for (const [plotX, plotY] of plots) {
+    for (let y = plotY; y < plotY + reservedRows; y += 1) for (let x = plotX; x < plotX + plotWidth; x += 1) walkable[y * width + x] = 0;
+  }
+  return walkable;
+}
+
+/** Throws unless every spot of every place stands on a tile that can be walked on. */
+function assertSpotsWalkable(map: TownMap): void {
+  for (const place of map.places) {
+    for (const spot of place.spots) {
+      if (map.walkable[spot.y * map.width + spot.x] !== 1) throw new SimulationError(`map: spot ${spot.id} of ${place.id} stands on a tile that cannot be walked on`);
+    }
+  }
+}
+
 /** Builds the map. The same rules always give the identical map; the result is cached per rules object. */
 export function generateMap(rules: MapRules): TownMap {
   const cached = cache.get(rules);
   if (cached !== undefined) return cached;
 
   const { width, height } = rules;
-  const grid: string[][] = Array.from({ length: height }, () => Array.from({ length: width }, () => 'g'));
-  const paint = (x: number, y: number, kind: string, what: string): void => {
-    const row = grid[y];
-    if (row === undefined || x < 0 || x >= width) throw new SimulationError(`map: ${what} lies outside the map at ${String(x)},${String(y)}`);
-    row[x] = kind;
-  };
-  const paintBox = (box: { x: number; y: number; width: number; height: number }, kind: string, what: string): void => {
-    for (let y = box.y; y < box.y + box.height; y += 1) for (let x = box.x; x < box.x + box.width; x += 1) paint(x, y, kind, what);
-  };
-
-  for (const [x, y, boxWidth, boxHeight] of rules.water) paintBox({ x, y, width: boxWidth, height: boxHeight }, 'w', 'water');
+  const canvas = blankCanvas(width, height);
+  for (const [x, y, boxWidth, boxHeight] of rules.water) paintBox(canvas, { x, y, width: boxWidth, height: boxHeight }, 'w', 'water');
 
   const mainStreet = tilesAlong(rules.mainStreet.points);
-  for (const [x, y] of mainStreet) {
-    // The street is widened toward the south and east of its centre line.
-    for (let offset = 0; offset < rules.mainStreet.width; offset += 1) {
-      if (x + offset < width) paint(x + offset, y, 'p', 'the main street');
-      if (y + offset < height) paint(x, y + offset, 'p', 'the main street');
-    }
-  }
-  for (const lane of rules.lanes) for (const [x, y] of tilesAlong(lane)) paint(x, y, 'p', 'a lane');
+  paintMainStreet(canvas, mainStreet, rules.mainStreet.width);
+  for (const lane of rules.lanes) for (const [x, y] of tilesAlong(lane)) paint(canvas, x, y, 'p', 'a lane');
 
-  const reserved = buildingRows(rules);
   const plots: Tile[] = rules.plots.origins.map(([x, y]) => [x, y]);
-  for (const [x, y] of plots) {
-    paintBox({ x, y, width: rules.plots.width, height: rules.plots.height }, 'o', 'a plot');
-  }
+  for (const [x, y] of plots) paintBox(canvas, { x, y, width: rules.plots.width, height: rules.plots.height }, 'o', 'a plot');
 
-  const places: PlaceGeometry[] = rules.places.map((place) => {
-    const box = { x: place.x, y: place.y, width: place.width, height: place.height };
-    if (place.form === 'ground') {
-      paintBox(box, GROUND_CHAR[place.ground], place.id);
-      return { id: place.id, type: place.type, ...box, form: place.form, spots: groundSpots(box, place.spots) };
-    }
-    paintBox(box, 'b', place.id);
-    const spots = frontSpots(box, place.front, place.spots);
-    for (const spot of spots) {
-      const kind = grid[spot.y]?.[spot.x];
-      if (kind === undefined) throw new SimulationError(`map: spot ${spot.id} of ${place.id} lies outside the map`);
-      if (kind === 'g') paint(spot.x, spot.y, 'p', place.id);
-    }
-    return { id: place.id, type: place.type, ...box, form: place.form, spots };
-  });
-
-  const walkable = new Uint8Array(width * height);
-  grid.forEach((row, y) => {
-    row.forEach((kind, x) => {
-      walkable[y * width + x] = BLOCKED.has(kind) ? 0 : 1;
-    });
-  });
-  // The building rows of every plot are closed, built or not.
-  for (const [plotX, plotY] of plots) {
-    for (let y = plotY; y < plotY + reserved; y += 1) for (let x = plotX; x < plotX + rules.plots.width; x += 1) walkable[y * width + x] = 0;
-  }
+  const places = rules.places.map((place) => placeOnCanvas(canvas, place));
+  const walkable = walkableTiles(canvas, plots, rules.plots.width, buildingRows(rules));
 
   const map: TownMap = {
     width,
     height,
     tilesPerMinute: rules.tilesPerMinute,
-    rows: grid.map((row) => row.join('')),
+    rows: canvas.grid.map((row) => row.join('')),
     places,
     plots,
     mainStreet,
     walkable,
   };
-  for (const place of places) {
-    for (const spot of place.spots) {
-      if (walkable[spot.y * width + spot.x] !== 1) throw new SimulationError(`map: spot ${spot.id} of ${place.id} stands on a tile that cannot be walked on`);
-    }
-  }
+  assertSpotsWalkable(map);
   cache.set(rules, map);
   return map;
 }
@@ -232,17 +258,24 @@ function tileIndex(map: TownMap, x: number, y: number): number {
   return y * map.width + x;
 }
 
-/** Steps from one tile to every tile it can reach, by breadth-first search over the four neighbours. */
-export function distancesFrom(map: TownMap, x: number, y: number): Uint16Array {
-  const source = tileIndex(map, x, y);
+/** The distances already measured on a map, by source tile. */
+function measuredOn(map: TownMap): Map<number, Uint16Array> {
   let perMap = distanceCache.get(map);
   if (perMap === undefined) {
     perMap = new Map();
     distanceCache.set(map, perMap);
   }
-  const known = perMap.get(source);
-  if (known !== undefined) return known;
+  return perMap;
+}
 
+/** The four neighbours of a tile, east, west, south, north: a fixed order. -1 for one beyond the east or west edge. */
+function neighboursOf(map: TownMap, tile: number): number[] {
+  const x = tile % map.width;
+  return [x + 1 < map.width ? tile + 1 : -1, x > 0 ? tile - 1 : -1, tile + map.width, tile - map.width];
+}
+
+/** Steps from one tile to every tile, by breadth-first search over the four neighbours; UNREACHED where there is no way. */
+function breadthFirst(map: TownMap, source: number): Uint16Array {
   const distances = new Uint16Array(map.width * map.height).fill(UNREACHED);
   const queue = new Int32Array(map.width * map.height);
   let head = 0;
@@ -251,17 +284,24 @@ export function distancesFrom(map: TownMap, x: number, y: number): Uint16Array {
   queue[tail++] = source;
   while (head < tail) {
     const current = need(queue[head++], 'queued tile');
-    const currentX = current % map.width;
     const next = need(distances[current], 'tile distance') + 1;
-    // East, west, south, north: a fixed order.
-    const neighbours = [currentX + 1 < map.width ? current + 1 : -1, currentX > 0 ? current - 1 : -1, current + map.width, current - map.width];
-    for (const neighbour of neighbours) {
-      if (neighbour < 0 || neighbour >= distances.length) continue;
-      if (map.walkable[neighbour] !== 1 || distances[neighbour] !== UNREACHED) continue;
+    for (const neighbour of neighboursOf(map, current)) {
+      const open = neighbour >= 0 && neighbour < distances.length && map.walkable[neighbour] === 1;
+      if (!open || distances[neighbour] !== UNREACHED) continue;
       distances[neighbour] = next;
       queue[tail++] = neighbour;
     }
   }
+  return distances;
+}
+
+/** Steps from one tile to every tile it can reach, by breadth-first search over the four neighbours. */
+export function distancesFrom(map: TownMap, x: number, y: number): Uint16Array {
+  const source = tileIndex(map, x, y);
+  const perMap = measuredOn(map);
+  const known = perMap.get(source);
+  if (known !== undefined) return known;
+  const distances = breadthFirst(map, source);
   perMap.set(source, distances);
   return distances;
 }

@@ -11291,6 +11291,9 @@ function hasToJson(value) {
 const SECRET_KEY_PATTERN = /key|token|secret|password|authorization/i;
 const MAX_DEPTH = 8;
 const MIN_SCRUB_LENGTH = 6;
+function isHarmless(value) {
+	return typeof value === "number" || typeof value === "boolean" || value === null || value === void 0;
+}
 function redact(value, scrub = []) {
 	const needles = scrub.filter((needle) => needle.length >= MIN_SCRUB_LENGTH);
 	const seen = new WeakSet();
@@ -11299,11 +11302,14 @@ function redact(value, scrub = []) {
 		for (const needle of needles) result = result.split(needle).join(REDACTED);
 		return result;
 	};
-	const visit = (item, depth) => {
+	const visit = (item, depth) => typeof item === "object" && item !== null ? visitObject(item, depth) : visitPrimitive(item);
+	const visitPrimitive = (item) => {
 		if (typeof item === "string") return scrubText(item);
 		if (typeof item === "bigint") return item.toString();
 		if (typeof item === "function" || typeof item === "symbol") return `[${typeof item}]`;
-		if (typeof item !== "object" || item === null) return item;
+		return item;
+	};
+	const visitObject = (item, depth) => {
 		if (item instanceof Date) return Number.isNaN(item.getTime()) ? "Invalid Date" : item.toISOString();
 		if (item instanceof Error) return visit(describeError(item), depth);
 		if (seen.has(item)) return "[circular]";
@@ -11312,8 +11318,11 @@ function redact(value, scrub = []) {
 		if (Array.isArray(item)) return item.map((entry) => visit(entry, depth + 1));
 		const source = hasToJson(item) ? item.toJSON() : item;
 		if (typeof source !== "object" || source === null) return visit(source, depth + 1);
+		return visitEntries(source, depth);
+	};
+	const visitEntries = (source, depth) => {
 		const copy = {};
-		for (const [key, entry] of Object.entries(source)) copy[key] = SECRET_KEY_PATTERN.test(key) && !(typeof entry === "number" || typeof entry === "boolean" || entry === null || entry === void 0) ? REDACTED : visit(entry, depth + 1);
+		for (const [key, entry] of Object.entries(source)) copy[key] = SECRET_KEY_PATTERN.test(key) && !isHarmless(entry) ? REDACTED : visit(entry, depth + 1);
 		return copy;
 	};
 	return visit(value, 0);
@@ -11409,56 +11418,60 @@ function routeOf(url) {
 	else return null;
 	return path.split("/").filter((part) => part.length > 0);
 }
+const noSuchEndpoint = () => failure(404, "not_found", "no such endpoint");
+function storedOrNotFound(seconds, stored, what) {
+	return stored === null ? notFound(what) : reply(200, stored.body, cacheControl(seconds));
+}
+const COLLECTION_ROUTES = new Map([
+	["manifest", async (reader) => storedOrNotFound(PUBLISHED_ENDPOINTS.manifest.cacheSeconds, await reader.manifest(), "the manifest")],
+	["recap", async (reader) => storedOrNotFound(PUBLISHED_ENDPOINTS.recap.cacheSeconds, await reader.recap(), "the recap")],
+	["health", async (reader) => storedOrNotFound(PUBLISHED_ENDPOINTS.health.cacheSeconds, await reader.health(), "the health report")]
+]);
+async function dayRoute(reader, id) {
+	if (!isDateId(id)) return badRequest("the date must have the form YYYY-MM-DD");
+	const day = await reader.day(id);
+	if (day === null) return notFound(`day ${id}`);
+	return reply(200, day.body, cacheControl(day.closed ? PUBLISHED_ENDPOINTS.day.closedCacheSeconds : PUBLISHED_ENDPOINTS.day.cacheSeconds));
+}
+async function hourRoute(reader, id, url) {
+	if (!isHourId(id)) return badRequest("the hour must have the form YYYY-MM-DDTHH");
+	const asked = url.searchParams.get("rev");
+	if (asked !== null && !/^[1-9]\d{0,8}$/.test(asked)) return badRequest("rev must be a whole number of 1 or more");
+	const hour = await reader.hour(id);
+	if (hour === null) return notFound(`hour ${id}`);
+	const pinned = asked !== null && Number(asked) === hour.rev;
+	return reply(200, hour.body, pinned ? cacheControl(PUBLISHED_ENDPOINTS.hour.cacheSeconds, true) : cacheControl(60));
+}
+async function stateRoute(reader, id) {
+	if (!isHourId(id)) return badRequest("the hour must have the form YYYY-MM-DDTHH");
+	const state = await reader.state(id);
+	return state === null ? notFound(`the state of hour ${id}`) : reply(200, state.body, cacheControl(PUBLISHED_ENDPOINTS.state.cacheSeconds, true));
+}
+async function citizenRoute(reader, id) {
+	if (!PublishedCitizenProfileSchema.shape.id.safeParse(id).success) return badRequest("that is not a citizen id");
+	return storedOrNotFound(PUBLISHED_ENDPOINTS.citizen.cacheSeconds, await reader.citizen(id), "that citizen");
+}
+const ITEM_ROUTES = new Map([
+	["days", dayRoute],
+	["hours", hourRoute],
+	["states", stateRoute],
+	["citizens", citizenRoute]
+]);
+function answerFor(reader, url, resource, id) {
+	if (resource === void 0) return void 0;
+	if (id === void 0) return COLLECTION_ROUTES.get(resource)?.(reader);
+	return ITEM_ROUTES.get(resource)?.(reader, id, url);
+}
 function createHandler(options) {
 	const { reader, logger } = options;
 	async function route(request) {
 		const url = new URL(request.url);
 		const parts = routeOf(url);
-		if (parts === null) return failure(404, "not_found", "no such endpoint");
+		if (parts === null) return noSuchEndpoint();
 		if (request.method !== "GET" && request.method !== "HEAD") return failure(405, "bad_request", "only GET is supported", "no-store", { allow: "GET, HEAD" });
 		const [resource, id, ...rest] = parts;
-		if (rest.length > 0) return failure(404, "not_found", "no such endpoint");
-		const single = (seconds, stored, what) => stored === null ? notFound(what) : reply(200, stored.body, cacheControl(seconds));
-		switch (resource) {
-			case "manifest":
-				if (id !== void 0) break;
-				return single(PUBLISHED_ENDPOINTS.manifest.cacheSeconds, await reader.manifest(), "the manifest");
-			case "recap":
-				if (id !== void 0) break;
-				return single(PUBLISHED_ENDPOINTS.recap.cacheSeconds, await reader.recap(), "the recap");
-			case "health":
-				if (id !== void 0) break;
-				return single(PUBLISHED_ENDPOINTS.health.cacheSeconds, await reader.health(), "the health report");
-			case "days": {
-				if (id === void 0) break;
-				if (!isDateId(id)) return badRequest("the date must have the form YYYY-MM-DD");
-				const day = await reader.day(id);
-				if (day === null) return notFound(`day ${id}`);
-				return reply(200, day.body, cacheControl(day.closed ? PUBLISHED_ENDPOINTS.day.closedCacheSeconds : PUBLISHED_ENDPOINTS.day.cacheSeconds));
-			}
-			case "hours": {
-				if (id === void 0) break;
-				if (!isHourId(id)) return badRequest("the hour must have the form YYYY-MM-DDTHH");
-				const asked = url.searchParams.get("rev");
-				if (asked !== null && !/^[1-9]\d{0,8}$/.test(asked)) return badRequest("rev must be a whole number of 1 or more");
-				const hour = await reader.hour(id);
-				if (hour === null) return notFound(`hour ${id}`);
-				const pinned = asked !== null && Number(asked) === hour.rev;
-				return reply(200, hour.body, pinned ? cacheControl(PUBLISHED_ENDPOINTS.hour.cacheSeconds, true) : cacheControl(60));
-			}
-			case "states": {
-				if (id === void 0) break;
-				if (!isHourId(id)) return badRequest("the hour must have the form YYYY-MM-DDTHH");
-				const state = await reader.state(id);
-				return state === null ? notFound(`the state of hour ${id}`) : reply(200, state.body, cacheControl(PUBLISHED_ENDPOINTS.state.cacheSeconds, true));
-			}
-			case "citizens":
-				if (id === void 0) break;
-				if (!PublishedCitizenProfileSchema.shape.id.safeParse(id).success) return badRequest("that is not a citizen id");
-				return single(PUBLISHED_ENDPOINTS.citizen.cacheSeconds, await reader.citizen(id), "that citizen");
-			case void 0:
-		}
-		return failure(404, "not_found", "no such endpoint");
+		if (rest.length > 0) return noSuchEndpoint();
+		return await answerFor(reader, url, resource, id) ?? noSuchEndpoint();
 	}
 	return async (request) => {
 		const [outcome] = await Promise.allSettled([route(request)]);

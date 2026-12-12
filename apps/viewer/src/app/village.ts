@@ -8,7 +8,7 @@ import type { DateId, Manifest, PublishedCitizenSummary, PublishedEpisode, Publi
 import { cuesBetween, moodCue } from '../audio/cues.ts';
 import { SoundEngine, ambientLevels } from '../audio/engine.ts';
 import { crowdLevel, musicFor } from '../audio/manifest.ts';
-import { loadSoundOn, loadVolumes, saveSoundOn, saveVolumes, type Volumes } from '../audio/settings.ts';
+import { loadSound, loadVolumes, saveSound, saveVolumes, type Volumes } from '../audio/settings.ts';
 import { Director } from '../camera/director.ts';
 import { approach, nextMode, showsResume, type CameraIntent, type CameraMode } from '../camera/modes.ts';
 import { boundView, isCameraKey, keyMove, lookAt, mapToViewport, panBy, pinchFactor, zoomAbout, type Size, type View } from '../camera/view.ts';
@@ -133,6 +133,18 @@ function onScreen(point: Point, screen: Size): boolean {
   return point.x >= 0 && point.y >= 0 && point.x <= screen.width && point.y <= screen.height;
 }
 
+/** How far outside the picture, in pixels, the middle of a building may be and its rooms still be seen. */
+const ROOM_SIGHT_MARGIN = 80;
+/** Whether a point is on the picture or within the margin around it. */
+function nearScreen(point: Point, screen: Size): boolean {
+  return point.x > -ROOM_SIGHT_MARGIN && point.y > -ROOM_SIGHT_MARGIN && point.x < screen.width + ROOM_SIGHT_MARGIN && point.y < screen.height + ROOM_SIGHT_MARGIN;
+}
+
+/** The middle tile of a footprint. */
+function middleOf(footprint: { x: number; y: number; width: number; height: number }): Point {
+  return { x: footprint.x + (footprint.width - 1) / 2, y: footprint.y + (footprint.height - 1) / 2 };
+}
+
 /** Starts the page. Resolves once the village is being drawn; rejects when it cannot be. */
 export async function startVillage(deps: VillageDeps): Promise<() => VillageProbe> {
   need('disclaimer').textContent = DISCLAIMER_FIRST_SENTENCE;
@@ -211,7 +223,7 @@ class Village {
     });
     this.#dayHours = new DayHours((hourId, rev) => client.hour(hourId, rev));
     this.#volumes = loadVolumes(deps.storage);
-    this.#soundOn = loadSoundOn(deps.storage);
+    this.#soundOn = loadSound(deps.storage) === 'on';
     this.#sound = new SoundEngine({ createContext: deps.createAudioContext, fetch: (url) => deps.fetch(url), random: deps.random }, this.#volumes);
     this.#panel = new Panel({
       onOpen: () => {
@@ -402,34 +414,33 @@ class Village {
   #openRooms(scene: HourScene, realMs: number): Set<string> {
     const open = new Set<string>();
     for (const placeId of this.#openedByHand) if (scene.rooms.has(placeId)) open.add(placeId);
-    if (this.#view.zoom >= DOLLHOUSE_ZOOM) {
-      const screen = this.#stage.screen;
-      for (const room of scene.rooms.values()) {
-        const middle = { x: room.footprint.x + (room.footprint.width - 1) / 2, y: room.footprint.y + (room.footprint.height - 1) / 2 };
-        const point = mapToViewport(this.#view, screen, tileToScreen(middle));
-        if (point.x > -80 && point.y > -80 && point.x < screen.width + 80 && point.y < screen.height + 80) open.add(room.placeId);
-      }
-    }
-    let looking = false;
-    const step = this.#tour === null ? null : tourStepAt(this.#tour.tour, realMs - this.#tour.startedAt);
-    if (step !== null && scene.rooms.has(step.scene.placeId)) {
-      open.add(step.scene.placeId);
-      looking = true;
-    }
-    const shot = this.#director.shot;
-    if (this.#mode.kind === 'director' && shot?.kind === 'scene' && scene.rooms.has(shot.hint.placeId)) {
-      open.add(shot.hint.placeId);
-      looking = true;
-    }
-    if (this.#mode.kind === 'follow') {
-      const inside = this.#frame.indoors.get(this.#mode.citizenId);
-      if (inside !== undefined) {
-        open.add(inside);
-        looking = true;
-      }
-    }
-    this.#lookingIndoors = looking;
+    if (this.#view.zoom >= DOLLHOUSE_ZOOM) for (const placeId of this.#roomsInSight(scene)) open.add(placeId);
+    const lookedInto = this.#roomsLookedInto(scene, realMs);
+    for (const placeId of lookedInto) open.add(placeId);
+    this.#lookingIndoors = lookedInto.length > 0;
     return open;
+  }
+
+  /** The buildings whose middle is in sight, in the order of the scene's rooms. */
+  #roomsInSight(scene: HourScene): string[] {
+    const screen = this.#stage.screen;
+    const inSight: string[] = [];
+    for (const room of scene.rooms.values()) {
+      if (nearScreen(mapToViewport(this.#view, screen, tileToScreen(middleOf(room.footprint))), screen)) inSight.push(room.placeId);
+    }
+    return inSight;
+  }
+
+  /** The buildings the camera is looking inside: the one a tour is at, the director's scene, the one the citizen followed is in. */
+  #roomsLookedInto(scene: HourScene, realMs: number): string[] {
+    const looked: string[] = [];
+    const step = this.#tour === null ? null : tourStepAt(this.#tour.tour, realMs - this.#tour.startedAt);
+    if (step !== null && scene.rooms.has(step.scene.placeId)) looked.push(step.scene.placeId);
+    const shot = this.#director.shot;
+    if (this.#mode.kind === 'director' && shot?.kind === 'scene' && scene.rooms.has(shot.hint.placeId)) looked.push(shot.hint.placeId);
+    const inside = this.#mode.kind === 'follow' ? this.#frame.indoors.get(this.#mode.citizenId) : undefined;
+    if (inside !== undefined) looked.push(inside);
+    return looked;
   }
 
   /** Where a citizen is on the canvas. Null when they are not in sight, or inside a building seen from outside. */
@@ -527,38 +538,14 @@ class Village {
     const reading = this.#reading;
     const scene = this.#scene;
 
-    const clock = need('clock');
-    const text = formatTownClock(reading.townMs, this.#manifest.foundingHour);
-    if (clock.textContent !== text) {
-      clock.textContent = text;
-      const local = localTimeTooltip(reading.townMs);
-      clock.title = local;
-      clock.setAttribute('aria-label', `${text}. ${local}`);
-    }
-
-    const badge = badgeOf({ mode: reading.mode, nowMs: reading.townMs, latestHour: this.#manifest.latestHour, status: this.#manifest.status, replayDate: reading.replayDate });
-    const badgeElement = need('badge');
-    if (badgeElement.textContent !== badge.text) badgeElement.textContent = badge.text;
-    badgeElement.dataset.kind = badge.kind;
-    const banner = need('banner');
-    banner.hidden = badge.banner === null;
-    if (badge.banner !== null && banner.textContent !== badge.banner) banner.textContent = badge.banner;
+    const text = this.#showClock(reading.townMs);
+    this.#showBadge(reading);
 
     const mood = scene === null ? '' : `mood: ${scene.loaded.hour.ambient.mood}`;
     const moodElement = need('mood');
     if (moodElement.textContent !== mood) moodElement.textContent = mood;
 
-    const touring = this.#tour !== null;
-    need('replay-bar').hidden = reading.mode !== 'replay' || touring;
-    if (reading.replayDate !== null) {
-      need('replay-speed').textContent = `${String(reading.speed)}x`;
-      const scrubber = needOf('scrubber', HTMLInputElement);
-      if (document.activeElement !== scrubber) scrubber.value = String(Math.round(scrubberFraction(reading.replayDate, reading.townMs) * 1000));
-      scrubber.setAttribute('aria-valuetext', text);
-    }
-    need('resume-director').hidden = !showsResume(this.#mode) || touring;
-    for (const kind of ['director', 'follow', 'free'] as const) need(`mode-${kind}`).setAttribute('aria-pressed', String(this.#mode.kind === kind));
-    need('open-sound').setAttribute('aria-pressed', String(this.#soundOn));
+    this.#showControls(reading, text);
 
     if (scene === null) return;
     this.#story(realMs, reading, scene);
@@ -571,6 +558,46 @@ class Village {
       this.#recapChecked = true;
       this.#startRecap(false);
     }
+  }
+
+  /** Puts the town's time on the clock, with the visitor's own time beside it. Gives back the clock's text. */
+  #showClock(townMs: number): string {
+    const clock = need('clock');
+    const text = formatTownClock(townMs, this.#manifest.foundingHour);
+    if (clock.textContent !== text) {
+      clock.textContent = text;
+      const local = localTimeTooltip(townMs);
+      clock.title = local;
+      clock.setAttribute('aria-label', `${text}. ${local}`);
+      need('clock-local').textContent = local;
+    }
+    return text;
+  }
+
+  /** The badge that says whether the village is live, catching up or replayed, and the banner under it. */
+  #showBadge(reading: ClockReading): void {
+    const badge = badgeOf({ mode: reading.mode, nowMs: reading.townMs, latestHour: this.#manifest.latestHour, status: this.#manifest.status, replayDate: reading.replayDate });
+    const badgeElement = need('badge');
+    if (badgeElement.textContent !== badge.text) badgeElement.textContent = badge.text;
+    badgeElement.dataset.kind = badge.kind;
+    const banner = need('banner');
+    banner.hidden = badge.banner === null;
+    if (badge.banner !== null && banner.textContent !== badge.banner) banner.textContent = badge.banner;
+  }
+
+  /** The replay bar and the state of the camera and sound buttons. `clockText` is what the clock says. */
+  #showControls(reading: ClockReading, clockText: string): void {
+    const touring = this.#tour !== null;
+    need('replay-bar').hidden = reading.mode !== 'replay' || touring;
+    if (reading.replayDate !== null) {
+      need('replay-speed').textContent = `${String(reading.speed)}x`;
+      const scrubber = needOf('scrubber', HTMLInputElement);
+      if (document.activeElement !== scrubber) scrubber.value = String(Math.round(scrubberFraction(reading.replayDate, reading.townMs) * 1000));
+      scrubber.setAttribute('aria-valuetext', clockText);
+    }
+    need('resume-director').hidden = !showsResume(this.#mode) || touring;
+    for (const kind of ['director', 'follow', 'free'] as const) need(`mode-${kind}`).setAttribute('aria-pressed', String(this.#mode.kind === kind));
+    need('open-sound').setAttribute('aria-pressed', String(this.#soundOn));
   }
 
   #summary(clock: string, scene: HourScene): string {
@@ -614,7 +641,13 @@ class Village {
     }
     if (this.#storylinesKey !== scene.loaded.hourId) {
       this.#storylinesKey = scene.loaded.hourId;
-      renderStorylines(need('storylines'), scene.loaded.state.storylines, scene.nameOf);
+      renderStorylines(need('storylines'), scene.loaded.state.storylines, {
+        nameOf: scene.nameOf,
+        canMeet: (subjectId) => scene.citizens.some((citizen) => citizen.id === subjectId),
+        meet: (citizenId) => {
+          this.#openCard(citizenId);
+        },
+      });
     }
   }
 
@@ -694,6 +727,13 @@ class Village {
     });
     click('open-recap', () => {
       this.#startRecap(true);
+    });
+    // The visitor's own time, shown beside the town's for as long as the clock is left pressed.
+    const clock = need('clock');
+    const localTime = need('clock-local');
+    click('clock', () => {
+      localTime.hidden = !localTime.hidden;
+      clock.setAttribute('aria-expanded', String(!localTime.hidden));
     });
     click('go-live', () => {
       this.#seek(null);
@@ -878,7 +918,7 @@ class Village {
           this.#soundOn = !this.#soundOn;
           if (this.#soundOn) this.#sound.enable();
           else this.#sound.disable();
-          saveSoundOn(this.#deps.storage, this.#soundOn);
+          saveSound(this.#deps.storage, this.#soundOn ? 'on' : 'off');
           this.#lastHud = 0;
           this.#openSound();
         },

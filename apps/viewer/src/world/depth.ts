@@ -36,11 +36,35 @@ export function behind(at: Point, box: Footprint): boolean {
 /** The key a room is drawn at: just before the nearest point of its floor. */
 const roomKey = (box: Footprint): number => depthOf({ x: box.x - 0.5, y: box.y - 0.5 }) - 0.5;
 
+/** A building's or room's tiles and key, worked out once a frame, not once for every person near it. */
+type Near = { key: number; x0: number; y0: number; x1: number; y1: number };
+
+const nearOf = (box: Footprint, key: number): Near => ({ key, x0: box.x, y0: box.y, x1: box.x + box.width - 1, y1: box.y + box.height - 1 });
+
+/** Whether a point lies more than `reach` tiles away from a box's tiles, on some side. */
+function beyond(near: Near, x: number, y: number, reach: number): boolean {
+  return x < near.x0 - reach || y < near.y0 - reach || x > near.x1 + reach || y > near.y1 + reach;
+}
+
+/** The depth key of a point, moved before a room whose back walls it stands behind, and after a building it stands in front of. */
+function pointKey(at: Point, rooms: readonly Near[], boxes: readonly Near[]): number {
+  const { x, y } = at;
+  let key = depthOf(at);
+  for (const room of rooms) {
+    // Behind the back walls of an open room, beside it: drawn before the room, so its walls hide them.
+    if (key < room.key || beyond(room, x, y, ROOM_REACH)) continue;
+    if (x < room.x0 - 0.5 || y < room.y0 - 0.5) key = room.key - 0.25;
+  }
+  for (const box of boxes) {
+    // Beside a long building, a nearer point can sit on an earlier row than the building's corner.
+    if (key > box.key || beyond(box, x, y, 2)) continue;
+    if (x > box.x1 || y > box.y1) key = box.key + 0.5;
+  }
+  return key;
+}
+
 /** The depth key of each thing, in the order given. A greater key is drawn later. */
 export function depthKeys<T>(drawables: readonly Drawable<T>[]): number[] {
-  // Each building's corners and key are worked out once a frame, not once for every person near it.
-  type Near = { key: number; x0: number; y0: number; x1: number; y1: number };
-  const nearOf = (box: Footprint, key: number): Near => ({ key, x0: box.x, y0: box.y, x1: box.x + box.width - 1, y1: box.y + box.height - 1 });
   const boxes: Near[] = [];
   const rooms: Near[] = [];
   for (const drawable of drawables) {
@@ -50,19 +74,7 @@ export function depthKeys<T>(drawables: readonly Drawable<T>[]): number[] {
   return drawables.map((drawable) => {
     if (drawable.kind === 'box') return depthOf(corner(drawable.footprint));
     if (drawable.kind === 'room') return roomKey(drawable.footprint);
-    const { x, y } = drawable.at;
-    let key = depthOf(drawable.at);
-    for (const room of rooms) {
-      // Behind the back walls of an open room, beside it: drawn before the room, so its walls hide them.
-      if (key < room.key || x < room.x0 - ROOM_REACH || y < room.y0 - ROOM_REACH || x > room.x1 + ROOM_REACH || y > room.y1 + ROOM_REACH) continue;
-      if (x < room.x0 - 0.5 || y < room.y0 - 0.5) key = room.key - 0.25;
-    }
-    for (const box of boxes) {
-      // Beside a long building, a nearer point can sit on an earlier row than the building's corner.
-      if (key > box.key || x < box.x0 - 2 || y < box.y0 - 2 || x > box.x1 + 2 || y > box.y1 + 2) continue;
-      if (x > box.x1 || y > box.y1) key = box.key + 0.5;
-    }
-    return key;
+    return pointKey(drawable.at, rooms, boxes);
   });
 }
 

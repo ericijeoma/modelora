@@ -12,9 +12,10 @@ function mix128(text: string): [number, number, number, number] {
   let h2 = 3144134277;
   let h3 = 1013904242;
   let h4 = 2773480762;
-  for (let index = 0; index < text.length; index += 1) {
-    // Code units, not code points: codePointAt would hash text with emoji differently, and change every id made from it.
-    const code = text.charCodeAt(index); // NOSONAR
+  // One step per character (code point): a character outside the Basic Multilingual Plane is one
+  // step, not the two halves of a surrogate pair (D-064).
+  for (const character of text) {
+    const code = character.codePointAt(0) ?? 0;
     h1 = h2 ^ Math.imul(h1 ^ code, 597399067);
     h2 = h3 ^ Math.imul(h2 ^ code, 2869860233);
     h3 = h4 ^ Math.imul(h3 ^ code, 951274213);
@@ -93,29 +94,45 @@ export interface Random {
   fork(label: string): Random;
 }
 
+// Byte offsets of sfc32's four state words, and of the word it is about to give out.
+const A = 0;
+const B = 4;
+const C = 8;
+const D = 12;
+const OUT = 16;
+
 class Sfc32 implements Random {
   readonly #seed: string;
-  #a: number;
-  #b: number;
-  #c: number;
-  #d: number;
+  /**
+   * sfc32 is defined on 32-bit words. They are kept as Int32 in a DataView: `setInt32` stores a
+   * sum modulo 2^32, which is the wrap-around the algorithm needs, and `getInt32` reads it back.
+   */
+  readonly #words = new DataView(new ArrayBuffer(OUT + 4));
 
   constructor(seed: string) {
     this.#seed = seed;
-    [this.#a, this.#b, this.#c, this.#d] = mix128(seed);
+    const [a, b, c, d] = mix128(seed);
+    this.#words.setInt32(A, a);
+    this.#words.setInt32(B, b);
+    this.#words.setInt32(C, c);
+    this.#words.setInt32(D, d);
     // The first outputs of sfc32 are weakly mixed; discard them.
     for (let round = 0; round < 12; round += 1) this.#word();
   }
 
   #word(): number {
-    // Each NOSONAR below: `| 0` wraps to 32 bits, which sfc32 needs; Math.trunc does not wrap, and every seeded sequence would change.
-    const sum = (((this.#a + this.#b) | 0) + this.#d) | 0; // NOSONAR
-    this.#d = (this.#d + 1) | 0; // NOSONAR
-    this.#a = this.#b ^ (this.#b >>> 9);
-    this.#b = (this.#c + (this.#c << 3)) | 0; // NOSONAR
-    this.#c = (this.#c << 21) | (this.#c >>> 11);
-    this.#c = (this.#c + sum) | 0; // NOSONAR
-    return sum >>> 0;
+    const words = this.#words;
+    const a = words.getInt32(A);
+    const b = words.getInt32(B);
+    const c = words.getInt32(C);
+    const d = words.getInt32(D);
+    words.setInt32(OUT, a + b + d);
+    const out = words.getInt32(OUT);
+    words.setInt32(D, d + 1);
+    words.setInt32(A, b ^ (b >>> 9));
+    words.setInt32(B, c + (c << 3));
+    words.setInt32(C, ((c << 21) | (c >>> 11)) + out);
+    return out >>> 0;
   }
 
   next(): number {

@@ -7,7 +7,7 @@
  * A rejected record is counted with a reason and never stops the tick.
  */
 import { HeadlineRecordSchema, TEXT_SIGNAL_KINDS, UNKNOWN_SUBJECT, dateOfHour, hoursBetween } from '@modelora/contracts';
-import type { FeedItem, HeadlineInput, HeadlineRecord, RegistryEntity, Signal, SubjectInput } from '@modelora/contracts';
+import type { FeedItem, HeadlineInput, HeadlineRecord, ModelPortrait, RegistryEntity, Signal, SubjectInput } from '@modelora/contracts';
 import { compareText, hashValue } from '@modelora/utilities';
 import { z } from 'zod';
 
@@ -117,13 +117,13 @@ export type Rejection = { key: string; reason: string };
  * accepted once or rejected with a reason.
  */
 export function checkRecords(records: readonly unknown[], batch: Batch, subjects: readonly SubjectInput[], houseIds: ReadonlySet<string>): { accepted: Accepted[]; rejected: Rejection[] } {
-  const sent = new Set(subjects.map((subject) => subject.id));
+  const known: Known = { subjectIds: new Set(subjects.map((subject) => subject.id)), houseIds };
   const accepted: Accepted[] = [];
   const rejected: Rejection[] = [];
   const answered = new Set<string>();
 
   for (const raw of records) {
-    const claimed = typeof raw === 'object' && raw !== null && 'key' in raw && typeof raw.key === 'string' ? raw.key.slice(0, 20) : '(no key)';
+    const claimed = claimedKeyOf(raw);
     const item = batch.itemOf.get(claimed);
     if (item === undefined) {
       rejected.push({ key: claimed, reason: 'the key is not one that was sent' });
@@ -134,36 +134,43 @@ export function checkRecords(records: readonly unknown[], batch: Batch, subjects
       continue;
     }
     answered.add(claimed);
-    const parsed = HeadlineRecordSchema.safeParse(raw);
-    if (!parsed.success) {
-      const issue = parsed.error.issues[0];
-      rejected.push({ key: claimed, reason: `invalid ${issue?.path.join('.') ?? 'record'}: ${issue?.message ?? 'does not fit the form'}`.slice(0, 200) });
-      continue;
-    }
-    const record = parsed.data;
-    if (record.subjectId !== UNKNOWN_SUBJECT && !sent.has(record.subjectId)) {
-      rejected.push({ key: claimed, reason: 'the subject id is not one that was sent' });
-      continue;
-    }
-    if (record.houseId !== null && record.houseId !== UNKNOWN_SUBJECT && !houseIds.has(record.houseId)) {
-      rejected.push({ key: claimed, reason: 'the house id is not a known house' });
-      continue;
-    }
-    if (/[<>]/.test(record.summary)) {
-      rejected.push({ key: claimed, reason: 'the summary contains markup' });
-      continue;
-    }
-    if (longestSharedRun(record.summary.toLowerCase(), item.title.toLowerCase()) >= Math.min(COPIED_RUN, Math.max(12, item.title.length))) {
-      rejected.push({ key: claimed, reason: 'the summary copies the headline instead of being written fresh' });
-      continue;
-    }
-    accepted.push({ record, item });
+    const verdict = judgeRecord(raw, item, known);
+    if (typeof verdict === 'string') rejected.push({ key: claimed, reason: verdict });
+    else accepted.push(verdict);
   }
   for (const key of batch.itemOf.keys()) if (!answered.has(key)) rejected.push({ key, reason: 'no record came back for this headline' });
   return { accepted, rejected };
 }
 
-type Draft = { kind: Signal['kind']; subjectId: string; houseId: string | null; strangerName: string | null; entries: Accepted[] };
+/** The ids a record may name: the subjects that were sent and the houses that are registered. */
+type Known = { subjectIds: ReadonlySet<string>; houseIds: ReadonlySet<string> };
+
+/** The key a record claims to answer, cut short, or `(no key)` when it has none. */
+function claimedKeyOf(raw: unknown): string {
+  return typeof raw === 'object' && raw !== null && 'key' in raw && typeof raw.key === 'string' ? raw.key.slice(0, 20) : '(no key)';
+}
+
+/** The record accepted for its headline, or the reason it is rejected. */
+function judgeRecord(raw: unknown, item: FeedItem, known: Known): Accepted | string {
+  const parsed = HeadlineRecordSchema.safeParse(raw);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    return `invalid ${issue?.path.join('.') ?? 'record'}: ${issue?.message ?? 'does not fit the form'}`.slice(0, 200);
+  }
+  return problemOf(parsed.data, item, known) ?? { record: parsed.data, item };
+}
+
+/** What is wrong with a well-formed record: an id that was not sent, markup, or a copied summary. Null when nothing is. */
+function problemOf(record: HeadlineRecord, item: FeedItem, known: Known): string | null {
+  if (record.subjectId !== UNKNOWN_SUBJECT && !known.subjectIds.has(record.subjectId)) return 'the subject id is not one that was sent';
+  if (record.houseId !== null && record.houseId !== UNKNOWN_SUBJECT && !known.houseIds.has(record.houseId)) return 'the house id is not a known house';
+  if (/[<>]/.test(record.summary)) return 'the summary contains markup';
+  if (longestSharedRun(record.summary.toLowerCase(), item.title.toLowerCase()) >= Math.min(COPIED_RUN, Math.max(12, item.title.length))) return 'the summary copies the headline instead of being written fresh';
+  return null;
+}
+
+type Subject = { kind: Signal['kind']; subjectId: string; houseId: string | null; strangerName: string | null };
+type Draft = Subject & { entries: Accepted[] };
 
 /**
  * Turns accepted records into text signals (6.4, 6.5).
@@ -175,60 +182,80 @@ type Draft = { kind: Signal['kind']; subjectId: string; houseId: string | null; 
  */
 export function signalsFrom(accepted: readonly Accepted[], recentSignals: readonly Signal[], entities: readonly RegistryEntity[], hourId: string): Signal[] {
   const entityById = new Map(entities.map((entity) => [entity.id, entity]));
+  const signals: Signal[] = [];
+  for (const draft of draftsOf(accepted, entityById).sort((a, b) => (a.subjectId + a.kind < b.subjectId + b.kind ? -1 : 1))) {
+    const first = draft.entries[0];
+    if (first === undefined) continue;
+    // The portrait of a registered model travels with what is said of it, so that the village can come to know it (6.2).
+    const portrait = entityById.get(draft.subjectId)?.portrait ?? null;
+    signals.push(signalOf(draft, first, earlierSignalOf(draft, recentSignals, hourId), portrait, hourId));
+  }
+  return signals;
+}
+
+/** The accepted records grouped by what they are about, in the order each group was first met. */
+function draftsOf(accepted: readonly Accepted[], entityById: ReadonlyMap<string, RegistryEntity>): Draft[] {
   const drafts = new Map<string, Draft>();
   for (const entry of accepted) {
-    const { record } = entry;
-    const entity = record.subjectId === UNKNOWN_SUBJECT ? undefined : entityById.get(record.subjectId);
-    const claimedHouse = record.houseId !== null && entityById.get(record.houseId)?.kind === 'house' ? record.houseId : null;
-    let houseId = claimedHouse;
-    if (entity !== undefined) houseId = entity.kind === 'house' ? entity.id : entity.houseId;
-    const kind = entity === undefined ? 'rumor' : record.kind;
-    const subjectId = entity === undefined ? UNKNOWN_SUBJECT : entity.id;
-    const strangerName = entity === undefined ? record.unknownName : null;
-    const key = hashValue([kind, subjectId, houseId, strangerName?.toLowerCase() ?? null]);
-    const draft = drafts.get(key) ?? { kind, subjectId, houseId, strangerName, entries: [] };
+    const subject = subjectOf(entry.record, entityById);
+    const key = hashValue([subject.kind, subject.subjectId, subject.houseId, subject.strangerName?.toLowerCase() ?? null]);
+    const draft = drafts.get(key) ?? { ...subject, entries: [] };
     draft.entries.push(entry);
     drafts.set(key, draft);
   }
+  return [...drafts.values()];
+}
 
-  const signals: Signal[] = [];
-  for (const draft of [...drafts.values()].sort((a, b) => (a.subjectId + a.kind < b.subjectId + b.kind ? -1 : 1))) {
-    const items = draft.entries.map((entry) => entry.item);
-    const fresh = { domains: [...new Set(items.map((item) => item.domain).filter((domain) => domain.length > 0))].sort(compareText), points: items.reduce((sum, item) => sum + item.points, 0) };
-    const first = draft.entries[0];
-    if (first === undefined) continue;
-    const earlier = recentSignals
-      .filter((signal) => signal.kind === draft.kind && signal.subjectId === draft.subjectId && signal.houseId === draft.houseId && (signal.data.strangerName ?? null) === draft.strangerName)
-      .filter((signal) => Math.abs(hoursBetween(signal.observedHour, hourId)) <= MERGE_HOURS)
-      .sort((a, b) => b.revision - a.revision || (a.observedHour < b.observedHour ? 1 : -1))[0];
-    const evidence = earlier === undefined ? fresh : mergeEvidence(earlier.evidence, fresh);
-    const feedItemIds = [...new Set([...(earlier?.feedItemIds ?? []), ...items.map((item) => item.id)])].sort(compareText);
-    const weightBefore = earlier === undefined ? 0 : earlier.feedItemIds.length;
-    const valence = ((earlier?.valence ?? 0) * weightBefore + draft.entries.reduce((sum, entry) => sum + entry.record.valence, 0)) / (weightBefore + draft.entries.length);
-    const keyword = draft.entries.map((entry) => entry.record.featureKeyword).find((value) => value !== null) ?? earlier?.data.featureKeyword;
-    const effectiveDate = draft.entries.map((entry) => entry.record.effectiveDate).find((value) => value !== null) ?? earlier?.data.effectiveDate;
-    // The portrait of a registered model travels with what is said of it, so that the village can come to know it (6.2).
-    const portrait = entityById.get(draft.subjectId)?.portrait ?? null;
-    signals.push({
-      id: earlier?.id ?? hashValue(['signal', draft.kind, draft.subjectId, draft.houseId, draft.strangerName?.toLowerCase() ?? null, dateOfHour(hourId)]),
-      kind: draft.kind,
-      subjectId: draft.subjectId,
-      houseId: draft.houseId,
-      valence: Math.min(1, Math.max(-1, Math.round(valence * 100) / 100)),
-      loudness: loudnessOfEvidence(evidence),
-      previousLoudness: earlier?.loudness ?? 0,
-      revision: earlier === undefined ? 0 : earlier.revision + 1,
-      summary: first.record.summary,
-      feedItemIds,
-      evidence,
-      observedHour: hourId,
-      data: {
-        ...(keyword === undefined ? {} : { featureKeyword: keyword }),
-        ...(effectiveDate === undefined ? {} : { effectiveDate }),
-        ...(draft.strangerName === null ? {} : { strangerName: draft.strangerName }),
-        ...(portrait === null ? {} : { portrait }),
-      },
-    });
+/** Who a record is about: a registered model or house, or else a rumor about a stranger, with the house it names if that is a house. */
+function subjectOf(record: HeadlineRecord, entityById: ReadonlyMap<string, RegistryEntity>): Subject {
+  const entity = record.subjectId === UNKNOWN_SUBJECT ? undefined : entityById.get(record.subjectId);
+  if (entity === undefined) {
+    const claimedHouse = record.houseId !== null && entityById.get(record.houseId)?.kind === 'house' ? record.houseId : null;
+    return { kind: 'rumor', subjectId: UNKNOWN_SUBJECT, houseId: claimedHouse, strangerName: record.unknownName };
   }
-  return signals;
+  return { kind: record.kind, subjectId: entity.id, houseId: entity.kind === 'house' ? entity.id : entity.houseId, strangerName: null };
+}
+
+/** The latest revision of a signal about the same subject and kind from the last 24 hours, if any: it is continued. */
+function earlierSignalOf(draft: Draft, recentSignals: readonly Signal[], hourId: string): Signal | undefined {
+  return recentSignals
+    .filter((signal) => signal.kind === draft.kind && signal.subjectId === draft.subjectId && signal.houseId === draft.houseId && (signal.data.strangerName ?? null) === draft.strangerName)
+    .filter((signal) => Math.abs(hoursBetween(signal.observedHour, hourId)) <= MERGE_HOURS)
+    .sort((a, b) => b.revision - a.revision || (a.observedHour < b.observedHour ? 1 : -1))[0];
+}
+
+/** The text signal of a draft: new, or the next revision of the earlier signal it continues. */
+function signalOf(draft: Draft, first: Accepted, earlier: Signal | undefined, portrait: ModelPortrait | null, hourId: string): Signal {
+  const items = draft.entries.map((entry) => entry.item);
+  const fresh = { domains: [...new Set(items.map((item) => item.domain).filter((domain) => domain.length > 0))].sort(compareText), points: items.reduce((sum, item) => sum + item.points, 0) };
+  const evidence = earlier === undefined ? fresh : mergeEvidence(earlier.evidence, fresh);
+  const feedItemIds = [...new Set([...(earlier?.feedItemIds ?? []), ...items.map((item) => item.id)])].sort(compareText);
+  const keyword = draft.entries.map((entry) => entry.record.featureKeyword).find((value) => value !== null) ?? earlier?.data.featureKeyword;
+  const effectiveDate = draft.entries.map((entry) => entry.record.effectiveDate).find((value) => value !== null) ?? earlier?.data.effectiveDate;
+  return {
+    id: earlier?.id ?? hashValue(['signal', draft.kind, draft.subjectId, draft.houseId, draft.strangerName?.toLowerCase() ?? null, dateOfHour(hourId)]),
+    kind: draft.kind,
+    subjectId: draft.subjectId,
+    houseId: draft.houseId,
+    valence: Math.min(1, Math.max(-1, Math.round(valenceOf(draft, earlier) * 100) / 100)),
+    loudness: loudnessOfEvidence(evidence),
+    previousLoudness: earlier?.loudness ?? 0,
+    revision: earlier === undefined ? 0 : earlier.revision + 1,
+    summary: first.record.summary,
+    feedItemIds,
+    evidence,
+    observedHour: hourId,
+    data: {
+      ...(keyword === undefined ? {} : { featureKeyword: keyword }),
+      ...(effectiveDate === undefined ? {} : { effectiveDate }),
+      ...(draft.strangerName === null ? {} : { strangerName: draft.strangerName }),
+      ...(portrait === null ? {} : { portrait }),
+    },
+  };
+}
+
+/** The mean valence of the new records and the earlier signal, the earlier one weighted by its feed items. */
+function valenceOf(draft: Draft, earlier: Signal | undefined): number {
+  const weightBefore = earlier === undefined ? 0 : earlier.feedItemIds.length;
+  return ((earlier?.valence ?? 0) * weightBefore + draft.entries.reduce((sum, entry) => sum + entry.record.valence, 0)) / (weightBefore + draft.entries.length);
 }

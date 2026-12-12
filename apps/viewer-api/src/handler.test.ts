@@ -108,10 +108,10 @@ describe('404 replies (S7.4)', () => {
 
   it('says so when nothing at all is published yet', async () => {
     const empty = { manifest: () => Promise.resolve(null), recap: () => Promise.resolve(null), health: () => Promise.resolve(null) };
-    for (const [path, what] of [['/api/v1/manifest', 'the manifest'], ['/api/v1/recap', 'the recap'], ['/api/v1/health', 'the health report']] as const) {
-      const answer = await ask(path, { reader: empty });
-      expect([answer.status, ApiErrorSchema.parse(answer.json).error.message]).toEqual([404, `${what} is not published`]);
-    }
+    const cases = [['/api/v1/manifest', 'the manifest'], ['/api/v1/recap', 'the recap'], ['/api/v1/health', 'the health report']] as const;
+    // Each request gets its own handler and reader, so they are asked at the same time.
+    const answers = await Promise.all(cases.map(([path]) => ask(path, { reader: empty })));
+    expect(answers.map((answer) => [answer.status, ApiErrorSchema.parse(answer.json).error.message])).toEqual(cases.map(([, what]) => [404, `${what} is not published`]));
   });
 
   it.each(['/api/v1', '/api/v1/', '/api/v1/unknown', '/api/v1/manifest/extra', '/api/v1/recap/1', '/api/v1/health/x', '/api/v1/days', '/api/v1/hours', '/api/v1/states', '/api/v1/citizens', '/api/v1/hours/2026-12-22T14/actions', '/api/v2/manifest', '/', '/api/v1x/manifest'])('%s is no endpoint', async (path) => {
@@ -209,10 +209,9 @@ describe('routing by pathname (14.3)', () => {
     expect(route('/api/index?path=citizens/%25zz')).toEqual(['citizens', '%zz']);
     expect(route('/api/index?path=citizens/100%')).toEqual(['citizens', '100%']);
     // None of them gets past the handler, and none breaks it.
-    for (const path of ['/api/v1/citizens/a%20b', '/api/v1/citizens/%E0%A4', '/api/v1/days/%32026-12-22', '/api/index?path=citizens/%25zz', '/api/index?path=citizens/%E0%A4%A', '/api/index?path=hours/100%']) {
-      const answer = await ask(path);
-      expect([path, answer.status, answer.asked, answer.errors]).toEqual([path, 400, [], []]);
-    }
+    const paths = ['/api/v1/citizens/a%20b', '/api/v1/citizens/%E0%A4', '/api/v1/days/%32026-12-22', '/api/index?path=citizens/%25zz', '/api/index?path=citizens/%E0%A4%A', '/api/index?path=hours/100%'];
+    const answers = await Promise.all(paths.map((path) => ask(path)));
+    expect(answers.map((answer, index) => [paths[index], answer.status, answer.asked, answer.errors])).toEqual(paths.map((path) => [path, 400, [], []]));
   });
 
   it('serves a rewritten address like a plain one', async () => {

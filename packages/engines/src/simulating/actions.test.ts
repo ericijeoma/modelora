@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { chooseAmong, customersServed, fitsCalendar, runActions, runningStreak, temperedAffinity, utilityOf, verbAllowedNow } from './actions.ts';
 import { runCalendar } from './calendar.ts';
 import { cornerPathSteps } from './map.ts';
+import { compareText } from './support.ts';
 import { Tick } from './tick.ts';
 
 const rules = shippedRules();
@@ -758,7 +759,7 @@ describe('seeded choice (7.4)', () => {
     }
     // The sixth is never chosen; better options are chosen more often.
     expect(counts.f).toBeUndefined();
-    expect(Object.keys(counts).sort()).toEqual(['a', 'b', 'c', 'd', 'e']);
+    expect(Object.keys(counts).sort(compareText)).toEqual(['a', 'b', 'c', 'd', 'e']);
     expect(counts.a!).toBeGreaterThan(counts.c!);
     expect(counts.c!).toBeGreaterThan(counts.e!);
     // With temperature 0.15, a is e^(0.4 / 0.15) = 14 times as likely as e.

@@ -11,8 +11,8 @@ import { join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 
 import { DateIdSchema, HashSchema, HourIdSchema, NewEventSchema, StoredEventSchema, VillageStateSchema, addDays, dateOfHour, daysBetween, hourOfDate, hoursBetween, previousHour } from '@modelora/contracts';
-import type { Checkpoint, DateId, EventLogAccess, Founding, HourId, NewEvent, StoredEvent } from '@modelora/contracts';
-import { compareText, ConfigError, dateIdOf, InvariantError } from '@modelora/utilities';
+import type { Checkpoint, DateId, EventLogAccess, Founding, HourId, NewEvent, StoredEvent, TickRecord } from '@modelora/contracts';
+import { compareText, ConfigError, dateIdOf, eachInOrder, InvariantError } from '@modelora/utilities';
 import { z } from 'zod';
 
 const FORMAT = 'modelora-log-backup';
@@ -64,24 +64,60 @@ function parsed<S extends z.ZodType>(path: string, what: string, schema: S, text
   return checked.data;
 }
 
+/**
+ * What the log holds for one hour besides its events: its tick, and its checkpoint when the hour is
+ * listed as having one (`undefined` when it is not listed, `null` when it is listed but cannot be loaded).
+ */
+type HourRecords = { hourId: HourId; tick: TickRecord | null; checkpoint: Checkpoint | null | undefined };
+
+/** The lines of one hour of a day file: its tick, its events in log order, then its checkpoint. */
+function hourLines(records: HourRecords, events: readonly StoredEvent[]): Line[] {
+  const { hourId, tick, checkpoint } = records;
+  const lines: Line[] = [];
+  if (tick?.status === 'completed') lines.push({ kind: 'tick', hourId, seed: tick.seed });
+  for (const event of events) if (event.hourId === hourId) lines.push({ kind: 'event', event });
+  if (checkpoint === undefined) return lines;
+  if (checkpoint?.hourId !== hourId) throw new InvariantError('a checkpoint that is listed cannot be loaded', { hourId });
+  lines.push({ kind: 'checkpoint', checkpoint });
+  return lines;
+}
+
 /** One town day of the log as text: a heading, then every tick, event and checkpoint in order. */
 async function dayText(eventLog: EventLogAccess, founding: Founding, date: DateId, checkpointHours: readonly HourId[]): Promise<string> {
-  const first = hourOfDate(date, 0);
-  const last = hourOfDate(date, 23);
-  const events = await eventLog.readByHourRange(first, last);
-  const lines: Line[] = [{ kind: 'day', format: FORMAT, version: VERSION, date, founding, events: events.length }];
-  for (let hour = 0; hour < 24; hour += 1) {
-    const hourId = hourOfDate(date, hour);
-    const tick = await eventLog.getTick(hourId);
-    if (tick?.status === 'completed') lines.push({ kind: 'tick', hourId, seed: tick.seed });
-    for (const event of events) if (event.hourId === hourId) lines.push({ kind: 'event', event });
-    if (checkpointHours.includes(hourId)) {
-      const checkpoint = await eventLog.loadCheckpoint(hourId);
-      if (checkpoint?.hourId !== hourId) throw new InvariantError('a checkpoint that is listed cannot be loaded', { hourId });
-      lines.push({ kind: 'checkpoint', checkpoint });
-    }
-  }
+  const hourIds = Array.from({ length: 24 }, (_, hour) => hourOfDate(date, hour));
+  // Reads only, none depending on another, so they run at the same time; the lines are put in order after.
+  const [events, records] = await Promise.all([
+    eventLog.readByHourRange(hourOfDate(date, 0), hourOfDate(date, 23)),
+    Promise.all(
+      hourIds.map(async (hourId): Promise<HourRecords> => {
+        const [tick, checkpoint] = await Promise.all([eventLog.getTick(hourId), checkpointHours.includes(hourId) ? eventLog.loadCheckpoint(hourId) : undefined]);
+        return { hourId, tick, checkpoint };
+      }),
+    ),
+  ]);
+  const lines: Line[] = [{ kind: 'day', format: FORMAT, version: VERSION, date, founding, events: events.length }, ...records.flatMap((hour) => hourLines(hour, events))];
   return `${lines.map((line) => JSON.stringify(line)).join('\n')}\n`;
+}
+
+/**
+ * The last town day the village has finished, or null when it has finished none. A day is
+ * finished once the village has lived its last hour, or has moved on past it, and the real day is over.
+ */
+function lastClosedDayOf(founding: Founding, latestHour: HourId, now: Date): DateId | null {
+  const latestDay = dateOfHour(latestHour);
+  const reached = hoursBetween(hourOfDate(latestDay, 23), latestHour) >= 0 ? latestDay : addDays(latestDay, -1);
+  const today = dateIdOf(now);
+  const candidate = daysBetween(reached, today) > 0 ? reached : addDays(today, -1);
+  return daysBetween(dateOfHour(founding.hour), candidate) >= 0 ? candidate : null;
+}
+
+/** Writes `genesis.json.gz`: the founding and the genesis checkpoint. True when the file changed. */
+async function writeGenesis(eventLog: EventLogAccess, founding: Founding, directory: string): Promise<boolean> {
+  const genesisHour = previousHour(founding.hour);
+  const genesis = await eventLog.loadCheckpoint(genesisHour);
+  if (genesis?.hourId !== genesisHour) throw new InvariantError('the genesis checkpoint is missing', { hourId: genesisHour });
+  const genesisText = `${JSON.stringify({ format: FORMAT, version: VERSION, founding, checkpoint: genesis })}\n`;
+  return writeCompressed(join(directory, GENESIS_FILE), genesisText);
 }
 
 export type BackupReport = {
@@ -107,33 +143,23 @@ export async function exportBackups(eventLog: EventLogAccess, input: { now: Date
   const daysFolder = join(input.directory, DAYS_FOLDER);
   mkdirSync(daysFolder, { recursive: true });
   const written: string[] = [];
+  if (await writeGenesis(eventLog, founding, input.directory)) written.push(GENESIS_FILE);
 
-  const genesisHour = previousHour(founding.hour);
-  const genesis = await eventLog.loadCheckpoint(genesisHour);
-  if (genesis?.hourId !== genesisHour) throw new InvariantError('the genesis checkpoint is missing', { hourId: genesisHour });
-  const genesisText = `${JSON.stringify({ format: FORMAT, version: VERSION, founding, checkpoint: genesis })}\n`;
-  if (writeCompressed(join(input.directory, GENESIS_FILE), genesisText)) written.push(GENESIS_FILE);
-
-  // A day is finished once the village has lived its last hour, or has moved on past it.
-  const firstDay = dateOfHour(founding.hour);
-  const today = dateIdOf(input.now);
-  let lastClosedDay: DateId | null = null;
-  if (latest !== null) {
-    const reached = hoursBetween(hourOfDate(dateOfHour(latest.hourId), 23), latest.hourId) >= 0 ? dateOfHour(latest.hourId) : addDays(dateOfHour(latest.hourId), -1);
-    const candidate = daysBetween(reached, today) > 0 ? reached : addDays(today, -1);
-    lastClosedDay = daysBetween(firstDay, candidate) >= 0 ? candidate : null;
-  }
+  const lastClosedDay = latest === null ? null : lastClosedDayOf(founding, latest.hourId, input.now);
   if (lastClosedDay === null || latest === null) return { founding, lastClosedDay: null, written, dayFiles: 0 };
 
+  const genesisHour = previousHour(founding.hour);
   const redacted = new Set((await eventLog.readByType('moderation.redacted', founding.hour, latest.hourId)).map((event) => dateOfHour(event.hourId)));
   const checkpointHours = (await eventLog.listCheckpoints()).map((checkpoint) => checkpoint.hourId).filter((hourId) => hourId !== genesisHour);
+  const firstDay = dateOfHour(founding.hour);
   const days = daysBetween(firstDay, lastClosedDay) + 1;
-  for (let index = 0; index < days; index += 1) {
-    const date = addDays(firstDay, index);
+  const dates = Array.from({ length: days }, (_, index) => addDays(firstDay, index));
+  // One day at a time, so only one day of the log is held in memory and read from the database at once.
+  await eachInOrder(dates, async (date) => {
     const path = join(daysFolder, dayFile(date));
-    if (existsSync(path) && date !== lastClosedDay && !redacted.has(date)) continue;
+    if (existsSync(path) && date !== lastClosedDay && !redacted.has(date)) return;
     if (writeCompressed(path, await dayText(eventLog, founding, date, checkpointHours))) written.push(`${DAYS_FOLDER}/${dayFile(date)}`);
-  }
+  });
   return { founding, lastClosedDay, written, dayFiles: days };
 }
 
@@ -143,61 +169,91 @@ function withoutSeq(event: StoredEvent): NewEvent {
 
 export type RestoreReport = { founding: Founding; days: number; ticks: number; events: number; checkpoints: number };
 
+/** One day file of a backup, read and checked. */
+type BackupDay = { date: DateId; seeds: Map<HourId, string>; eventsByHour: Map<HourId, NewEvent[]>; checkpoints: Checkpoint[] };
+
+/** Reads and checks `genesis.json.gz`. */
+function readGenesis(directory: string): z.infer<typeof GenesisSchema> {
+  const genesisPath = join(directory, GENESIS_FILE);
+  const genesisText = readCompressed(genesisPath);
+  if (genesisText === null) throw new ConfigError(genesisPath, 'file', 'is missing: this folder is not a log backup');
+  return parsed(genesisPath, 'file', GenesisSchema, genesisText);
+}
+
+/** Adds one line after the heading of a day file to the day. */
+function addLine(day: BackupDay, line: Line, path: string): void {
+  switch (line.kind) {
+    case 'day':
+      throw new ConfigError(path, 'file', 'holds more than one day');
+    case 'tick':
+      day.seeds.set(line.hourId, line.seed);
+      return;
+    case 'checkpoint':
+      day.checkpoints.push(line.checkpoint);
+      return;
+    case 'event':
+      day.eventsByHour.set(line.event.hourId, [...(day.eventsByHour.get(line.event.hourId) ?? []), withoutSeq(line.event)]);
+  }
+}
+
+/** Reads one day file, checking that it is the day `expected` of the village `founding`, and whole. */
+function readDay(path: string, expected: DateId, founding: Founding): BackupDay {
+  const lines = (readCompressed(path) ?? '').split('\n').filter((line) => line !== '').map((line, index) => parsed(path, `line ${String(index + 1)}`, LineSchema, line));
+  const [heading] = lines;
+  if (heading?.kind !== 'day') throw new ConfigError(path, 'line 1', 'is not the heading of a day');
+  if (heading.date !== expected) throw new ConfigError(path, 'date', `is ${heading.date}, but the next day to restore is ${expected}: a day is missing from the backup`);
+  if (heading.founding.hour !== founding.hour || heading.founding.seed !== founding.seed) throw new ConfigError(path, 'founding', 'belongs to another village than genesis.json.gz');
+
+  const day: BackupDay = { date: heading.date, seeds: new Map(), eventsByHour: new Map(), checkpoints: [] };
+  for (const line of lines.slice(1)) addLine(day, line, path);
+  const stored = [...day.eventsByHour.values()].reduce((sum, events) => sum + events.length, 0);
+  if (stored !== heading.events) throw new ConfigError(path, 'events', `the heading counts ${String(heading.events)} events but the file holds ${String(stored)}: the file is cut short`);
+  return day;
+}
+
+/** Writes one hour of a day back into the log: its tick or its loose events, then its checkpoints. */
+async function restoreHour(eventLog: EventLogAccess, day: BackupDay, hourId: HourId, report: RestoreReport): Promise<void> {
+  const events = day.eventsByHour.get(hourId) ?? [];
+  const seed = day.seeds.get(hourId);
+  if (seed !== undefined) {
+    await eventLog.writeTick({ hourId, seed, events });
+    report.ticks += 1;
+  } else if (events.length > 0) {
+    await eventLog.appendOutsideTick(events);
+  }
+  report.events += events.length;
+  // In the order the file lists them, as every write of a restore.
+  await eachInOrder(
+    day.checkpoints.filter((checkpoint) => checkpoint.hourId === hourId),
+    async (checkpoint) => {
+      await eventLog.saveCheckpoint(checkpoint);
+      report.checkpoints += 1;
+    },
+  );
+}
+
 /**
  * Rebuilds the log of a backup folder in an event log that holds no village yet. The order of the
  * events inside each hour is kept, which is all a replay depends on.
  */
 export async function restoreBackups(eventLog: EventLogAccess, directory: string): Promise<RestoreReport> {
-  const genesisPath = join(directory, GENESIS_FILE);
-  const genesisText = readCompressed(genesisPath);
-  if (genesisText === null) throw new ConfigError(genesisPath, 'file', 'is missing: this folder is not a log backup');
-  const genesis = parsed(genesisPath, 'file', GenesisSchema, genesisText);
+  const genesis = readGenesis(directory);
   if ((await eventLog.getFounding()) !== null) throw new InvariantError('a backup is restored into an empty database only: this one already holds a village', { founding: genesis.founding.hour });
   await eventLog.found(genesis.founding, genesis.checkpoint);
 
   const report: RestoreReport = { founding: genesis.founding, days: 0, ticks: 0, events: 0, checkpoints: 0 };
   const daysFolder = join(directory, DAYS_FOLDER);
   const files = existsSync(daysFolder) ? readdirSync(daysFolder).filter((name) => name.endsWith('.jsonl.gz')).sort(compareText) : [];
-  let expected = dateOfHour(genesis.founding.hour);
-  for (const name of files) {
-    const path = join(daysFolder, name);
-    const lines = (readCompressed(path) ?? '').split('\n').filter((line) => line !== '').map((line, index) => parsed(path, `line ${String(index + 1)}`, LineSchema, line));
-    const [heading] = lines;
-    if (heading?.kind !== 'day') throw new ConfigError(path, 'line 1', 'is not the heading of a day');
-    if (heading.date !== expected) throw new ConfigError(path, 'date', `is ${heading.date}, but the next day to restore is ${expected}: a day is missing from the backup`);
-    if (heading.founding.hour !== genesis.founding.hour || heading.founding.seed !== genesis.founding.seed) throw new ConfigError(path, 'founding', 'belongs to another village than genesis.json.gz');
-
-    const seeds = new Map<HourId, string>();
-    const eventsByHour = new Map<HourId, NewEvent[]>();
-    const checkpoints: Checkpoint[] = [];
-    for (const line of lines.slice(1)) {
-      if (line.kind === 'day') throw new ConfigError(path, 'file', 'holds more than one day');
-      if (line.kind === 'tick') seeds.set(line.hourId, line.seed);
-      if (line.kind === 'checkpoint') checkpoints.push(line.checkpoint);
-      if (line.kind === 'event') eventsByHour.set(line.event.hourId, [...(eventsByHour.get(line.event.hourId) ?? []), withoutSeq(line.event)]);
-    }
-    const stored = [...eventsByHour.values()].reduce((sum, events) => sum + events.length, 0);
-    if (stored !== heading.events) throw new ConfigError(path, 'events', `the heading counts ${String(heading.events)} events but the file holds ${String(stored)}: the file is cut short`);
-
-    for (let hour = 0; hour < 24; hour += 1) {
-      const hourId = hourOfDate(heading.date, hour);
-      const events = eventsByHour.get(hourId) ?? [];
-      const seed = seeds.get(hourId);
-      if (seed !== undefined) {
-        await eventLog.writeTick({ hourId, seed, events });
-        report.ticks += 1;
-      } else if (events.length > 0) {
-        await eventLog.appendOutsideTick(events);
-      }
-      report.events += events.length;
-      for (const checkpoint of checkpoints) {
-        if (checkpoint.hourId !== hourId) continue;
-        await eventLog.saveCheckpoint(checkpoint);
-        report.checkpoints += 1;
-      }
-    }
+  const firstDay = dateOfHour(genesis.founding.hour);
+  // Day by day and hour by hour, in order: the log is rebuilt in the order it was written, and each
+  // day file is read and checked only once the days before it are restored.
+  await eachInOrder(files, async (name, index) => {
+    const day = readDay(join(daysFolder, name), addDays(firstDay, index), genesis.founding);
+    await eachInOrder(
+      Array.from({ length: 24 }, (_, hour) => hourOfDate(day.date, hour)),
+      (hourId) => restoreHour(eventLog, day, hourId, report),
+    );
     report.days += 1;
-    expected = addDays(expected, 1);
-  }
+  });
   return report;
 }

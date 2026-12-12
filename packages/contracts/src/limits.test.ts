@@ -19,6 +19,7 @@ import {
   sampleState,
   sampleStoryline,
 } from '@modelora/testkit';
+import { compareText } from '@modelora/utilities';
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 
@@ -469,7 +470,7 @@ describe('events', () => {
     // 9.1: only signal.received, calendar.*, weather.changed and need-driven actions; and a catalog id
     // that could not be read, which comes from outside like a signal (D-050).
     const free = EVENT_TYPES.filter((type) => mayHaveNoCause({ type, payload: { driver: 'need' } }));
-    expect(free.sort()).toEqual(['action.performed', 'calendar.day_started', 'calendar.event_ended', 'calendar.event_started', 'identity.unclassified', 'signal.received', 'weather.changed']);
+    expect(free.toSorted(compareText)).toEqual(['action.performed', 'calendar.day_started', 'calendar.event_ended', 'calendar.event_started', 'identity.unclassified', 'signal.received', 'weather.changed']);
     expect(mayHaveNoCause({ type: 'action.performed', payload: { driver: 'event' } })).toBe(false);
     expect(mayHaveNoCause({ type: 'citizen.died', payload: {} })).toBe(false);
   });

@@ -32,9 +32,10 @@ import {
   sampleSignal,
   sampleState,
 } from '@modelora/testkit';
+import { compareText } from '@modelora/utilities';
 import { describe, expect, it } from 'vitest';
 
-const sorted = (values: readonly string[]): string[] => [...values].sort();
+const sorted = (values: readonly string[]): string[] => [...values].sort(compareText);
 
 describe('signal kinds (S1.5, Section 6.4)', () => {
   const fromData = ['birth', 'heir_born', 'update', 'feature_gained', 'feature_lost', 'price_cut', 'price_rise', 'death'];

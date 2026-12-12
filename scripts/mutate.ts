@@ -21,6 +21,9 @@ const ENGINE_UNIT_TESTS = 'vitest.mutation.config.ts';
 
 const NOT_TESTS = ['!**/*.test.ts', '!**/fixtures/**'];
 
+/** Which mutants a run tests: only those in changed code (the incremental cache), or all of them (`--full`). */
+type Retest = 'changed' | 'all';
+
 /** Section 11.6. */
 const SCOPES: Record<string, Scope> = {
   simulating: { mutate: ['packages/engines/src/simulating/**/*.ts'], minimumScore: 80, tests: ENGINE_UNIT_TESTS },
@@ -36,7 +39,7 @@ const SCOPES: Record<string, Scope> = {
   },
 };
 
-function parseArguments(argv: string[]): { scopes: string[]; full: boolean; only: string | null } {
+function parseArguments(argv: string[]): { scopes: string[]; retest: Retest; only: string | null } {
   const scopeAt = argv.indexOf('--scope');
   const requested = scopeAt >= 0 ? (argv[scopeAt + 1] ?? '') : '';
   const scopes = requested.split(',').filter((name) => name.length > 0);
@@ -54,10 +57,10 @@ function parseArguments(argv: string[]): { scopes: string[]; full: boolean; only
     process.stderr.write('--only needs a file path and exactly one scope\n');
     process.exit(1);
   }
-  return { scopes, full: argv.includes('--full'), only };
+  return { scopes, retest: argv.includes('--full') ? 'all' : 'changed', only };
 }
 
-function runScope(name: string, scope: Scope, full: boolean, only: string | null): number {
+function runScope(name: string, scope: Scope, retest: Retest, only: string | null): number {
   const base = JSON.parse(readFileSync(join(ROOT, 'stryker.config.json'), 'utf8')) as Record<string, unknown>;
   delete base._comment;
   const reports = join(ROOT, 'reports', 'stryker', name);
@@ -78,19 +81,19 @@ function runScope(name: string, scope: Scope, full: boolean, only: string | null
   process.stdout.write(`\nmutate: scope ${name}, minimum score ${String(scope.minimumScore)}\n`);
   const result = spawnSync(
     process.execPath,
-    [join(ROOT, 'node_modules/@stryker-mutator/core/bin/stryker.js'), 'run', configFile, ...(full ? ['--force'] : [])],
+    [join(ROOT, 'node_modules/@stryker-mutator/core/bin/stryker.js'), 'run', configFile, ...(retest === 'all' ? ['--force'] : [])],
     { cwd: ROOT, stdio: 'inherit' },
   );
   if (result.error !== undefined) throw result.error;
   return result.status ?? 1;
 }
 
-const { scopes, full, only } = parseArguments(process.argv.slice(2));
+const { scopes, retest, only } = parseArguments(process.argv.slice(2));
 let failed = 0;
 for (const name of scopes) {
   const scope = SCOPES[name];
   if (scope === undefined) continue;
-  const status = runScope(name, scope, full, only);
+  const status = runScope(name, scope, retest, only);
   const verdict = status === 0 ? 'passed' : `FAILED (exit ${String(status)})`;
   process.stdout.write(`mutate: scope ${name} ${verdict}\n`);
   if (status !== 0) failed += 1;

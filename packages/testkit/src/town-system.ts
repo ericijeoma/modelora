@@ -28,7 +28,7 @@ import { createInterpretingEngine, createNarratingEngine, createSimulatingEngine
 import { broadcastManager, newsManager, townManager } from '@modelora/managers';
 import { FakeEventLog, FakeFeeds, FakeModel, FakePublished, FakeRegistry, cannedReply } from '@modelora/resource-access';
 import type { CannedScript } from '@modelora/resource-access';
-import { ManualClock } from '@modelora/utilities';
+import { ManualClock, mapInOrder } from '@modelora/utilities';
 
 import { readRepoJson } from './repo.ts';
 import { sampleCatalogEntry } from './samples.ts';
@@ -176,12 +176,12 @@ export class TownSystem {
 
   /** A run every hour for a number of hours, the clock moving on one hour after each. */
   async runHourly(times: number, options: { useModel?: boolean } = {}): Promise<SystemRun[]> {
-    const runs: SystemRun[] = [];
-    for (let count = 0; count < times; count += 1) {
-      runs.push(await this.run(options));
+    // Each run starts from the village and the clock the run before it left.
+    return mapInOrder(Array.from({ length: times }), async () => {
+      const run = await this.run(options);
       this.wait(1);
-    }
-    return runs;
+      return run;
+    });
   }
 }
 

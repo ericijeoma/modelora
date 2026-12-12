@@ -53,13 +53,17 @@ async function attempt(fetchFunction: FetchFunction, url: string, options: GetOp
  * 0.5 s, then 1 s, and so on. The wait goes through the clock, so tests do not really wait.
  */
 export async function politeGet(fetchFunction: FetchFunction, clock: Clock, url: string, options: GetOptions): Promise<string> {
-  for (let tries = 0; ; tries += 1) {
-    try {
-      return await attempt(fetchFunction, url, options);
-    } catch (error) {
-      if (!(error instanceof ExternalError) || !error.retryable || tries >= options.maxRetries) throw error;
-      await clock.sleep(FIRST_BACKOFF_MS * 2 ** tries);
-    }
+  return attemptWithRetries(fetchFunction, clock, url, options, 0);
+}
+
+/** One attempt after `retriesDone` retries; on a failure that may pass, a wait and then the next. */
+async function attemptWithRetries(fetchFunction: FetchFunction, clock: Clock, url: string, options: GetOptions, retriesDone: number): Promise<string> {
+  try {
+    return await attempt(fetchFunction, url, options);
+  } catch (error) {
+    if (!(error instanceof ExternalError) || !error.retryable || retriesDone >= options.maxRetries) throw error;
+    await clock.sleep(FIRST_BACKOFF_MS * 2 ** retriesDone);
+    return attemptWithRetries(fetchFunction, clock, url, options, retriesDone + 1);
   }
 }
 

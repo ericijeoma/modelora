@@ -18,6 +18,7 @@ import type {
   FeedItem,
   FeedsAccess,
   FeedsConfig,
+  Founding,
   HourId,
   InterpretingEngine,
   NewEvent,
@@ -25,10 +26,11 @@ import type {
   NewsReport,
   ReflectTheWorldChain,
   Rules,
+  RunContext,
   Signal,
   VillageState,
 } from '@modelora/contracts';
-import { compareText, ExternalError, hourIdOf, InvariantError } from '@modelora/utilities';
+import { compareText, eachInOrder, ExternalError, hourIdOf, InvariantError, mapInOrder } from '@modelora/utilities';
 
 import { genesisHour, managerEvent } from '../village.ts';
 
@@ -102,54 +104,76 @@ function createNewsManager(parts: { feeds: FeedsAccess; interpreting: Interpreti
   const { feeds, interpreting, eventLog } = parts;
   const sources = settings.sources.filter((source) => source.enabled);
 
+  /** The catalog: data signals, with no model (6.3, 6.4), and `identity.unclassified` for what the rules cannot read. */
+  async function readCatalog(context: RunContext, rules: Rules, report: NewsReport): Promise<{ signals: Signal[]; unclassified: NewEvent[] }> {
+    const now = hourIdOf(context.now);
+    const signals: Signal[] = [];
+    const unclassified: NewEvent[] = [];
+    // One source at a time: feed calls are rate-limited.
+    await eachInOrder(
+      sources.filter((source) => source.kind === 'data'),
+      async (source) => {
+        const batch = await poll<CatalogEntry>(source.id, () => feeds.fetchCatalog(source.id, context.now), report.degradations);
+        if (batch === null) return;
+        report.feedItems[source.id] = batch.items.length;
+        const read = await interpreting.interpretCatalog({ hourId: now, entries: batch.items, rules });
+        signals.push(...read.signals);
+        unclassified.push(...unclassifiedEvents(read.unclassified, now, rules));
+        if (read.hold !== null) report.holdsOpened += 1;
+      },
+    );
+    return { signals, unclassified };
+  }
+
+  /** The headlines of every text source that answered, the most discussed first. */
+  async function fetchHeadlines(context: RunContext, terms: readonly string[], report: NewsReport): Promise<FeedItem[]> {
+    const now = hourIdOf(context.now);
+    // One source at a time: feed calls are rate-limited.
+    const batches = await mapInOrder(
+      sources.filter((source) => source.kind === 'text'),
+      async (source) => {
+        const asked = source.format === 'hn-search' ? termsForHour(terms, hourIndex(now), source.maxQueriesPerRun) : [];
+        const request = { terms: asked, since: new Date(context.now.getTime() - SEARCH_BACK_HOURS * HOUR_MS), now: context.now };
+        const batch = await poll<FeedItem>(source.id, () => feeds.fetchHeadlines(source.id, request), report.degradations);
+        if (batch === null) return [];
+        report.feedItems[source.id] = batch.items.length;
+        return batch.items;
+      },
+    );
+    // When there are more than one request may hold, the most discussed are the ones read.
+    return batches.flat().sort((a, b) => b.points - a.points || (a.id < b.id ? -1 : 1));
+  }
+
+  /** Headlines: text signals, read by the model, searched for by the names of the founded village; and the hour they apply at. */
+  async function readHeadlines(context: RunContext, input: { founding: Founding; lastTick: HourId | null; rules: Rules }, report: NewsReport): Promise<{ signals: Signal[]; applyAt: HourId }> {
+    const { founding, lastTick, rules } = input;
+    const now = hourIdOf(context.now);
+    const village = (await eventLog.loadCheckpoint(lastTick ?? genesisHour(founding)))?.state;
+    if (village === undefined) throw new InvariantError('the village is founded but has no checkpoint', { hourId: lastTick ?? genesisHour(founding) });
+    const items = await fetchHeadlines(context, searchTerms(village), report);
+    const applyAt = hourToApplyAt({ now, foundingHour: founding.hour, lastTick });
+    const recent = await eventLog.readByType('signal.received', addHours(now, -RECENT_SIGNAL_HOURS), applyAt);
+    const read = await interpreting.interpretHeadlines({ hourId: now, items, recentSignals: recent.map((event) => event.payload.signal), rules });
+    report.itemsRejected += read.rejected.length;
+    report.degradations.push(...read.degradations);
+    return { signals: read.signals, applyAt };
+  }
+
   return {
     async reflectTheWorld(context): Promise<NewsReport> {
       const report: NewsReport = { feedItems: {}, signalsByKind: {}, itemsRejected: 0, holdsOpened: 0, holdsOpen: 0, eventsWritten: 0, degradations: [] };
       if (await eventLog.isPaused()) return report;
       const rules = await parts.rules.load();
-      const now = hourIdOf(context.now);
       const founding = await eventLog.getFounding();
       const lastTick = (await eventLog.latestCompletedTick())?.hourId ?? null;
-      const signals: Signal[] = [];
-      const events: NewEvent[] = [];
+      const catalog = await readCatalog(context, rules, report);
+      const events: NewEvent[] = [...catalog.unclassified];
 
-      // The catalog: data signals, with no model (6.3, 6.4).
-      for (const source of sources) {
-        if (source.kind !== 'data') continue;
-        const batch = await poll<CatalogEntry>(source.id, () => feeds.fetchCatalog(source.id, context.now), report.degradations);
-        if (batch === null) continue;
-        report.feedItems[source.id] = batch.items.length;
-        const read = await interpreting.interpretCatalog({ hourId: now, entries: batch.items, rules });
-        signals.push(...read.signals);
-        events.push(...unclassifiedEvents(read.unclassified, now, rules));
-        if (read.hold !== null) report.holdsOpened += 1;
-      }
-
-      // Headlines: text signals, read by the model. Only a founded village is searched for by name.
+      // Only a founded village is searched for by name, and only a founded village hears what was read.
       if (founding !== null) {
-        const village = (await eventLog.loadCheckpoint(lastTick ?? genesisHour(founding)))?.state;
-        if (village === undefined) throw new InvariantError('the village is founded but has no checkpoint', { hourId: lastTick ?? genesisHour(founding) });
-        const terms = searchTerms(village);
-        const items: FeedItem[] = [];
-        for (const source of sources) {
-          if (source.kind !== 'text') continue;
-          const asked = source.format === 'hn-search' ? termsForHour(terms, hourIndex(now), source.maxQueriesPerRun) : [];
-          const request = { terms: asked, since: new Date(context.now.getTime() - SEARCH_BACK_HOURS * HOUR_MS), now: context.now };
-          const batch = await poll<FeedItem>(source.id, () => feeds.fetchHeadlines(source.id, request), report.degradations);
-          if (batch === null) continue;
-          report.feedItems[source.id] = batch.items.length;
-          items.push(...batch.items);
-        }
-        // The most discussed first: when there are more than one request may hold, those are the ones read.
-        items.sort((a, b) => b.points - a.points || (a.id < b.id ? -1 : 1));
-        const applyAt = hourToApplyAt({ now, foundingHour: founding.hour, lastTick });
-        const recent = await eventLog.readByType('signal.received', addHours(now, -RECENT_SIGNAL_HOURS), applyAt);
-        const read = await interpreting.interpretHeadlines({ hourId: now, items, recentSignals: recent.map((event) => event.payload.signal), rules });
-        signals.push(...read.signals);
-        report.itemsRejected += read.rejected.length;
-        report.degradations.push(...read.degradations);
-
-        for (const signal of signals) {
+        const headlines = await readHeadlines(context, { founding, lastTick, rules }, report);
+        const { applyAt } = headlines;
+        for (const signal of [...catalog.signals, ...headlines.signals]) {
           events.push(managerEvent('signal.received', { signal, applyAt }, { hourId: applyAt, salt: `${signal.id}:${String(signal.revision)}`, causes: [], rules }));
           report.signalsByKind[signal.kind] = (report.signalsByKind[signal.kind] ?? 0) + 1;
         }
@@ -164,23 +188,27 @@ function createNewsManager(parts: { feeds: FeedsAccess; interpreting: Interpreti
       const rules = await parts.rules.load();
       const now = hourIdOf(context.now);
       // The first look at the catalog is the baseline: everything listed is registered, nothing is announced (D-048).
-      for (const source of sources) {
-        if (source.kind !== 'data') continue;
-        const batch = await feeds.fetchCatalog(source.id, context.now);
-        if (!batch.polled) continue;
-        const read = await interpreting.interpretCatalog({ hourId: now, entries: batch.items, rules });
-        const events = unclassifiedEvents(read.unclassified, now, rules);
-        if (events.length > 0) await eventLog.appendOutsideTick(events);
-      }
+      // One source at a time: feed calls are rate-limited, and what each source shows is logged in order.
+      await eachInOrder(
+        sources.filter((source) => source.kind === 'data'),
+        async (source) => {
+          const batch = await feeds.fetchCatalog(source.id, context.now);
+          if (!batch.polled) return;
+          const read = await interpreting.interpretCatalog({ hourId: now, entries: batch.items, rules });
+          const events = unclassifiedEvents(read.unclassified, now, rules);
+          if (events.length > 0) await eventLog.appendOutsideTick(events);
+        },
+      );
       const models = await interpreting.registeredModels();
       const counting = sources.find((source) => source.kind === 'text' && source.format === 'hn-search');
       if (counting === undefined) throw new InvariantError('no enabled headline search to count stories with: the founding cast cannot be ranked', { sources: sources.map((source) => source.id) });
 
       const since = new Date(context.now.getTime() - FOUNDING_WINDOW_DAYS * 24 * HOUR_MS);
       const storiesOfLine = new Map<string, number>();
-      for (const lineId of [...new Set(models.map((model) => model.lineId))].sort(compareText)) {
+      // One count at a time: feed calls are rate-limited.
+      await eachInOrder([...new Set(models.map((model) => model.lineId))].sort(compareText), async (lineId) => {
         storiesOfLine.set(lineId, await feeds.countStories(counting.id, { term: lineTerm(lineId), since }));
-      }
+      });
       const candidates = models.map((portrait) => ({ portrait, stories: storiesOfLine.get(portrait.lineId) ?? 0 }));
       const cast = interpreting.chooseFoundingCast({ candidates, rules });
       return { cast, linesConsidered: storiesOfLine.size, stories: cast.map((portrait) => storiesOfLine.get(portrait.lineId) ?? 0) };

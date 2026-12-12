@@ -92,24 +92,31 @@ export class Player {
     const hourId = hourIdAt(townMs);
     const minute = minuteOfHour(townMs);
     const ready = this.#ready.get(hourId);
-    if (ready !== undefined && this.#loaded !== ready) {
-      this.#loaded = ready;
-      // Only the hour being played and its neighbour are kept.
-      for (const kept of this.#ready.keys()) if (kept !== hourId && kept !== addHours(hourId, 1)) this.#ready.delete(kept);
-    }
     if (ready === undefined) this.#want(hourId);
+    else this.#play(hourId, ready);
     if (minute >= MINUTES_PER_HOUR - PREFETCH_MINUTES) this.#want(addHours(hourId, 1));
 
     const loaded = this.#loaded;
     const playing = loaded !== null && loaded.hourId === hourId;
     const outOfScript = !playing && this.#missing.has(hourId);
     // With nothing to show at all, show the village as it last was.
-    if (loaded === null && outOfScript && this.#fallback !== null && this.#fallback !== hourId) {
-      const last = this.#ready.get(this.#fallback);
-      if (last === undefined) this.#want(this.#fallback);
-      else this.#loaded = last;
-    }
+    if (loaded === null && outOfScript) this.#showLastKnown(hourId);
     return { hourId, loaded: this.#loaded, minute: playing ? minute : MINUTES_PER_HOUR, outOfScript, failure: this.#failure };
+  }
+
+  /** Starts playing a loaded hour, if it is not already playing. Only it and the hour after it are kept. */
+  #play(hourId: HourId, ready: LoadedHour): void {
+    if (this.#loaded === ready) return;
+    this.#loaded = ready;
+    for (const kept of this.#ready.keys()) if (kept !== hourId && kept !== addHours(hourId, 1)) this.#ready.delete(kept);
+  }
+
+  /** Shows the last published hour, loading it first if need be, when it is not the hour asked for. */
+  #showLastKnown(hourId: HourId): void {
+    if (this.#fallback === null || this.#fallback === hourId) return;
+    const last = this.#ready.get(this.#fallback);
+    if (last === undefined) this.#want(this.#fallback);
+    else this.#loaded = last;
   }
 
   #want(hourId: HourId): void {

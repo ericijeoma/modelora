@@ -1,5 +1,5 @@
 // The private, prefixed copy of the schema that the contract suites run in (S3.12).
-import { ContractError } from '@modelora/utilities';
+import { compareText, ContractError } from '@modelora/utilities';
 import { repoPath } from '@modelora/testkit';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -20,7 +20,7 @@ function memory(): Database {
 
 describe('tables', () => {
   it('names the 18 tables of Section 9.3, with and without a prefix', () => {
-    expect(Object.values(tables()).sort()).toEqual([...TABLE_NAMES].sort());
+    expect(Object.values(tables()).sort(compareText)).toEqual([...TABLE_NAMES].sort(compareText));
     expect(TABLE_NAMES).toHaveLength(18);
     expect(tables('zt_1_').events).toBe('zt_1_events');
     expect(tables('zt_1_').publishedHours).toBe('zt_1_published_hours');
@@ -57,7 +57,7 @@ describe('createPrefixedSchema and dropPrefixedSchema', () => {
   it('creates the same tables as the migrations, under the prefix, with the append-only triggers', async () => {
     const database = memory();
     await createPrefixedSchema(database, repoPath('migrations'), 'zt_7_');
-    expect(await listTables(database)).toEqual(TABLE_NAMES.map((name) => `zt_7_${name}`).sort());
+    expect(await listTables(database)).toEqual(TABLE_NAMES.map((name) => `zt_7_${name}`).sort(compareText));
 
     await database.execute("INSERT INTO zt_7_events (id, hour_id, at, type, schema_version, rules_version, causes, payload) VALUES ('a', 'h', 't', 'x', 1, 'r', '[]', '{}')");
     await expect(database.execute('DELETE FROM zt_7_events')).rejects.toThrow('append-only');
@@ -78,7 +78,7 @@ describe('createPrefixedSchema and dropPrefixedSchema', () => {
     expect(names.rows.length).toBeGreaterThan(18);
 
     expect(await dropPrefixedSchema(database, 'zt_9_')).toEqual([]);
-    expect(await listTables(database)).toEqual([...TABLE_NAMES, 'schema_migrations'].sort());
+    expect(await listTables(database)).toEqual([...TABLE_NAMES, 'schema_migrations'].sort(compareText));
     expect((await database.execute('SELECT value FROM kv')).rows).toEqual([{ value: 'kept' }]);
   });
 

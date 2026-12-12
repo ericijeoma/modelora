@@ -2,6 +2,7 @@
 // Each runs at least 200 times (tests/setup/fast-check.ts).
 import type { StoredEvent } from '@modelora/contracts';
 import { TownSystem, sampleCatalog } from '@modelora/testkit';
+import { eachInOrder } from '@modelora/utilities';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
@@ -48,9 +49,10 @@ describe('required properties of the Town manager (11.3)', () => {
           for (const report of [again, third]) expect(report).toMatchObject({ hours: [], eventsWritten: 0 });
           expect(await system.eventLog.readAfter(0, 1_000_000)).toEqual(events);
           expect(await system.eventLog.listCheckpoints()).toEqual(checkpoints);
-          for (const hourId of first.hours) {
+          const ticks = await Promise.all(first.hours.map((hourId) => system.eventLog.getTick(hourId)));
+          for (const [index, hourId] of first.hours.entries()) {
             const hour = events.filter((event) => event.hourId === hourId);
-            expect(await system.eventLog.getTick(hourId)).toMatchObject({ status: 'completed', eventCount: hour.length });
+            expect(ticks[index]).toMatchObject({ status: 'completed', eventCount: hour.length });
             expect(new Set(hour.map((event) => event.id)).size).toBe(hour.length);
           }
         }),
@@ -78,10 +80,11 @@ describe('required properties of the Town manager (11.3)', () => {
           const inRuns = village(size, { maxCatchUpHoursPerRun: 48 });
           await inRuns.found(seed);
           const hours = [...(await inRuns.town.liveMissingHours(inRuns.context(), options)).hours];
-          for (const wait of waits) {
+          // Each run comes after the one before it and lives from the village that run left.
+          await eachInOrder(waits, async (wait) => {
             inRuns.wait(wait);
             hours.push(...(await inRuns.town.liveMissingHours(inRuns.context(), options)).hours);
-          }
+          });
 
           expect(one.hours).toHaveLength(total + 3);
           expect(hours).toEqual(one.hours);

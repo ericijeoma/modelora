@@ -299,7 +299,7 @@ describe('scene candidates and briefs', () => {
     }));
     sceneFor(tick, scene);
     const [built] = buildScenes(tick);
-    expect(built).toMatchObject({ score: tick.scenes[0]?.score, loudness: 4, placeId: 'square', atMinute: 12, participantIds: [OTHER, HERO].sort(), causes: ['c1'] });
+    expect(built).toMatchObject({ score: tick.scenes[0]?.score, loudness: 4, placeId: 'square', atMinute: 12, participantIds: [OTHER, HERO].sort(compareText), causes: ['c1'] });
     expect(built?.brief).toEqual({
       sceneKey: tick.scenes[0]?.sceneKey,
       place: 'the square',

@@ -1,7 +1,9 @@
 // S7.20: Follow and Free modes, bounds, zoom limits, the keyboard, and the resume button.
 import { expect, test, type Page } from '@playwright/test';
 
-import { openVillage, paintedShare, probe } from './village.ts';
+import { eachInOrder } from '@modelora/utilities';
+
+import { openVillage, paintedShare, probe, repeatInOrder } from './village.ts';
 
 const pressed = (page: Page, id: string) => page.locator(`#${id}`);
 
@@ -36,9 +38,9 @@ test('the wheel zooms between the limits and no further (S7.20)', async ({ page 
 
   // Each turn of the wheel is a tenth: a dozen turns are more than the way from 1x to 2.5x,
   // and twenty more than the way back down to 0.5x (10.7).
-  for (let turn = 0; turn < 12; turn += 1) await page.mouse.wheel(0, -240);
+  await repeatInOrder(12, () => page.mouse.wheel(0, -240));
   await expect.poll(async () => (await probe(page)).zoom).toBe(2.5);
-  for (let turn = 0; turn < 20; turn += 1) await page.mouse.wheel(0, 240);
+  await repeatInOrder(20, () => page.mouse.wheel(0, 240));
   await expect.poll(async () => (await probe(page)).zoom).toBe(0.5);
   // The limits hold however long the wheel is turned.
   await page.mouse.wheel(0, 240);
@@ -52,12 +54,12 @@ test('the camera cannot be dragged off the village (S7.20)', async ({ page }) =>
   if (stage === null) throw new Error('the canvas has no box');
   const [x, y] = [stage.x + stage.width / 2, stage.y + stage.height / 2];
   // Twenty long drags the same way: far further than the village is wide.
-  for (let drag = 0; drag < 20; drag += 1) {
+  await repeatInOrder(20, async () => {
     await page.mouse.move(x + 300, y + 150);
     await page.mouse.down();
     await page.mouse.move(x - 300, y - 150, { steps: 3 });
     await page.mouse.up();
-  }
+  });
   // Some of the village is still in the picture.
   expect(await paintedShare(page)).toBeGreaterThan(0.05);
 });
@@ -74,7 +76,7 @@ test('the keyboard moves and zooms the camera (S7.20)', async ({ page }) => {
   await page.keyboard.press('-');
   await page.keyboard.press('-');
   expect((await probe(page)).zoom).toBeLessThan(closer);
-  for (const key of ['ArrowLeft', 'ArrowUp', 'ArrowDown']) await page.keyboard.press(key);
+  await eachInOrder(['ArrowLeft', 'ArrowUp', 'ArrowDown'], (key) => page.keyboard.press(key));
   expect((await probe(page)).mode).toBe('free');
 
   // The resume button is reached and pressed from the keyboard too.

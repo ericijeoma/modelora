@@ -6,7 +6,7 @@
 import { SqlEventLog, SqlPublished, SqlRegistry, createPrefixedSchema, dropPrefixedSchema, openDatabase, textColumn } from '@modelora/resource-access';
 import type { Database } from '@modelora/resource-access';
 import { eventLogContract, publishedContract, registryContract, repoPath } from '@modelora/testkit';
-import { ManualClock } from '@modelora/utilities';
+import { ManualClock, eachInOrder } from '@modelora/utilities';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { liveSecrets } from './environment.ts';
@@ -25,6 +25,16 @@ async function leftovers(): Promise<string[]> {
   return found.rows.map((row) => textColumn(row, 'name'));
 }
 
+/**
+ * Drops each schema copy, one at a time: every drop is a write transaction on the one remote
+ * database, which takes one writer at a time.
+ */
+async function dropAll(prefixes: Iterable<string>, check: (left: string[]) => void = () => undefined): Promise<void> {
+  await eachInOrder(prefixes, async (prefix) => {
+    check(await dropPrefixedSchema(database, prefix));
+  });
+}
+
 /** A private, empty copy of the schema. */
 async function freshPrefix(): Promise<string> {
   counter += 1;
@@ -38,11 +48,11 @@ beforeAll(async () => {
   database = openDatabase({ url: liveSecrets.require('TURSO_DATABASE_URL'), authToken: liveSecrets.require('TURSO_AUTH_TOKEN') });
   // Tables left by an earlier run that died are removed first.
   const stale = new Set((await leftovers()).map((name) => /^zt_[a-z0-9]+_\d+_/.exec(name)?.[0]).filter((prefix) => prefix !== undefined));
-  for (const prefix of stale) await dropPrefixedSchema(database, prefix);
+  await dropAll(stale);
 });
 
 afterAll(async () => {
-  for (const prefix of created) await dropPrefixedSchema(database, prefix);
+  await dropAll(created);
   const left = await leftovers();
   database.close();
   expect(left).toEqual([]);
@@ -66,7 +76,9 @@ publishedContract('Turso', async () => new SqlPublished(database, new ManualCloc
 
 describe('Turso cleanup (S3.12)', () => {
   it('leaves no test tables behind', async () => {
-    for (const prefix of created.splice(0)) expect(await dropPrefixedSchema(database, prefix)).toEqual([]);
+    await dropAll(created.splice(0), (left) => {
+      expect(left).toEqual([]);
+    });
     expect(await leftovers()).toEqual([]);
   });
 });

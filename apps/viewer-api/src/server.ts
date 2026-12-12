@@ -11,6 +11,7 @@ import { Readable } from 'node:stream';
 import type { ReadableStream as WebReadableStream } from 'node:stream/web';
 
 import { API_PREFIX } from '@modelora/contracts/published';
+import { firstInOrder } from '@modelora/utilities';
 
 import type { Handler } from './handler.ts';
 
@@ -70,8 +71,9 @@ async function serveStatic(staticDir: string, pathname: string, response: Server
   const asked = fileFor(staticDir, pathname);
   // A folder is served by its index page: `/status` is `status/index.html`.
   const candidates = asked === null ? [] : [asked, join(asked, 'index.html')];
-  for (const file of candidates) {
-    if (!(await isFile(file))) continue;
+  // Tried in turn: the index page is looked for only when the path itself is not a file.
+  const file = await firstInOrder(candidates, async (candidate) => ((await isFile(candidate)) ? candidate : undefined));
+  if (file !== undefined) {
     response.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'x-content-type-options': 'nosniff', 'cache-control': 'no-cache' });
     createReadStream(file).pipe(response);
     return;
@@ -100,6 +102,16 @@ async function answer(options: ServerOptions, request: IncomingMessage, response
   else Readable.fromWeb(answered.body as WebReadableStream).pipe(response);
 }
 
+/** Stops the server taking connections. Resolves once it has closed. */
+function closeServer(server: Server): Promise<void> {
+  return new Promise((done, failed) => {
+    server.close((error) => {
+      if (error === undefined) done();
+      else failed(error);
+    });
+  });
+}
+
 /** Starts the server. Resolves with it, and the address it listens on, once it is listening. */
 export function startServer(options: ServerOptions): Promise<{ server: Server; url: string; close: () => Promise<void> }> {
   const server = createServer((request, response) => {
@@ -118,13 +130,7 @@ export function startServer(options: ServerOptions): Promise<{ server: Server; u
       resolve({
         server,
         url: `http://${host}:${String(port)}`,
-        close: () =>
-          new Promise((done, failed) => {
-            server.close((error) => {
-              if (error === undefined) done();
-              else failed(error);
-            });
-          }),
+        close: () => closeServer(server),
       });
     });
   });

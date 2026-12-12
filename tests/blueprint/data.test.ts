@@ -17,7 +17,7 @@ import { readRepoJson } from '@modelora/testkit';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
-import { describeIssues } from '@modelora/utilities';
+import { compareText, describeIssues } from '@modelora/utilities';
 
 const config = <K extends keyof typeof CONFIG_SCHEMAS>(file: K): z.infer<(typeof CONFIG_SCHEMAS)[K]> =>
   CONFIG_SCHEMAS[file].parse(readRepoJson(`config/${file}`)) as z.infer<(typeof CONFIG_SCHEMAS)[K]>;
@@ -26,7 +26,7 @@ const rules = <K extends keyof typeof RULES_SCHEMAS>(file: K): z.infer<(typeof R
 
 describe('configuration (S1.3)', () => {
   it('has the four files of Section 4.4, all valid', () => {
-    expect([...CONFIG_FILE_NAMES].sort()).toEqual(['budgets.json', 'feeds.json', 'models.json', 'town.json']);
+    expect([...CONFIG_FILE_NAMES].sort(compareText)).toEqual(['budgets.json', 'feeds.json', 'models.json', 'town.json']);
     for (const file of CONFIG_FILE_NAMES) expect(() => config(file)).not.toThrow();
   });
 
@@ -64,7 +64,7 @@ describe('configuration (S1.3)', () => {
 
 describe('rules data (S1.4)', () => {
   it('has the 13 files of Section 4.4, all valid', () => {
-    expect([...RULES_FILE_NAMES].sort()).toEqual(
+    expect([...RULES_FILE_NAMES].sort(compareText)).toEqual(
       [
         'admission.json',
         'appraisal.json',
@@ -79,7 +79,7 @@ describe('rules data (S1.4)', () => {
         'storylines.json',
         'temperament.json',
         'templates.json',
-      ].sort(),
+      ].sort(compareText),
     );
     for (const file of RULES_FILE_NAMES) {
       const result = RULES_SCHEMAS[file].safeParse(readRepoJson(`rules/${file}`));
@@ -91,7 +91,7 @@ describe('rules data (S1.4)', () => {
 describe('rulebook (S1.11)', () => {
   it('has an entry for all 20 signal kinds, with distinct priorities', () => {
     const { signals } = rules('rulebook.json');
-    expect(Object.keys(signals).sort()).toEqual([...SIGNAL_KINDS].sort());
+    expect(Object.keys(signals).sort(compareText)).toEqual([...SIGNAL_KINDS].sort(compareText));
     const priorities = Object.values(signals).map((entry) => entry.priority);
     expect(new Set(priorities).size).toBe(20);
   });
@@ -151,7 +151,7 @@ describe('features (S1.13)', () => {
 describe('jobs', () => {
   it('has a rule for each of the 10 jobs and room for the population cap', () => {
     const { jobs } = rules('jobs.json');
-    expect(Object.keys(jobs).sort()).toEqual([...JOBS].sort());
+    expect(Object.keys(jobs).sort(compareText)).toEqual([...JOBS].sort(compareText));
     const positions = Object.values(jobs).reduce((sum, job) => sum + job.positions, 0);
     expect(positions).toBeGreaterThanOrEqual(rules('admission.json').populationCap);
   });

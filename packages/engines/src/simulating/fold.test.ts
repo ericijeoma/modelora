@@ -5,7 +5,7 @@ import { SAMPLE_HOUR, SAMPLE_RULES_VERSION, sampleActionEvent, sampleCitizen, sa
 import { describe, expect, it } from 'vitest';
 
 import { advanceClock, applyEvent, fold, hashState, isInTown } from './fold.ts';
-import { SimulationError } from './support.ts';
+import { SimulationError, compareText } from './support.ts';
 
 const EMBER = 'oakhouse.ember.2';
 const FLINT = 'oakhouse.flint.1';
@@ -65,7 +65,7 @@ const CHECKS: Record<EventType, () => void> = {
     // The order signals arrive in within an hour decides nothing (P3). What was said of a model for
     // the hour it is registered in counts, whether it arrived before the portrait or after it.
     const arrive = (signals: Signal[], applyAt = NEXT_HOUR): VillageState => signals.reduce((state, signal) => applyEvent(state, event('signal.received', { signal, applyAt })), sampleState());
-    const attentionOf = (state: VillageState): number[] => (state.candidates[portrait.id]?.attention ?? []).map((entry) => entry.loudness).sort();
+    const attentionOf = (state: VillageState): number[] => (state.candidates[portrait.id]?.attention ?? []).map((entry) => entry.loudness).sort((a, b) => a - b);
     const talk = sampleSignal({ id: sampleHash(0x7a), kind: 'feature_announced', subjectId: portrait.id, loudness: 2.995 });
     const registered = sampleSignal({ id: sampleHash(0x7b), kind: 'update', subjectId: portrait.id, loudness: 0, data: { portrait } });
     expect(attentionOf(arrive([talk, registered]))).toEqual([0, 2.995]);
@@ -358,7 +358,7 @@ const CHECKS: Record<EventType, () => void> = {
     expect(after.citizens['oakhouse.old.1']?.relationships[EMBER]?.affinity).toBe(50);
     expect(after.storylines[sampleHash(0x51)]?.tension).toBe(33);
     // News older than the retention period is forgotten, by the village and by each citizen.
-    expect(Object.keys(after.news).sort()).toEqual([sampleHash(0x71), sampleHash(0x77)].sort());
+    expect(Object.keys(after.news).sort(compareText)).toEqual([sampleHash(0x71), sampleHash(0x77)].sort(compareText));
     expect(after.citizens[EMBER]?.knowledge).toEqual([sampleHash(0x71)]);
     expect(after.candidates['oakhouse.ember.3']?.attention).toEqual([{ hourId: '2026-12-16T01', loudness: 2 }]);
     expect(after.citizens[EMBER]?.tallies).toMatchObject({ customersToday: 0, customersYesterday: 3 });
@@ -421,7 +421,7 @@ const CHECKS: Record<EventType, () => void> = {
 describe('applyEvent (S4.1)', () => {
   it('has a case for each of the 43 event types', () => {
     expect(EVENT_TYPES).toHaveLength(43);
-    expect(Object.keys(CHECKS).sort()).toEqual([...EVENT_TYPES].sort());
+    expect(Object.keys(CHECKS).sort(compareText)).toEqual([...EVENT_TYPES].sort(compareText));
   });
 
   it.each(EVENT_TYPES)('folds %s', (type) => {

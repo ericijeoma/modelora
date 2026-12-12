@@ -7,7 +7,7 @@
  */
 import { hoursBetween } from '@modelora/contracts';
 import type { CastCandidate, CatalogEntry, HeadlineInterpretation, Identity, InterpretingEngine, ModelAccess, ModelPortrait, RegistryAccess, RegistryHold, Rules } from '@modelora/contracts';
-import { InvariantError, hashValue } from '@modelora/utilities';
+import { InvariantError, eachInOrder, hashValue } from '@modelora/utilities';
 
 import { diffCatalog } from './catalog.ts';
 import { HeadlineBatchSchema, batchOf, checkRecords, signalsFrom, subjectsFor } from './headlines.ts';
@@ -55,7 +55,8 @@ export function createInterpretingEngine(access: { model: ModelAccess; registry:
       const released = (await registry.listHolds('released')).some((hold) => hold.resolvedHour !== null && (lastApplied === null || hoursBetween(lastApplied, hold.resolvedHour) > 0));
       const diff = diffCatalog(memory, entries, hourId, rules, { released });
       // A newer look at the catalog makes an older held diff obsolete, whether or not this one is held too.
-      for (const open of await registry.listHolds('open')) await registry.resolveHold(open.id, 'superseded', hourId);
+      // Resolved one at a time, in the order listed: registry writes happen in a fixed, repeatable order.
+      await eachInOrder(await registry.listHolds('open'), (open) => registry.resolveHold(open.id, 'superseded', hourId));
 
       if (diff.breach !== null) {
         const hold: RegistryHold = {

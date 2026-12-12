@@ -1,12 +1,13 @@
 // S7.10, S7.11: what is drawn, and in which order.
-import type { PublishedCitizenSummary, PublishedHouse, PublishedMap, PublishedState } from '@modelora/contracts/published';
+import type { PublishedAction, PublishedCitizenSummary, PublishedHouse, PublishedMap, PublishedState } from '@modelora/contracts/published';
 import { describe, expect, it } from 'vitest';
 
 import { ambienceOf } from '../env/ambience.ts';
 import { buildTrack, type Track } from '../playback/timeline.ts';
 import { COLOURS, HOUSE_COLOURS } from '../theme/tokens.ts';
 import { BODY_VARIANTS } from '../art/keys.ts';
-import { LANTERN_SPACING, MOOD_ICON_THRESHOLD, PERSONAL_SPACE, citizenItem, frameOf, groundOf, lookOfCitizen, moodIconOf, placesOf, roomsOf, sceneryOf, spreadOut, withOpenRooms } from './scene.ts';
+import { compareText } from '../order.ts';
+import { LANTERN_SPACING, MOOD_ICON_THRESHOLD, PERSONAL_SPACE, citizenItem, frameOf, groundOf, type FrameInput, lookOfCitizen, moodIconOf, placesOf, roomsOf, sceneryOf, spreadOut, withOpenRooms } from './scene.ts';
 
 const MAP: PublishedMap = {
   width: 12,
@@ -55,6 +56,13 @@ const scenery = (mood: 'calm' | 'festive' | 'unrest' | 'mourning' = 'calm', over
   sceneryOf({ map: MAP, state: state(over), mood, ambience: ambienceOf({ weather: 'clear', mood, season: 'summer', festival: false, reducedMotion: false }) });
 const idle = (id: string, at: { x: number; y: number }): [string, Track] => [id, buildTrack(id, at, [])];
 
+/** The picture drawn at a minute of citizen `x`, walking from (0, 4) by `walk`. */
+function walkerArtAt(base: Omit<FrameInput, 'citizens' | 'tracks' | 'minute'>, walk: PublishedAction, status: 'alive' | 'ill', minute: number): string {
+  const tracks = new Map([['x', buildTrack('x', { x: 0, y: 4 }, [walk])]]);
+  const frame = frameOf({ ...base, citizens: [citizen({ id: 'x', status })], tracks, minute });
+  return frame.items.find((item) => item.kind === 'citizen')?.art ?? '';
+}
+
 describe('the ground (S7.10)', () => {
   it('lays one tile for each letter of the map, back to front', () => {
     const tiles = groundOf(MAP, calm);
@@ -81,7 +89,7 @@ describe('the ground (S7.10)', () => {
 describe('places and scenery (S7.10, 10.9)', () => {
   it('joins the fixed places of the map with the buildings a state adds', () => {
     const places = placesOf(MAP, state());
-    expect(places.map((place) => place.id).sort()).toEqual(['gate', 'graveyard', 'home-oak', 'market', 'square', 'tavern']);
+    expect(places.map((place) => place.id).sort(compareText)).toEqual(['gate', 'graveyard', 'home-oak', 'market', 'square', 'tavern']);
     expect(places.find((place) => place.id === 'home-oak')).toMatchObject({ state: 'construction2', houseId: 'oak', geometry: { x: 9, y: 6 } });
     // A fixed place the state does not mention is open.
     expect(places.find((place) => place.id === 'square')).toMatchObject({ state: 'open', houseId: null });
@@ -197,12 +205,7 @@ describe('a frame (S7.10, S7.11, 10.8)', () => {
 
   it('walks the ill at half the pace of the well', () => {
     const walk = { id: 'a'.repeat(16), citizenId: 'x', verb: 'walk' as const, placeId: 'square', spotId: 'gather-1', startMinute: 0, walkMinutes: 6, durationMinutes: 10, path: [[0, 4], [11, 4]] as [number, number][], partnerId: null, teleport: false, caption: 'Walking.' };
-    const frames = (status: 'alive' | 'ill'): string[] =>
-      [0, 1, 2, 3].map((step) => {
-        const tracks = new Map([['x', buildTrack('x', { x: 0, y: 4 }, [walk])]]);
-        const frame = frameOf({ ...base, citizens: [citizen({ id: 'x', status })], tracks, minute: (step + 0.5) / 360 });
-        return frame.items.find((item) => item.kind === 'citizen')?.art ?? '';
-      });
+    const frames = (status: 'alive' | 'ill'): string[] => [0, 1, 2, 3].map((step) => walkerArtAt(base, walk, status, (step + 0.5) / 360));
     const look = String(lookOfCitizen(citizen({ id: 'x' })));
     expect(frames('alive')).toEqual([0, 1, 2, 3].map((frame) => `char.${look}.walk.se.${String(frame)}`));
     expect(frames('ill')).toEqual([0, 0, 1, 1].map((frame) => `char.${look}.walk.se.${String(frame)}`));

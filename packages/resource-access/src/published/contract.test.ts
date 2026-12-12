@@ -48,12 +48,15 @@ describe('SqlPublished', () => {
     await store.putHealth(sampleHealth());
 
     const names = await database.execute("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name");
-    const filled: string[] = [];
-    for (const row of names.rows) {
-      const table = textColumn(row, 'name');
-      const [count] = (await database.execute(`SELECT COUNT(*) AS n FROM ${table}`)).rows;
-      if (count !== undefined && integerColumn(count, 'n') > 0) filled.push(table.slice(tablePrefix.length));
-    }
+    // Each table is counted on its own, and only read: they are counted at the same time.
+    const counted = await Promise.all(
+      names.rows.map(async (row) => {
+        const table = textColumn(row, 'name');
+        const [count] = (await database.execute(`SELECT COUNT(*) AS n FROM ${table}`)).rows;
+        return { table, rows: count === undefined ? 0 : integerColumn(count, 'n') };
+      }),
+    );
+    const filled = counted.filter(({ rows }) => rows > 0).map(({ table }) => table.slice(tablePrefix.length));
     expect(filled).toEqual([
       'published_citizens',
       'published_days',

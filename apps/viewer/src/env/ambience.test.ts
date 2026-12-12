@@ -2,6 +2,7 @@
 import { SEASONS, TOWN_MOODS, WEATHERS } from '@modelora/contracts/published';
 import { describe, expect, it } from 'vitest';
 
+import { compareText } from '../order.ts';
 import { COLOURS } from '../theme/tokens.ts';
 import { DESATURATION, SEASON_LOOKS, UNREST_CROWD, UNREST_TINT_OPACITY, ambienceOf, shownPlaceState, type AmbienceInput } from './ambience.ts';
 
@@ -64,7 +65,7 @@ describe('town mood (S7.22, 10.9)', () => {
   });
 
   it('has an entry for every mood, and tints unrest with ember at 12 percent', () => {
-    expect(Object.keys(DESATURATION).sort()).toEqual([...TOWN_MOODS].sort());
+    expect(Object.keys(DESATURATION).toSorted(compareText)).toEqual(TOWN_MOODS.toSorted(compareText));
     expect(UNREST_TINT_OPACITY).toBe(0.12);
     expect(DESATURATION.tense).toBeGreaterThan(0);
     expect(DESATURATION.tense).toBeLessThan(DESATURATION.mourning);

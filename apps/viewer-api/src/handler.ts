@@ -9,7 +9,7 @@
 import { API_PREFIX, PUBLISHED_ENDPOINTS, PublishedCitizenProfileSchema, isDateId, isHourId, type ApiError } from '@modelora/contracts/published';
 import type { Logger } from '@modelora/utilities';
 
-import type { PublishedReader } from './reader.ts';
+import type { PublishedReader, Stored } from './reader.ts';
 
 export type Handler = (request: Request) => Promise<Response>;
 export type HandlerOptions = { reader: PublishedReader; logger: Logger };
@@ -52,62 +52,78 @@ export function routeOf(url: URL): string[] | null {
   return path.split('/').filter((part) => part.length > 0);
 }
 
+const noSuchEndpoint = (): Response => failure(404, 'not_found', 'no such endpoint');
+
+/** A stored answer kept `seconds` by the CDN, or not found when there is none. */
+function storedOrNotFound(seconds: number, stored: Stored | null, what: string): Response {
+  return stored === null ? notFound(what) : reply(200, stored.body, cacheControl(seconds));
+}
+
+/** An endpoint with no id after its name: `/manifest`. */
+type CollectionRoute = (reader: PublishedReader) => Promise<Response>;
+/** An endpoint that names one item: `/days/{date}`. */
+type ItemRoute = (reader: PublishedReader, id: string, url: URL) => Promise<Response>;
+
+const COLLECTION_ROUTES: ReadonlyMap<string, CollectionRoute> = new Map<string, CollectionRoute>([
+  ['manifest', async (reader) => storedOrNotFound(PUBLISHED_ENDPOINTS.manifest.cacheSeconds, await reader.manifest(), 'the manifest')],
+  ['recap', async (reader) => storedOrNotFound(PUBLISHED_ENDPOINTS.recap.cacheSeconds, await reader.recap(), 'the recap')],
+  ['health', async (reader) => storedOrNotFound(PUBLISHED_ENDPOINTS.health.cacheSeconds, await reader.health(), 'the health report')],
+]);
+
+async function dayRoute(reader: PublishedReader, id: string): Promise<Response> {
+  if (!isDateId(id)) return badRequest('the date must have the form YYYY-MM-DD');
+  const day = await reader.day(id);
+  if (day === null) return notFound(`day ${id}`);
+  return reply(200, day.body, cacheControl(day.closed ? PUBLISHED_ENDPOINTS.day.closedCacheSeconds : PUBLISHED_ENDPOINTS.day.cacheSeconds));
+}
+
+async function hourRoute(reader: PublishedReader, id: string, url: URL): Promise<Response> {
+  if (!isHourId(id)) return badRequest('the hour must have the form YYYY-MM-DDTHH');
+  const asked = url.searchParams.get('rev');
+  if (asked !== null && !/^[1-9]\d{0,8}$/.test(asked)) return badRequest('rev must be a whole number of 1 or more');
+  const hour = await reader.hour(id);
+  if (hour === null) return notFound(`hour ${id}`);
+  const pinned = asked !== null && Number(asked) === hour.rev;
+  return reply(200, hour.body, pinned ? cacheControl(PUBLISHED_ENDPOINTS.hour.cacheSeconds, true) : cacheControl(UNPINNED_CACHE_SECONDS));
+}
+
+async function stateRoute(reader: PublishedReader, id: string): Promise<Response> {
+  if (!isHourId(id)) return badRequest('the hour must have the form YYYY-MM-DDTHH');
+  const state = await reader.state(id);
+  return state === null ? notFound(`the state of hour ${id}`) : reply(200, state.body, cacheControl(PUBLISHED_ENDPOINTS.state.cacheSeconds, true));
+}
+
+async function citizenRoute(reader: PublishedReader, id: string): Promise<Response> {
+  if (!PublishedCitizenProfileSchema.shape.id.safeParse(id).success) return badRequest('that is not a citizen id');
+  return storedOrNotFound(PUBLISHED_ENDPOINTS.citizen.cacheSeconds, await reader.citizen(id), 'that citizen');
+}
+
+const ITEM_ROUTES: ReadonlyMap<string, ItemRoute> = new Map<string, ItemRoute>([
+  ['days', dayRoute],
+  ['hours', hourRoute],
+  ['states', stateRoute],
+  ['citizens', citizenRoute],
+]);
+
+/** The answer to a request for `resource`, or for the item `id` in it. Undefined when no endpoint has that shape. */
+function answerFor(reader: PublishedReader, url: URL, resource: string | undefined, id: string | undefined): Promise<Response> | undefined {
+  if (resource === undefined) return undefined;
+  if (id === undefined) return COLLECTION_ROUTES.get(resource)?.(reader);
+  return ITEM_ROUTES.get(resource)?.(reader, id, url);
+}
+
 export function createHandler(options: HandlerOptions): Handler {
   const { reader, logger } = options;
 
   async function route(request: Request): Promise<Response> {
     const url = new URL(request.url);
     const parts = routeOf(url);
-    if (parts === null) return failure(404, 'not_found', 'no such endpoint');
+    if (parts === null) return noSuchEndpoint();
     if (request.method !== 'GET' && request.method !== 'HEAD') return failure(405, 'bad_request', 'only GET is supported', 'no-store', { allow: 'GET, HEAD' });
 
     const [resource, id, ...rest] = parts;
-    if (rest.length > 0) return failure(404, 'not_found', 'no such endpoint');
-    const single = (seconds: number, stored: { body: string } | null, what: string): Response => (stored === null ? notFound(what) : reply(200, stored.body, cacheControl(seconds)));
-
-    switch (resource) {
-      case 'manifest':
-        if (id !== undefined) break;
-        return single(PUBLISHED_ENDPOINTS.manifest.cacheSeconds, await reader.manifest(), 'the manifest');
-      case 'recap':
-        if (id !== undefined) break;
-        return single(PUBLISHED_ENDPOINTS.recap.cacheSeconds, await reader.recap(), 'the recap');
-      case 'health':
-        if (id !== undefined) break;
-        return single(PUBLISHED_ENDPOINTS.health.cacheSeconds, await reader.health(), 'the health report');
-      case 'days': {
-        if (id === undefined) break;
-        if (!isDateId(id)) return badRequest('the date must have the form YYYY-MM-DD');
-        const day = await reader.day(id);
-        if (day === null) return notFound(`day ${id}`);
-        return reply(200, day.body, cacheControl(day.closed ? PUBLISHED_ENDPOINTS.day.closedCacheSeconds : PUBLISHED_ENDPOINTS.day.cacheSeconds));
-      }
-      case 'hours': {
-        if (id === undefined) break;
-        if (!isHourId(id)) return badRequest('the hour must have the form YYYY-MM-DDTHH');
-        const asked = url.searchParams.get('rev');
-        if (asked !== null && !/^[1-9]\d{0,8}$/.test(asked)) return badRequest('rev must be a whole number of 1 or more');
-        const hour = await reader.hour(id);
-        if (hour === null) return notFound(`hour ${id}`);
-        const pinned = asked !== null && Number(asked) === hour.rev;
-        return reply(200, hour.body, pinned ? cacheControl(PUBLISHED_ENDPOINTS.hour.cacheSeconds, true) : cacheControl(UNPINNED_CACHE_SECONDS));
-      }
-      case 'states': {
-        if (id === undefined) break;
-        if (!isHourId(id)) return badRequest('the hour must have the form YYYY-MM-DDTHH');
-        const state = await reader.state(id);
-        return state === null ? notFound(`the state of hour ${id}`) : reply(200, state.body, cacheControl(PUBLISHED_ENDPOINTS.state.cacheSeconds, true));
-      }
-      case 'citizens': {
-        if (id === undefined) break;
-        if (!PublishedCitizenProfileSchema.shape.id.safeParse(id).success) return badRequest('that is not a citizen id');
-        return single(PUBLISHED_ENDPOINTS.citizen.cacheSeconds, await reader.citizen(id), 'that citizen');
-      }
-      case undefined:
-      default:
-        break;
-    }
-    return failure(404, 'not_found', 'no such endpoint');
+    if (rest.length > 0) return noSuchEndpoint();
+    return (await answerFor(reader, url, resource, id)) ?? noSuchEndpoint();
   }
 
   return async (request) => {

@@ -1,4 +1,5 @@
 // What the end-to-end tests share: opening the village at a held instant, and asking the page about itself.
+import { eachInOrder } from '@modelora/utilities';
 import { expect, type Page, type Route } from '@playwright/test';
 
 import { E2E_NOW } from '../../playwright.config.ts';
@@ -90,6 +91,17 @@ export async function openVillage(page: Page, options: OpenOptions = {}): Promis
 
 export function probe(page: Page): Promise<Probe> {
   return page.evaluate(() => (window as unknown as { __modelora: () => Probe }).__modelora());
+}
+
+/**
+ * Does `act` `times` times, one after another. For input such as turns of the wheel or presses of a
+ * key: each one reaches the page, and is acted on, before the next is sent.
+ */
+export async function repeatInOrder(times: number, act: () => Promise<void>): Promise<void> {
+  await eachInOrder(
+    Array.from({ length: times }, (_, index) => index),
+    () => act(),
+  );
 }
 
 /** A patch that sets fields of the ambience of every hour. */

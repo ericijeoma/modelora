@@ -53,13 +53,13 @@ function kept<T>(value: T): T {
   return own;
 }
 
-/** Runs plain code as a promise, so that a thrown error rejects the promise, as it does for the real log. */
+/**
+ * Runs plain code as a promise, so that a thrown error rejects the promise, as it does for the real
+ * log. The work runs in a microtask, once the caller's own synchronous code is done, as the real
+ * log's database work does.
+ */
 function attempt<T>(work: () => T): Promise<T> {
-  // NOSONAR below: the work runs now, as it does in the real one, and a throw becomes a rejection.
-  // An async function would need an await to pass the lint (require-await), and would add none here.
-  return new Promise((resolve) => { // NOSONAR
-    resolve(work());
-  });
+  return Promise.resolve().then(work);
 }
 
 export class FakeEventLog implements EventLogAccess {

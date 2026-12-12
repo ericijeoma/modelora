@@ -94,20 +94,25 @@ const pause = (ms = 3): Promise<void> => new Promise((resolve) => setTimeout(res
 
 /** Lets the page run, frame after frame, until something is so. */
 async function until(what: string, holds: () => boolean, frameMs = 16): Promise<void> {
-  for (let tries = 0; tries < 1500; tries += 1) {
+  const MOST_TRIES = 1500;
+  // A frame, then a pause for what it asked for to arrive, until it holds or the tries run out.
+  const attempt = async (tries: number): Promise<void> => {
+    if (tries >= MOST_TRIES) throw new Error(`the page never came to this: ${what}`);
     if (holds()) return;
     step(frameMs);
     await pause();
-  }
-  throw new Error(`the page never came to this: ${what}`);
+    await attempt(tries + 1);
+  };
+  await attempt(0);
 }
 
 /** Lets what has been asked for arrive, with the page drawing meanwhile. */
 async function settle(rounds = 12): Promise<void> {
-  for (let round = 0; round < rounds; round += 1) {
-    step();
-    await pause();
-  }
+  if (rounds <= 0) return;
+  // Frame after frame: each one draws what arrived during the pause before it.
+  step();
+  await pause();
+  await settle(rounds - 1);
 }
 
 function fakeAudioContext(): AudioContext {
@@ -268,6 +273,19 @@ describe('opening the page (S7.7, S7.25, S7.34)', () => {
     expect(text('hint')).toContain('drag to move');
     expect(opened.probe().citizens.length).toBeGreaterThan(0);
     expect(opened.probe().board).not.toBeNull();
+  });
+
+  it('tells the visitor their own time when the clock is pressed, and hides it when pressed again (10.5, 10.12)', async () => {
+    await village();
+    const clock = byId('clock');
+    const local = byId('clock-local');
+    expect([clock.tagName, local.hidden, clock.getAttribute('aria-expanded')]).toEqual(['BUTTON', true, 'false']);
+    click('clock');
+    expect([local.hidden, clock.getAttribute('aria-expanded')]).toEqual([false, 'true']);
+    expect(local.textContent).toMatch(/^Your time: /);
+    expect(clock.title).toBe(local.textContent);
+    click('clock');
+    expect([local.hidden, clock.getAttribute('aria-expanded')]).toEqual([true, 'false']);
   });
 
   it('tells in words what the picture shows, and tells the story beside it (10.12)', async () => {
@@ -767,6 +785,11 @@ describe('the past (S7.18, S7.23, S7.24)', () => {
   });
 });
 
+/** The scenes of an hour with every line of the scene `sceneId` changed to say `text`. */
+function scenesSaying(scenes: PublishedHour['scenes'], sceneId: string, text: string): PublishedHour['scenes'] {
+  return scenes.map((one) => (one.id === sceneId ? { ...one, lines: one.lines.map((line) => ({ ...line, text })) } : one));
+}
+
 describe('what the citizens say (S7.13, S7.31)', () => {
   const scene = (): PublishedHour['scenes'][number] => {
     const found = hour12.scenes.find((told) => told.atMinute === 38);
@@ -781,10 +804,7 @@ describe('what the citizens say (S7.13, S7.31)', () => {
     const opened = await village({
       at: '2026-12-10T12:38:05Z',
       reducedMotion: true,
-      patch: (path, body) =>
-        path.startsWith('/hours/2026-12-10T12')
-          ? { ...body, scenes: (body.scenes as PublishedHour['scenes']).map((one) => (one.id === told.id ? { ...one, lines: one.lines.map((line) => ({ ...line, text: markup })) } : one)) }
-          : undefined,
+      patch: (path, body) => (path.startsWith('/hours/2026-12-10T12') ? { ...body, scenes: scenesSaying(body.scenes as PublishedHour['scenes'], told.id, markup) } : undefined),
     });
     click('mode-follow');
     const button = panel().body.querySelector(`button[data-citizen="${speaker ?? ''}"]`);

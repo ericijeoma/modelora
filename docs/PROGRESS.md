@@ -14,8 +14,10 @@ Legend: `[x]` check passed · `[ ]` not yet passed · `[!]` passed with a note t
 | HG-0 | **HG-0 done** (2026-12-10) | `docs/HUMAN_INPUTS.md` line 1: repository folder is this one, the repository will be public, `LLM_API_KEY` is in `.env`. Verified by S0.2, S0.5, S0.6 |
 | HG-1 | **HG-1 done** (2026-12-10) | `docs/HUMAN_INPUTS.md` line 2. Names verified: `pnpm exec node scripts/env-status.mjs TURSO_DATABASE_URL TURSO_AUTH_TOKEN TURSO_READONLY_TOKEN` printed all three as `set`, exit 0. Reachability is proved later at S3.11 and S3.12 |
 | HG-2 | **HG-2 done** (2026-12-10) | `docs/HUMAN_INPUTS.md` lines 3 to 5: both models 30 RPM, 1K RPD, 8K TPM, 200K TPD; live calls may begin. Budget comparison in `DECISIONS.md` D-006; tested at S3.14 |
-| HG-3 | Not reached | Disclaimer text is pre-approved as written in Section 15.3; contact address still to come |
-| HG-4 to HG-7 | Not reached | |
+| HG-3 | **HG-3 done** (2026-12-11) | The owner looked at the local page and answered with thirteen changes (Stage 7 below, `DECISIONS.md` D-058). Contact stays anonymous |
+| HG-4 | **HG-4 done** (2026-12-12) | Repository pushed to the public `github.com/ericijeoma/modelora`; site imported into Vercel at `https://modelora-umber.vercel.app`. The owner confirmed on 2026-12-12 that all the keys are added: Actions secrets `LLM_API_KEY`, `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `TURSO_READONLY_TOKEN` (the fourth, D-060), variable `MODELORA_PAUSED=false`; Vercel `TURSO_DATABASE_URL` and `TURSO_READONLY_TOKEN` |
+| HG-5 | Asked 2026-12-12 | The dry-run cast below waits for the owner's approval |
+| HG-6, HG-7 | Not reached | |
 
 ---
 
@@ -661,3 +663,32 @@ failed, 0 not applicable", exit 0. In it S8.1 cloned and passed `gate:7` again (
 checked the record of the six hourly runs above (`pnpm rehearse hours --check`); the drills ran
 again, all five passing.
 
+---
+
+## Stage 9: Production
+
+- [x] **S9.1** HG-4 is answered. 2026-12-12. `git remote -v` → `origin
+  https://github.com/ericijeoma/modelora.git` (fetch and push). The owner confirmed the secrets,
+  the variable and the Vercel settings by name (table above). Their values were never read here.
+- [x] **S9.2** CI passes on GitHub. 2026-12-12. The GitHub API lists the latest `ci.yml` run on
+  `main`, for commit 2fae367, as `completed success` (19:53 to 21:21 UTC). The run before it, on
+  a69e763, failed; what it found is fixed (D-062).
+- [x] **S9.3** Production schema is migrated. 2026-12-12. `pnpm job migrate` against Turso →
+  "applied: 0001_initial", "schema version: 1"; run again → "applied: nothing pending", "schema
+  version: 1", exit 0. Afterwards `GET https://modelora-umber.vercel.app/api/v1/manifest` answers
+  404 "the manifest is not published" where it answered 503 "no such table" before.
+- [ ] **S9.4** HG-5 is answered. Asked 2026-12-12. `pnpm job found --dry-run` against Turso, exit
+  0: "35 founders, from 200 lines weighed"; "dry run, nothing was founded". Leading the cast: GPT-4o
+  (73,418 stories), Phi 4 (1,445), GPT-5.5 (1,409), GLM 5.4 (1,006), Grok 4.20 (575). P-004 still
+  shows: short common names (Phi 4, Step 5, Ember-1, Sonar, Command A/R, Particle-1) rank high
+  because the story count is a text search.
+
+**SonarLint findings fixed in the code (D-064), 2026-12-13.** Nothing silenced: no `NOSONAR`,
+`eslint-disable` or `ts-ignore` in the repository, and `.vscode/settings.json` switches no rule
+off. Afterwards: `pnpm typecheck` 0 errors; `pnpm lint` exit 0; `pnpm arch` "no dependency
+violations found (311 modules, 1308 dependencies cruised)"; `pnpm knip` clean; `pnpm build:api
+--check` up to date; `pnpm secrets:scan` clean; `pnpm test:coverage` 124 files, 2046 tests passed,
+lines 99.24 %, branches 94.64 %; `pnpm test:e2e` 31 passed. Whole-repository checkers: no
+function over cognitive complexity 15, no `await` in a loop, no site of S107, S1479, S2004 or
+S2871; one S2301 site kept on purpose (`invariant`, an assertion function, D-064). The mutation
+scores are checked by CI's `gate:8` on the push.

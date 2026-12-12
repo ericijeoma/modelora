@@ -7,6 +7,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 
 import { ConfigError } from '../errors/index.ts';
 import { createMemoryLogger } from '../logging/index.ts';
+import { compareText } from '../random/index.ts';
 import { SECRET_NAMES, Secrets, loadEnvironment, mergeEnvironment, readEnvFile } from './index.ts';
 
 // Fake values, shaped unlike any real credential, used only to prove they never leak.
@@ -85,7 +86,7 @@ describe('Secrets (S2.13)', () => {
   });
 
   it('lists the values to scrub, for the logger only', () => {
-    expect(secrets.valuesToScrub().sort()).toEqual(Object.values(FAKE).sort());
+    expect(secrets.valuesToScrub().sort(compareText)).toEqual(Object.values(FAKE).sort(compareText));
     expect(new Secrets({}).valuesToScrub()).toEqual([]);
   });
 });

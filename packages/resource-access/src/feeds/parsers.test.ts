@@ -1,6 +1,6 @@
 // S3.5: the parsers, on the saved real responses.
 import { CatalogEntrySchema, FeedItemSchema } from '@modelora/contracts';
-import { ExternalError } from '@modelora/utilities';
+import { compareText, ExternalError } from '@modelora/utilities';
 import { readRepoJson, readRepoText } from '@modelora/testkit';
 import { describe, expect, it } from 'vitest';
 
@@ -15,7 +15,7 @@ describe('parseOpenRouterCatalog (S3.5)', () => {
     const entries = parseOpenRouterCatalog('openrouter', saved);
     expect(entries).toHaveLength(474);
     for (const entry of entries) expect(CatalogEntrySchema.safeParse(entry).success).toBe(true);
-    expect(entries.map((entry) => entry.id)).toEqual(entries.map((entry) => entry.id).sort());
+    expect(entries.map((entry) => entry.id)).toEqual(entries.map((entry) => entry.id).sort(compareText));
   });
 
   it('reads the fields the village uses, with prices per million tokens', () => {
@@ -117,7 +117,7 @@ describe('parseHnSearch (S3.5)', () => {
     expect(totalHits).toBe(1053);
     for (const item of items) {
       expect(FeedItemSchema.safeParse(item).success).toBe(true);
-      expect(Object.keys(item).sort()).toEqual(['comments', 'createdAt', 'domain', 'fetchedAt', 'id', 'points', 'sourceId', 'title', 'url']);
+      expect(Object.keys(item).sort(compareText)).toEqual(['comments', 'createdAt', 'domain', 'fetchedAt', 'id', 'points', 'sourceId', 'title', 'url']);
     }
     expect(JSON.stringify(items)).not.toContain('classic text adventure');
   });

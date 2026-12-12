@@ -4,6 +4,8 @@
  * The contract suites use it so that they can run against a shared database (the live Turso
  * database, S3.12) beside the real tables without touching them, and leave nothing behind.
  */
+import { eachInOrder } from '@modelora/utilities';
+
 import { TABLE_NAMES, readMigrations, tables, textColumn, withDatabase } from './index.ts';
 import type { Database } from './index.ts';
 
@@ -25,7 +27,8 @@ export function prefixSql(sql: string, prefix: string): string {
 export async function createPrefixedSchema(database: Database, migrationsDirectory: string, prefix: string): Promise<void> {
   const migrations = readMigrations(migrationsDirectory);
   await withDatabase('creating a prefixed schema', async () => {
-    for (const migration of migrations) await database.executeMultiple(prefixSql(migration.sql, prefix));
+    // One after another, in version order: each migration builds on the tables the ones before it made.
+    await eachInOrder(migrations, (migration) => database.executeMultiple(prefixSql(migration.sql, prefix)));
   });
 }
 

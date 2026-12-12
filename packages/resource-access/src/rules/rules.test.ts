@@ -3,7 +3,7 @@ import { cpSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { RULES_FILE_NAMES } from '@modelora/contracts';
-import { ConfigError } from '@modelora/utilities';
+import { compareText, ConfigError } from '@modelora/utilities';
 import { TemporaryFolders, repoPath } from '@modelora/testkit';
 import { afterAll, describe, expect, it } from 'vitest';
 
@@ -22,7 +22,7 @@ function copyOfRules(): string {
 describe('FileRules (S3.4)', () => {
   it('returns the shipped rules, validated, with a version hash', async () => {
     const rules = await new FileRules(repoPath('rules')).load();
-    expect(Object.keys(rules).sort()).toEqual(['version', ...RULES_FILE_NAMES.map((name) => name.replace('.json', ''))].sort());
+    expect(Object.keys(rules).sort(compareText)).toEqual(['version', ...RULES_FILE_NAMES.map((name) => name.replace('.json', ''))].sort(compareText));
     expect(rules.admission.populationCap).toBe(60);
     expect(rules.version).toMatch(/^[0-9a-f]{32}$/);
     expect((await new FileRules(copyOfRules()).load()).version).toBe(rules.version);
@@ -48,13 +48,15 @@ describe('FileRules (S3.4)', () => {
   });
 
   it('gives a different version for a change in each file', async () => {
-    const versions = new Set<string>();
-    for (const fileName of RULES_FILE_NAMES) {
-      const directory = copyOfRules();
-      writeFileSync(join(directory, fileName), `${readFileSync(join(directory, fileName), 'utf8')} `);
-      versions.add((await new FileRules(directory).load()).version);
-    }
-    expect(versions.size).toBe(RULES_FILE_NAMES.length);
+    // Each file is changed in a copy of its own, so the copies are loaded at the same time.
+    const versions = await Promise.all(
+      RULES_FILE_NAMES.map(async (fileName) => {
+        const directory = copyOfRules();
+        writeFileSync(join(directory, fileName), `${readFileSync(join(directory, fileName), 'utf8')} `);
+        return (await new FileRules(directory).load()).version;
+      }),
+    );
+    expect(new Set(versions).size).toBe(RULES_FILE_NAMES.length);
     // About a second alone: it copies and validates every rules file once per file. On a busy machine,
     // under coverage, that passed the default five seconds once; the time allowed is not what it checks.
   }, 30_000);

@@ -1,6 +1,6 @@
 // S3.6: the feeds access against a local stub server: polite, bounded, and every failure an ExternalError.
 import type { FeedsConfig } from '@modelora/contracts';
-import { ExternalError, InvariantError, ManualClock, createMemoryLogger } from '@modelora/utilities';
+import { compareText, ExternalError, InvariantError, ManualClock, createMemoryLogger } from '@modelora/utilities';
 import { memoryDatabase, readRepoJson, readRepoText, sampleCatalogEntry, sampleFeedItem, startStubServer } from '@modelora/testkit';
 import type { StubReply, StubRequest, StubServer } from '@modelora/testkit';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -200,7 +200,7 @@ describe('HttpFeeds.fetchHeadlines (S3.6)', () => {
 
     const stored = await database.execute(`SELECT * FROM ${tablePrefix}feed_items ORDER BY id`);
     expect(stored.rows).toHaveLength(20);
-    expect(stored.columns.sort()).toEqual(['domain', 'first_seen_at', 'id', 'points', 'published_at', 'source_id', 'title', 'url']);
+    expect(stored.columns.toSorted(compareText)).toEqual(['domain', 'first_seen_at', 'id', 'points', 'published_at', 'source_id', 'title', 'url']);
     expect(JSON.stringify(stored.rows)).not.toContain('classic text adventure');
   });
 

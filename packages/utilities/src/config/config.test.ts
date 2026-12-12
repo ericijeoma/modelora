@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import { ConfigError } from '../errors/index.ts';
+import { compareText } from '../random/index.ts';
 import { describeIssues, loadConfig, loadRules, readJsonFile, validateData } from './index.ts';
 
 const temporary = new TemporaryFolders();
@@ -40,7 +41,7 @@ afterEach(() => temporary.removeAll());
 describe('loadConfig (S2.12)', () => {
   it('loads the shipped configuration, keyed by file name', () => {
     const config = loadConfig(repoPath('config'));
-    expect(Object.keys(config).sort()).toEqual(['budgets', 'feeds', 'models', 'town']);
+    expect(Object.keys(config).sort(compareText)).toEqual(['budgets', 'feeds', 'models', 'town']);
     expect(config.town.villageName).toBe('Modelora');
     expect(config.budgets.requestsPerModelPerDay).toBe(90);
     expect(config.models.chains.interpreting.length).toBeGreaterThan(0);
@@ -118,7 +119,7 @@ describe('loadRules (S2.12, R10)', () => {
   it('loads the shipped rules with a version hash', () => {
     const rules = loadRules(repoPath('rules'));
     expect(rules.version).toMatch(/^[0-9a-f]{32}$/);
-    expect(Object.keys(rules).sort()).toEqual(
+    expect(Object.keys(rules).sort(compareText)).toEqual(
       [
         'admission',
         'appraisal',
@@ -134,7 +135,7 @@ describe('loadRules (S2.12, R10)', () => {
         'temperament',
         'templates',
         'version',
-      ].sort(),
+      ].sort(compareText),
     );
     expect(rules.admission.populationCap).toBe(60);
   });

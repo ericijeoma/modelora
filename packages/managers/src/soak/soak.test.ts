@@ -4,6 +4,7 @@ import { addHours } from '@modelora/contracts';
 import type { Citizen, DueSignal, HourId, NewEvent, Relationship, SimulatingEngine, SimulationResult, TownMood, Verb, VillageState } from '@modelora/contracts';
 import { createSimulatingEngine } from '@modelora/engines';
 import { overriding, shippedRules } from '@modelora/testkit';
+import { compareText } from '@modelora/utilities';
 import { describe, expect, it } from 'vitest';
 
 import { SOAK_BANDS, soak, soakFailures } from './index.ts';
@@ -38,7 +39,7 @@ function scripted(days: number, script: Script, seed = 'scripted', rates: Partia
 }
 
 /** The citizens of the scripted village, in id order. */
-const founders = (seed = 'scripted'): string[] => new OutsideWorld(rules, seed).cast(CITIZENS).map((portrait) => portrait.id).sort();
+const founders = (seed = 'scripted'): string[] => new OutsideWorld(rules, seed).cast(CITIZENS).map((portrait) => portrait.id).sort(compareText);
 const [ANNA = '', BEN = '', CARA = '', DAN = ''] = founders();
 
 const changed = (state: VillageState, id: string, change: (citizen: Citizen) => Citizen): VillageState => {
@@ -47,6 +48,11 @@ const changed = (state: VillageState, id: string, change: (citizen: Citizen) => 
   return { ...state, citizens: { ...state.citizens, [id]: change(citizen) } };
 };
 const bond = (affinity: number): Relationship => ({ affinity, trust: 50, label: 'acquaintance', met: true });
+
+/** A script in which, through hours 10 to 17, what is done alternates hour by hour between two actions. */
+const alternating = (make: (turn: number) => NewEvent): Script => ({ index }) => (index >= 10 && index < 18 ? { events: [make(index % 2)] } : undefined);
+/** A script in which Anna does `verb` at a spot of her home through the first nine hours: a night in bed, or not. */
+const nightAt = (verb: Verb, spotId: string): Script => ({ index }) => (index < 9 ? { events: [act(ANNA, verb, 'home-1', spotId)] } : undefined);
 
 describe('what a soak measures', () => {
   it('lives every hour of every day once, in order, from the first hour of the year', () => {
@@ -140,11 +146,10 @@ describe('what a soak measures', () => {
     });
 
     it('tells citizens, verbs, places and spots apart', () => {
-      const turns = (make: (turn: number) => NewEvent): Script => ({ index }) => (index >= 10 && index < 18 ? { events: [make(index % 2)] } : undefined);
-      expect(longest(turns((turn) => act(turn === 0 ? ANNA : BEN, 'talk')))?.hours).toBe(1);
-      expect(longest(turns((turn) => act(ANNA, turn === 0 ? 'talk' : 'argue')))?.hours).toBe(1);
-      expect(longest(turns((turn) => act(ANNA, 'talk', turn === 0 ? 'square' : 'tavern')))?.hours).toBe(1);
-      expect(longest(turns((turn) => act(ANNA, 'talk', 'square', turn === 0 ? 'gather-1' : 'gather-2')))?.hours).toBe(1);
+      expect(longest(alternating((turn) => act(turn === 0 ? ANNA : BEN, 'talk')))?.hours).toBe(1);
+      expect(longest(alternating((turn) => act(ANNA, turn === 0 ? 'talk' : 'argue')))?.hours).toBe(1);
+      expect(longest(alternating((turn) => act(ANNA, 'talk', turn === 0 ? 'square' : 'tavern')))?.hours).toBe(1);
+      expect(longest(alternating((turn) => act(ANNA, 'talk', 'square', turn === 0 ? 'gather-1' : 'gather-2')))?.hours).toBe(1);
     });
 
     it('keeps the first of two equal runs, and the longer of two', () => {
@@ -154,7 +159,7 @@ describe('what a soak measures', () => {
     });
 
     it('leaves out sleep: rest in a bed, but not rest in a seat nor anything else done in a bed', () => {
-      const night = (verb: Verb, spotId: string): SoakReport['longestStreak'] => longest(({ index }) => (index < 9 ? { events: [act(ANNA, verb, 'home-1', spotId)] } : undefined));
+      const night = (verb: Verb, spotId: string): SoakReport['longestStreak'] => longest(nightAt(verb, spotId));
       expect(night('rest', 'bed-2')).toBeNull();
       expect(night('rest', 'seat-1')?.hours).toBe(9);
       expect(night('talk', 'bed-2')?.hours).toBe(9);

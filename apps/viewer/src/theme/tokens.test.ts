@@ -2,6 +2,7 @@
 import { EMBLEMS } from '@modelora/contracts/published';
 import { describe, expect, it } from 'vitest';
 
+import { compareText } from '../order.ts';
 import { COLOURS, COLOUR_TOKENS, HOUSE_COLOURS, PANEL, TYPE, contrastRatio, cssVariables, mix, numberOf, rgbOf, rgba, shade } from './tokens.ts';
 
 describe('the theme (10.1)', () => {
@@ -15,7 +16,7 @@ describe('the theme (10.1)', () => {
 
   it('pairs each of the eight house colours with an emblem', () => {
     expect(HOUSE_COLOURS).toEqual({ sun: '#E69F00', wave: '#56B4E9', leaf: '#009E73', star: '#F0E442', tower: '#0072B2', flame: '#D55E00', rose: '#CC79A7', anvil: '#999999' });
-    expect(Object.keys(HOUSE_COLOURS).sort()).toEqual([...EMBLEMS].sort());
+    expect(Object.keys(HOUSE_COLOURS).toSorted(compareText)).toEqual(EMBLEMS.toSorted(compareText));
     expect(new Set(Object.values(HOUSE_COLOURS)).size).toBe(8);
   });
 

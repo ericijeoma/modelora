@@ -44,6 +44,11 @@ const MAX_DEPTH = 8;
 /** Shorter values would cut ordinary words out of the logs, and are too short to be credentials. */
 const MIN_SCRUB_LENGTH = 6;
 
+/** A value that cannot hold a credential, so it is kept even under a secret-looking key. */
+function isHarmless(value: unknown): boolean {
+  return typeof value === 'number' || typeof value === 'boolean' || value === null || value === undefined;
+}
+
 /**
  * A copy of a value that is safe to log. Numbers and booleans are kept even under a secret-looking
  * key, because a count such as `tokens: 1200` is not a credential.
@@ -58,11 +63,16 @@ export function redact(value: unknown, scrub: readonly string[] = []): unknown {
     return result;
   };
 
-  const visit = (item: unknown, depth: number): unknown => {
+  const visit = (item: unknown, depth: number): unknown => (typeof item === 'object' && item !== null ? visitObject(item, depth) : visitPrimitive(item));
+
+  const visitPrimitive = (item: unknown): unknown => {
     if (typeof item === 'string') return scrubText(item);
     if (typeof item === 'bigint') return item.toString();
     if (typeof item === 'function' || typeof item === 'symbol') return `[${typeof item}]`;
-    if (typeof item !== 'object' || item === null) return item;
+    return item;
+  };
+
+  const visitObject = (item: object, depth: number): unknown => {
     if (item instanceof Date) return Number.isNaN(item.getTime()) ? 'Invalid Date' : item.toISOString();
     if (item instanceof Error) return visit(describeError(item), depth);
     if (seen.has(item)) return '[circular]';
@@ -71,11 +81,14 @@ export function redact(value: unknown, scrub: readonly string[] = []): unknown {
     if (Array.isArray(item)) return item.map((entry) => visit(entry, depth + 1));
     const source = hasToJson(item) ? item.toJSON() : item;
     if (typeof source !== 'object' || source === null) return visit(source, depth + 1);
+    return visitEntries(source, depth);
+  };
+
+  /** The entries of a plain object, each visited, and replaced where its key looks like a secret's. */
+  const visitEntries = (source: object, depth: number): Record<string, unknown> => {
     const copy: Record<string, unknown> = {};
     for (const [key, entry] of Object.entries(source)) {
-      const isSecretKey = SECRET_KEY_PATTERN.test(key);
-      const isHarmless = typeof entry === 'number' || typeof entry === 'boolean' || entry === null || entry === undefined;
-      copy[key] = isSecretKey && !isHarmless ? REDACTED : visit(entry, depth + 1);
+      copy[key] = SECRET_KEY_PATTERN.test(key) && !isHarmless(entry) ? REDACTED : visit(entry, depth + 1);
     }
     return copy;
   };

@@ -2,6 +2,7 @@
 import { JOBS, TOWN_MOODS } from '@modelora/contracts/published';
 import { describe, expect, it } from 'vitest';
 
+import { compareText } from '../order.ts';
 import { AMBIENT_KEYS, CROWD_FULL, CROWD_THRESHOLD, MUSIC, MUSIC_KEYS, UI_TONES, UnknownSoundKeyError, allSoundFiles, allSoundKeys, crowdLevel, jingleKey, musicFor, resolveSound, workKey } from './manifest.ts';
 
 /** The keys of the table in Section 10.3, written out. */
@@ -18,7 +19,7 @@ const UI_KEYS = ['sfx.ui.click', 'sfx.ui.open', 'sfx.ui.close'];
 
 describe('the sound manifest (S7.28, 10.3)', () => {
   it('lists every key of Section 10.3 and the music, and no other', () => {
-    expect([...allSoundKeys()].sort()).toEqual([...SPEC_KEYS, ...MUSIC_SPEC].sort());
+    expect(allSoundKeys().toSorted(compareText)).toEqual([...SPEC_KEYS, ...MUSIC_SPEC].toSorted(compareText));
     expect([...MUSIC_KEYS]).toEqual(MUSIC_SPEC);
     expect(new Set(allSoundKeys()).size).toBe(allSoundKeys().length);
   });
@@ -77,7 +78,7 @@ describe('the sound manifest (S7.28, 10.3)', () => {
   it('names every file once', () => {
     const files = allSoundFiles();
     expect(new Set(files).size).toBe(files.length);
-    expect(files).toEqual([...files].sort());
+    expect(files).toEqual(files.toSorted(compareText));
     expect(files).toContain('kenney-interface-sounds/bong_001.ogg');
     expect(files.length).toBeGreaterThan(30);
   });

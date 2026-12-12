@@ -60,8 +60,15 @@ function cruise(copy: string): { status: number | null; rules: string[] } {
     '--config',
     '.dependency-cruiser.cjs',
   ]);
-  const rules = [...`${result.stdout}${result.stderr}`.matchAll(/^\s*error ([A-Za-z0-9-]+):/gm)].map((match) => match[1] ?? '');
-  return { status: result.status, rules: [...new Set(rules)] };
+  return { status: result.status, rules: [...new Set(reportedRules(`${result.stdout}${result.stderr}`))] };
+}
+
+/**
+ * The rules of the reporter's `error <rule>: <from> → <to>` lines, in order: a line that, after the
+ * white space it starts with, begins `error <rule>:`. Read line by line, so no pattern runs across lines.
+ */
+function reportedRules(output: string): string[] {
+  return output.split(/[\n\r\u2028\u2029]/).flatMap((line) => /^error ([A-Za-z0-9-]+):/.exec(line.trimStart())?.[1] ?? []);
 }
 
 const exitCode = withTemporaryCopy('arch', (copy) => {

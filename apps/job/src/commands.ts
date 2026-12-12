@@ -9,7 +9,7 @@ import { EMOTIONS, TOWN_MOODS, VERBS, addDays, hourOfDate, hoursBetween } from '
 import type { Config, RunContext, RunRecord } from '@modelora/contracts';
 import { createSimulatingEngine } from '@modelora/engines';
 import { soak, soakFailures } from '@modelora/managers';
-import { ConfigError, InvariantError, ManualClock, dateIdOf, hourIdOf, loadConfig, loadRules, startOfHour } from '@modelora/utilities';
+import { ConfigError, InvariantError, ManualClock, dateIdOf, foldInOrder, hourIdOf, loadConfig, loadRules, startOfHour } from '@modelora/utilities';
 import type { Clock, Logger, Secrets } from '@modelora/utilities';
 
 import { exportBackups } from './backup.ts';
@@ -415,12 +415,12 @@ async function demoSeed(command: Extract<Command, { name: 'demo-seed' }>, world:
     const context = { runId: 'demo-seed-founding', now: clock.now() };
     const { cast } = await system.news.proposeFoundingCast(context);
     const founding = await system.town.found(context, { cast, seed: DEMO_SEED });
-    let events = 0;
-    for (let index = 0; index < DEMO_RUNS; index += 1) {
+    // Run by run, in order: each run lives on from the village the run before it left.
+    const events = await foldInOrder(Array.from({ length: DEMO_RUNS }, (_unused, index) => index), 0, async (written, index) => {
       const outcome = await hourlyRun(system, { runId: `demo-seed-${String(index).padStart(2, '0')}`, now: clock.now() });
-      events += outcome.record.eventsWritten;
       clock.advance(HOUR_MS);
-    }
+      return written + outcome.record.eventsWritten;
+    });
     const hours = await system.published.countHours();
     if (hours < DEMO_RUNS) throw new InvariantError('demo-seed published fewer hours than it ran', { hours, runs: DEMO_RUNS });
     world.print(`demo-seed: a village founded at ${founding.hour} in ${nameOf(command.database, world)}`);

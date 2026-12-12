@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { readRepoText, repoPath } from '@modelora/testkit';
+import { compareText } from '@modelora/utilities';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { bundleApi } from '../../scripts/build-api.ts';
@@ -22,7 +23,7 @@ function loadedModules(code: string): string[] {
     ...code.matchAll(/\bimport\(\s*["']([^"']+)["']\s*\)/g),
     ...code.matchAll(/\b(?:require|__require)\(\s*["']([^"']+)["']\s*\)/g),
   ].map((match) => match[1] ?? '');
-  return [...new Set(names)].sort();
+  return [...new Set(names)].sort(compareText);
 }
 
 describe('api/index.js, the Vercel function (D-061)', () => {

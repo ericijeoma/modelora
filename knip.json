@@ -66,8 +66,5 @@
   },
   "rules": {
     "duplicates": "off"
-  },
-  "ignoreBinaries": [
-    "actionlint"
-  ]
+  }
 }

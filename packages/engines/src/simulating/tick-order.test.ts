@@ -10,6 +10,7 @@ import { appraise } from './appraisal.ts';
 import { foundVillage } from './found.ts';
 import { createSimulatingEngine, simulateHour, skipTime } from './index.ts';
 import { generateMap, placeGeometry } from './map.ts';
+import { compareText } from './support.ts';
 
 const rules = shippedRules();
 const DAY_EVENT = sampleHash(0xda);
@@ -131,7 +132,7 @@ describe('founding, whatever order the cast is given in', () => {
 
   it('gives houses their plots in order of house id', () => {
     const reversed = [...sampleCast(8)].reverse();
-    expect(Object.values(found(reversed).houses).map((house) => [house.id, house.plotIndex]).sort()).toEqual([
+    expect(Object.values(found(reversed).houses).sort((a, b) => compareText(a.id, b.id)).map((house) => [house.id, house.plotIndex])).toEqual([
       ['oakhouse', 0],
       ['riverhall', 1],
       ['stonegate', 2],
@@ -184,7 +185,7 @@ describe('the map, as the engine describes it to those who publish it (5.4)', ()
     const generated = generateMap(rules.map);
     expect(PublishedMapSchema.safeParse(described).error?.issues).toBeUndefined();
     expect(described).toEqual({ width: generated.width, height: generated.height, tilesPerMinute: generated.tilesPerMinute, rows: generated.rows, places: generated.places, mainStreet: generated.mainStreet });
-    expect(Object.keys(described).sort()).toEqual(['height', 'mainStreet', 'places', 'rows', 'tilesPerMinute', 'width']);
+    expect(Object.keys(described).sort(compareText)).toEqual(['height', 'mainStreet', 'places', 'rows', 'tilesPerMinute', 'width']);
   });
 
   it('places a building on its plot', () => {

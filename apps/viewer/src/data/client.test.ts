@@ -77,9 +77,9 @@ describe('the data client (S7.7, 9.4)', () => {
     const wrong = { body: { nonsense: true } };
     const { fetch } = server({ '/api/v1/days/2026-12-22': wrong, '/api/v1/hours/2026-12-22T14': wrong, '/api/v1/hours/2026-12-22T14?rev=2': wrong, '/api/v1/states/2026-12-22T14': wrong, '/api/v1/citizens/oak.ember.1': wrong, '/api/v1/recap': wrong, '/api/v1/health': wrong });
     const client = new DataClient({ fetch, now: () => 0 });
-    for (const request of [client.day('2026-12-22'), client.hour('2026-12-22T14'), client.hour('2026-12-22T14', 2), client.state('2026-12-22T14'), client.citizen('oak.ember.1'), client.recap(), client.health()]) {
-      expect((await failureOf(request)).failure).toBe('invalid');
-    }
+    const requests = [client.day('2026-12-22'), client.hour('2026-12-22T14'), client.hour('2026-12-22T14', 2), client.state('2026-12-22T14'), client.citizen('oak.ember.1'), client.recap(), client.health()];
+    const failures = await Promise.all(requests.map((request) => failureOf(request)));
+    expect(failures.map((error) => error.failure)).toEqual(requests.map(() => 'invalid'));
   });
 
   it('tells apart what is missing, what is unavailable and what is unreachable', async () => {

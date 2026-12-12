@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { repoPath } from '@modelora/testkit';
+import { compareText } from '@modelora/utilities';
 import { describe, expect, it } from 'vitest';
 
 import { SQL } from './sql.ts';
@@ -25,7 +26,7 @@ function sources(folder: string): string[] {
 function publishedTables(): string[] {
   const folder = repoPath('migrations');
   const sql = readdirSync(folder).filter((name) => name.endsWith('.sql')).map((name) => readFileSync(join(folder, name), 'utf8')).join('\n');
-  return [...new Set(tablesIn(sql).filter((table) => table.startsWith('published_')))].sort();
+  return [...new Set(tablesIn(sql).filter((table) => table.startsWith('published_')))].toSorted(compareText);
 }
 
 describe('the SQL of the viewer API (S7.5, R9)', () => {
@@ -46,7 +47,7 @@ describe('the SQL of the viewer API (S7.5, R9)', () => {
       for (const table of tables) expect(table, name).toMatch(/^published_[a-z]+$/);
     }
     // Each of the seven published tables is read by exactly one statement, and each of them exists.
-    expect(Object.values(SQL).flatMap(tablesIn).sort()).toEqual(publishedTables());
+    expect(Object.values(SQL).flatMap(tablesIn).toSorted(compareText)).toEqual(publishedTables());
     expect(publishedTables()).toHaveLength(7);
   });
 

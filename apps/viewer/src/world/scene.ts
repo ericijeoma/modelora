@@ -2,7 +2,7 @@
  * The scene (MODELORA.md 10.6 to 10.9): everything to draw for one frame, as plain data in the
  * order to draw it. Nothing here touches the renderer, so all of it is tested without one.
  */
-import type { PublishedCitizenSummary, PublishedHouse, PublishedMap, PublishedPlaceGeometry, PublishedState, PlaceState, PlaceType, TownMood } from '@modelora/contracts/published';
+import type { PublishedCitizenSummary, PublishedHouse, PublishedMap, PublishedPlaceGeometry, PublishedSpot, PublishedState, PlaceState, PlaceType, TownMood } from '@modelora/contracts/published';
 
 import { BODY_VARIANTS, buildingKey, characterKey, emblemKey, furnitureKey, iconKey, roomKeys, tileKey, type TileKey } from '../art/keys.ts';
 import type { ArtOptions } from '../art/painter.ts';
@@ -123,6 +123,98 @@ export type SceneryInput = {
   ambience: Pick<Ambience, 'tree' | 'banners'>;
 };
 
+type Headstone = PublishedState['headstones'][number];
+
+/** Lit from 18 to 06 only while the building is in use. */
+const GLOWING_STATES: ReadonlySet<PlaceState> = new Set<PlaceState>(['open', 'crowded', 'decorated']);
+/** The open-ground places marked by a landmark at their middle. */
+const LANDMARK_PLACES: ReadonlySet<PlaceType> = new Set<PlaceType>(['gate', 'market', 'fields']);
+
+function buildingItem(place: PlaceView, shown: PlaceState, colour: string | undefined): SceneItem {
+  const { geometry } = place;
+  return {
+    id: `place:${place.id}`,
+    kind: 'building',
+    art: buildingKey(place.type, shown),
+    options: { footprint: { width: geometry.width, height: geometry.height }, ...(colour === undefined ? {} : { colour }) },
+    at: { x: geometry.x, y: geometry.y },
+    footprint: { x: geometry.x, y: geometry.y, width: geometry.width, height: geometry.height },
+    placeId: place.id,
+    glows: GLOWING_STATES.has(shown),
+  };
+}
+
+function landmarkItem(place: PlaceView, shown: PlaceState): SceneItem {
+  const { geometry } = place;
+  const at = { x: geometry.x + Math.floor((geometry.width - 1) / 2), y: geometry.y + Math.floor((geometry.height - 1) / 2) };
+  return { id: `place:${place.id}`, kind: 'landmark', art: buildingKey(place.type, shown), options: { footprint: { width: 1, height: 1 } }, at, placeId: place.id };
+}
+
+function headstoneItem(stone: Headstone, at: Point): SceneItem {
+  return { id: `headstone:${stone.citizenId}`, kind: 'headstone', art: 'prop.headstone', options: {}, at, citizenId: stone.citizenId, label: `${stone.name} · ${stone.bornHour.slice(0, 10)} to ${stone.diedHour.slice(0, 10)}` };
+}
+
+/** The prop standing at a spot, if it has one: a bench only on the square, a stall only at an open market. */
+function propAtSpot(place: PlaceView, spot: PublishedSpot, shown: PlaceState): SceneItem | null {
+  const at = { x: spot.x, y: spot.y };
+  const id = `prop:${place.id}:${spot.id}`;
+  switch (spot.kind) {
+    case 'notice':
+      return { id, kind: 'noticeboard', art: 'prop.noticeboard', options: {}, at, placeId: place.id };
+    case 'stage':
+      return { id, kind: 'prop', art: 'prop.stage', options: {}, at };
+    case 'seat':
+      return place.type === 'square' ? { id, kind: 'prop', art: 'prop.bench', options: {}, at } : null;
+    case 'work':
+      return place.type === 'market' && shown !== 'shuttered' ? { id, kind: 'prop', art: 'prop.stall', options: {}, at } : null;
+    // A grave takes a headstone instead (see `spotItems`); the other spots have nothing standing on them.
+    case 'grave':
+    case 'bed':
+    case 'entrance':
+    case 'gather':
+      return null;
+  }
+}
+
+/** The props at a place's named spots, in the order of its spots. Its graves take the headstones in turn. */
+function spotItems(place: PlaceView, shown: PlaceState, headstones: readonly Headstone[]): SceneItem[] {
+  const items: SceneItem[] = [];
+  let graves = 0;
+  for (const spot of place.geometry.spots) {
+    if (spot.kind === 'grave') {
+      const stone = headstones[graves];
+      graves += 1;
+      if (stone !== undefined) items.push(headstoneItem(stone, { x: spot.x, y: spot.y }));
+      continue;
+    }
+    const prop = propAtSpot(place, spot, shown);
+    if (prop !== null) items.push(prop);
+  }
+  return items;
+}
+
+/** The well in the middle of the square, and a banner at each corner while the town flies them. */
+function squareItems(place: PlaceView, banners: Ambience['banners']): SceneItem[] {
+  const { geometry } = place;
+  const items: SceneItem[] = [{ id: `prop:${place.id}:well`, kind: 'prop', art: 'prop.well', options: {}, at: { x: geometry.x + geometry.width / 2, y: geometry.y + geometry.height / 2 } }];
+  if (banners === null) return items;
+  const art = banners === 'black' ? 'prop.banner.black' : 'prop.banner';
+  const corners = [[0, 0], [geometry.width - 1, 0], [0, geometry.height - 1], [geometry.width - 1, geometry.height - 1]];
+  for (const [index, corner] of corners.entries()) {
+    items.push({ id: `prop:${place.id}:banner-${String(index)}`, kind: 'prop', art, options: {}, at: { x: geometry.x + (corner[0] ?? 0), y: geometry.y + (corner[1] ?? 0) }, motion: 'flutter' });
+  }
+  return items;
+}
+
+/** Open ground: a landmark for the gate, the market and the fields, the props at its named spots, and the square's well and banners. */
+function groundItems(place: PlaceView, shown: PlaceState, state: SceneryInput['state'], ambience: SceneryInput['ambience']): SceneItem[] {
+  return [
+    ...(LANDMARK_PLACES.has(place.type) ? [landmarkItem(place, shown)] : []),
+    ...spotItems(place, shown, state.headstones),
+    ...(place.type === 'square' ? squareItems(place, ambience.banners) : []),
+  ];
+}
+
 /** Everything that stands still for the hour: buildings, landmarks, props, headstones. */
 export function sceneryOf(input: SceneryInput): SceneItem[] {
   const { map, state, mood, ambience } = input;
@@ -130,52 +222,12 @@ export function sceneryOf(input: SceneryInput): SceneItem[] {
   const items: SceneItem[] = [];
 
   for (const place of placesOf(map, state)) {
-    const { geometry } = place;
     const shown = shownPlaceState(place.type, place.state, mood);
-    const colour = place.houseId === null ? undefined : houses.get(place.houseId)?.colour;
-    if (geometry.form === 'building') {
-      const footprint = { x: geometry.x, y: geometry.y, width: geometry.width, height: geometry.height };
-      items.push({
-        id: `place:${place.id}`,
-        kind: 'building',
-        art: buildingKey(place.type, shown),
-        options: { footprint: { width: geometry.width, height: geometry.height }, ...(colour === undefined ? {} : { colour }) },
-        at: { x: geometry.x, y: geometry.y },
-        footprint,
-        placeId: place.id,
-        glows: shown === 'open' || shown === 'crowded' || shown === 'decorated',
-      });
-      continue;
-    }
-    // Open ground: a landmark for the gate, the market and the fields, and props at the named spots.
-    if (place.type === 'gate' || place.type === 'market' || place.type === 'fields') {
-      const at = { x: geometry.x + Math.floor((geometry.width - 1) / 2), y: geometry.y + Math.floor((geometry.height - 1) / 2) };
-      items.push({ id: `place:${place.id}`, kind: 'landmark', art: buildingKey(place.type, shown), options: { footprint: { width: 1, height: 1 } }, at, placeId: place.id });
-    }
-    let graves = 0;
-    for (const spot of geometry.spots) {
-      const at = { x: spot.x, y: spot.y };
-      const id = `prop:${place.id}:${spot.id}`;
-      if (spot.kind === 'notice') items.push({ id, kind: 'noticeboard', art: 'prop.noticeboard', options: {}, at, placeId: place.id });
-      else if (spot.kind === 'stage') items.push({ id, kind: 'prop', art: 'prop.stage', options: {}, at });
-      else if (spot.kind === 'seat' && place.type === 'square') items.push({ id, kind: 'prop', art: 'prop.bench', options: {}, at });
-      else if (spot.kind === 'work' && place.type === 'market' && shown !== 'shuttered') items.push({ id, kind: 'prop', art: 'prop.stall', options: {}, at });
-      else if (spot.kind === 'grave') {
-        const stone = state.headstones[graves];
-        graves += 1;
-        if (stone !== undefined) {
-          items.push({ id: `headstone:${stone.citizenId}`, kind: 'headstone', art: 'prop.headstone', options: {}, at, citizenId: stone.citizenId, label: `${stone.name} · ${stone.bornHour.slice(0, 10)} to ${stone.diedHour.slice(0, 10)}` });
-        }
-      }
-    }
-    if (place.type === 'square') {
-      items.push({ id: `prop:${place.id}:well`, kind: 'prop', art: 'prop.well', options: {}, at: { x: geometry.x + geometry.width / 2, y: geometry.y + geometry.height / 2 } });
-      if (ambience.banners !== null) {
-        const art = ambience.banners === 'black' ? 'prop.banner.black' : 'prop.banner';
-        for (const [index, corner] of [[0, 0], [geometry.width - 1, 0], [0, geometry.height - 1], [geometry.width - 1, geometry.height - 1]].entries()) {
-          items.push({ id: `prop:${place.id}:banner-${String(index)}`, kind: 'prop', art, options: {}, at: { x: geometry.x + (corner[0] ?? 0), y: geometry.y + (corner[1] ?? 0) }, motion: 'flutter' });
-        }
-      }
+    if (place.geometry.form === 'building') {
+      const colour = place.houseId === null ? undefined : houses.get(place.houseId)?.colour;
+      items.push(buildingItem(place, shown, colour));
+    } else {
+      items.push(...groundItems(place, shown, state, ambience));
     }
   }
 
@@ -271,55 +323,82 @@ export type Frame = {
   hidden: Set<string>;
 };
 
+/** Someone who may be moved apart from the others. */
+type Spaced = { id: string; at: Point; still: boolean };
+
+/** A cell of the grid as one number: rows of a million cells are more than any map holds. */
+function cellKey(cx: number, cy: number): number {
+  return cx * 1_000_003 + cy;
+}
+
+/** Everyone by the cell of the grid (cells `space` tiles wide) they stand in. */
+function gridOf(people: readonly Spaced[], space: number): Map<number, Spaced[]> {
+  const cells = new Map<number, Spaced[]>();
+  for (const person of people) {
+    const key = cellKey(Math.floor(person.at.x / space), Math.floor(person.at.y / space));
+    const cell = cells.get(key);
+    if (cell === undefined) cells.set(key, [person]);
+    else cell.push(person);
+  }
+  return cells;
+}
+
+/** The occupied cells around a point, its own included: the only ones that can hold someone too close. */
+function cellsAround(cells: ReadonlyMap<number, Spaced[]>, at: Point, space: number): Spaced[][] {
+  const cx = Math.floor(at.x / space);
+  const cy = Math.floor(at.y / space);
+  const around: Spaced[][] = [];
+  for (let dx = -1; dx <= 1; dx += 1) {
+    for (let dy = -1; dy <= 1; dy += 1) {
+      const cell = cells.get(cellKey(cx + dx, cy + dy));
+      if (cell !== undefined) around.push(cell);
+    }
+  }
+  return around;
+}
+
+/** Pushes two people apart, half each, if they stand closer than `space`; whether they did. */
+function pushApart(person: Spaced, other: Spaced, space: number): boolean {
+  let ox = other.at.x - person.at.x;
+  let oy = other.at.y - person.at.y;
+  const squared = ox * ox + oy * oy;
+  if (squared >= space * space) return false;
+  let apart = Math.sqrt(squared);
+  if (apart < 1e-6) {
+    // Two people on the very same point part along a direction their ids choose.
+    const angle = ((hashOf(`${person.id}|${other.id}`) % 360) * Math.PI) / 180;
+    ox = Math.cos(angle);
+    oy = Math.sin(angle);
+    apart = 1;
+  }
+  const push = (space - Math.sqrt(squared)) / 2 / apart;
+  person.at = { x: person.at.x - ox * push, y: person.at.y - oy * push };
+  other.at = { x: other.at.x + ox * push, y: other.at.y + oy * push };
+  return true;
+}
+
+/** One pass over everyone standing still, each pair looked at once (by id); whether anyone moved. */
+function spreadPass(still: readonly Spaced[], space: number): boolean {
+  const cells = gridOf(still, space);
+  let moved = false;
+  for (const person of still) {
+    for (const cell of cellsAround(cells, person.at, space)) {
+      for (const other of cell) {
+        if (other.id > person.id && pushApart(person, other, space)) moved = true;
+      }
+    }
+  }
+  return moved;
+}
+
 /** Two people standing still are kept at least this far apart, in tiles (HG-3: nobody stands in anybody). */
 export const PERSONAL_SPACE = 0.42;
 
 /** Moves apart whoever stands too close to someone else, the same way every frame. Walkers pass freely. */
-export function spreadOut(people: { id: string; at: Point; still: boolean }[], space = PERSONAL_SPACE): void {
+export function spreadOut(people: Spaced[], space = PERSONAL_SPACE): void {
   const still = people.filter((person) => person.still).sort((a, b) => compareText(a.id, b.id));
-  const cells = new Map<number, typeof still>();
-  // A cell of the grid as one number: rows of a million cells are more than any map holds.
-  const cellKey = (cx: number, cy: number): number => cx * 1_000_003 + cy;
   for (let pass = 0; pass < 3; pass += 1) {
-    cells.clear();
-    for (const person of still) {
-      const key = cellKey(Math.floor(person.at.x / space), Math.floor(person.at.y / space));
-      const cell = cells.get(key);
-      if (cell === undefined) cells.set(key, [person]);
-      else cell.push(person);
-    }
-    let moved = false;
-    const room = space * space;
-    for (const person of still) {
-      const cx = Math.floor(person.at.x / space);
-      const cy = Math.floor(person.at.y / space);
-      for (let dx = -1; dx <= 1; dx += 1) {
-        for (let dy = -1; dy <= 1; dy += 1) {
-          const cell = cells.get(cellKey(cx + dx, cy + dy));
-          if (cell === undefined) continue;
-          for (const other of cell) {
-            if (other.id <= person.id) continue;
-            let ox = other.at.x - person.at.x;
-            let oy = other.at.y - person.at.y;
-            const squared = ox * ox + oy * oy;
-            if (squared >= room) continue;
-            let apart = Math.sqrt(squared);
-            if (apart < 1e-6) {
-              // Two people on the very same point part along a direction their ids choose.
-              const angle = ((hashOf(`${person.id}|${other.id}`) % 360) * Math.PI) / 180;
-              ox = Math.cos(angle);
-              oy = Math.sin(angle);
-              apart = 1;
-            }
-            const push = (space - Math.sqrt(squared)) / 2 / apart;
-            person.at = { x: person.at.x - ox * push, y: person.at.y - oy * push };
-            other.at = { x: other.at.x + ox * push, y: other.at.y + oy * push };
-            moved = true;
-          }
-        }
-      }
-    }
-    if (!moved) return;
+    if (!spreadPass(still, space)) return;
   }
 }
 
@@ -345,20 +424,21 @@ function staged(pose: Pose, rooms: ReadonlyMap<string, Room>, minute: number): {
   return { pose: { ...pose, x: at.x, y: at.y, verb: 'walk', moving: true, direction: facing }, room: onFloor(room, at) ? room : null };
 }
 
-/** One frame: the scenery, the citizens where the script puts them this minute, and the townsfolk. */
-export function frameOf(input: FrameInput): Frame {
-  const houses = new Map(input.houses.map((house) => [house.id, house]));
-  const rooms = input.rooms ?? new Map<string, Room>();
-  const open = input.open ?? new Set<string>();
-  const positions = new Map<string, Point>();
-  const indoors = new Map<string, string>();
-  const hidden = new Set<string>();
-  const drawables: Drawable<SceneItem>[] = input.scenery.map((item) => {
-    if (item.footprint === undefined) return { kind: 'point', at: item.at, item };
-    return item.layer === 'room' ? { kind: 'room', footprint: item.footprint, item } : { kind: 'box', footprint: item.footprint, item };
-  });
+/** How a piece of scenery is ordered for drawing: by its point, its room floor, or its building's box. */
+function drawableOf(item: SceneItem): Drawable<SceneItem> {
+  if (item.footprint === undefined) return { kind: 'point', at: item.at, item };
+  return item.layer === 'room' ? { kind: 'room', footprint: item.footprint, item } : { kind: 'box', footprint: item.footprint, item };
+}
 
-  const people: { id: string; at: Point; still: boolean; item: SceneItem; citizenId: string | null }[] = [];
+/** Someone drawn this frame, before they are moved apart: a citizen, or one of the townsfolk (`citizenId` null). */
+type Person = Spaced & { item: SceneItem; citizenId: string | null };
+
+/** Where the citizens are this minute, and which of them are indoors and out of sight. */
+type Placing = { people: Person[]; indoors: Map<string, string>; hidden: Set<string> };
+
+function placeCitizens(input: FrameInput, rooms: ReadonlyMap<string, Room>, open: ReadonlySet<string>): Placing {
+  const houses = new Map(input.houses.map((house) => [house.id, house]));
+  const placing: Placing = { people: [], indoors: new Map(), hidden: new Set() };
   for (const citizen of input.citizens) {
     // The dead are never drawn (10.8); their headstone is part of the scenery.
     if (citizen.status === 'dead') continue;
@@ -368,27 +448,44 @@ export function frameOf(input: FrameInput): Frame {
     const { pose, room } = staged(scripted, rooms, input.minute);
     const item = citizenItem(citizen, houses.get(citizen.houseId), pose);
     if (room !== null) {
-      indoors.set(citizen.id, room.placeId);
-      if (!open.has(room.placeId)) hidden.add(citizen.id);
+      placing.indoors.set(citizen.id, room.placeId);
+      if (!open.has(room.placeId)) placing.hidden.add(citizen.id);
     }
-    people.push({ id: item.id, at: item.at, still: !pose.moving, item, citizenId: citizen.id });
+    placing.people.push({ id: item.id, at: item.at, still: !pose.moving, item, citizenId: citizen.id });
   }
-  for (const person of input.townsfolk) {
-    // At a building seen inside, every other townsperson is in the room; the street keeps the rest, and all of them while it is shut.
-    const room = open.has(person.placeId) ? rooms.get(person.placeId) : undefined;
-    // Their phase, already drawn at random for the hour, decides: half go in, each to a place of their own.
-    const inside = room !== undefined && room.slots.length > 0 && person.phase < 0.5;
-    const at = inside ? (room.slots[Math.floor(person.phase * 2 * 997) % room.slots.length] ?? room.door) : { x: person.x, y: person.y };
-    const item: SceneItem = { id: `folk:${person.id}`, kind: 'folk', art: `folk.${String(person.variant)}`, options: {}, at, motion: 'breathe' };
-    people.push({ id: item.id, at, still: true, item, citizenId: null });
-  }
+  return placing;
+}
+
+/** Where a townsperson stands: in the room of a building seen inside, or in the street. */
+function townspersonAt(person: Townsperson, rooms: ReadonlyMap<string, Room>, open: ReadonlySet<string>): Point {
+  // At a building seen inside, every other townsperson is in the room; the street keeps the rest, and all of them while it is shut.
+  const room = open.has(person.placeId) ? rooms.get(person.placeId) : undefined;
+  // Their phase, already drawn at random for the hour, decides: half go in, each to a place of their own.
+  const inside = room !== undefined && room.slots.length > 0 && person.phase < 0.5;
+  return inside ? (room.slots[Math.floor(person.phase * 2 * 997) % room.slots.length] ?? room.door) : { x: person.x, y: person.y };
+}
+
+function townsperson(person: Townsperson, rooms: ReadonlyMap<string, Room>, open: ReadonlySet<string>): Person {
+  const at = townspersonAt(person, rooms, open);
+  const item: SceneItem = { id: `folk:${person.id}`, kind: 'folk', art: `folk.${String(person.variant)}`, options: {}, at, motion: 'breathe' };
+  return { id: item.id, at, still: true, item, citizenId: null };
+}
+
+/** One frame: the scenery, the citizens where the script puts them this minute, and the townsfolk. */
+export function frameOf(input: FrameInput): Frame {
+  const rooms = input.rooms ?? new Map<string, Room>();
+  const open = input.open ?? new Set<string>();
+  const positions = new Map<string, Point>();
+  const drawables = input.scenery.map(drawableOf);
+  const { people, indoors, hidden } = placeCitizens(input, rooms, open);
+  for (const person of input.townsfolk) people.push(townsperson(person, rooms, open));
 
   spreadOut(people);
   for (const person of people) {
     const item = { ...person.item, at: person.at };
     if (person.citizenId !== null) positions.set(person.citizenId, item.at);
-    if (person.citizenId !== null && hidden.has(person.citizenId)) continue;
-    drawables.push({ kind: 'point', at: item.at, item });
+    // A citizen inside a building that is not open to view is placed but not drawn.
+    if (person.citizenId === null || !hidden.has(person.citizenId)) drawables.push({ kind: 'point', at: item.at, item });
   }
   return { items: inDrawOrder(drawables), positions, indoors, hidden };
 }

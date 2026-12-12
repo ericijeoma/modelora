@@ -75,10 +75,8 @@ describe('live an hour (S5.2)', () => {
 
     system.wait(1);
     expect((await system.town.liveMissingHours(system.context())).hours).toEqual(['2026-12-10T15']);
-    for (const hourId of ['2026-12-10T12', '2026-12-10T15'] as const) {
-      const tick = await system.eventLog.getTick(hourId);
-      expect(tick).toMatchObject({ status: 'completed', eventCount: (await hourEvents(system, hourId)).length });
-    }
+    const ticks = await Promise.all((['2026-12-10T12', '2026-12-10T15'] as const).map(async (hourId) => ({ tick: await system.eventLog.getTick(hourId), events: await hourEvents(system, hourId) })));
+    for (const { tick, events } of ticks) expect(tick).toMatchObject({ status: 'completed', eventCount: events.length });
   });
 
   it('row 4: a tick for an hour already completed has no effect', async () => {
@@ -142,7 +140,8 @@ describe('live an hour (S5.2)', () => {
     const two = await founded();
     const other = new TownSystem();
     await other.found('another-seed');
-    for (const system of [one, two, other]) await system.town.liveMissingHours(system.context());
+    // Three villages apart from one another, so they live their hours at the same time.
+    await Promise.all([one, two, other].map((system) => system.town.liveMissingHours(system.context())));
     const seedsOf = async (system: TownSystem): Promise<(string | undefined)[]> => [(await system.eventLog.getTick('2026-12-10T12'))?.seed, (await system.eventLog.getTick('2026-12-10T13'))?.seed];
     expect(await seedsOf(one)).toEqual(await seedsOf(two));
     expect((await seedsOf(one))[0]).not.toBe((await seedsOf(one))[1]);

@@ -1,12 +1,14 @@
 // `pnpm lint:workflows`: the workflow linter of S6.9, actionlint, over `.github/workflows`.
 //
-// `actionlint` on the PATH is used when there is one (CI installs it). Otherwise the pinned
-// release is downloaded once into `.tools/`, which git ignores, and is used only if its SHA-256
-// is the one written here (taken from the release's own checksum file; docs/VERSIONS.md).
+// `actionlint` in a fixed folder of the PATH is used when there is one (CI installs it). Otherwise
+// the pinned release is downloaded once into `.tools/`, which git ignores, and is used only if its
+// SHA-256 is the one written here (taken from the release's own checksum file; docs/VERSIONS.md).
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+
+import { findExecutable } from './lib/executable.ts';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const VERSION = '1.7.12';
@@ -23,9 +25,12 @@ function fail(message: string): never {
   process.exit(1);
 }
 
-function onPath(): boolean {
-  const result = spawnSync('actionlint', ['-version'], { stdio: 'ignore' });
-  return result.error === undefined && result.status === 0;
+/** The actionlint in a fixed folder of PATH (scripts/lib/executable.ts), when there is one that runs. */
+function onPath(): string | null {
+  const found = findExecutable('actionlint');
+  if (found === null) return null;
+  const result = spawnSync(found, ['-version'], { stdio: 'ignore' });
+  return result.error === undefined && result.status === 0 ? found : null;
 }
 
 /** The pinned actionlint under `.tools/`, downloaded and verified when it is not there yet. */
@@ -48,14 +53,14 @@ async function pinned(): Promise<string> {
   const archivePath = join(folder, archive.file);
   writeFileSync(archivePath, bytes);
   // The tar of Windows itself reads zip files; the tar of Git Bash does not.
-  const tar = process.platform === 'win32' ? join(process.env.SystemRoot ?? String.raw`C:\Windows`, 'System32', 'tar.exe') : 'tar';
-  const unpacked = spawnSync(tar, ['-xf', archivePath, '-C', folder], { stdio: 'inherit' });
+  const tar = process.platform === 'win32' ? join(process.env.SystemRoot ?? String.raw`C:\Windows`, 'System32', 'tar.exe') : findExecutable('tar');
+  const unpacked = tar === null ? null : spawnSync(tar, ['-xf', archivePath, '-C', folder], { stdio: 'inherit' });
   rmSync(archivePath, { force: true });
-  if (unpacked.error !== undefined || unpacked.status !== 0 || !existsSync(binary)) fail(`could not unpack ${archive.file}`);
+  if (unpacked === null || unpacked.error !== undefined || unpacked.status !== 0 || !existsSync(binary)) fail(`could not unpack ${archive.file}`);
   return binary;
 }
 
-const actionlint = onPath() ? 'actionlint' : await pinned();
+const actionlint = onPath() ?? (await pinned());
 const result = spawnSync(actionlint, ['-color'], { cwd: ROOT, stdio: 'inherit' });
 if (result.error !== undefined) fail(`could not start actionlint: ${result.error.message}`);
 const status = result.status ?? 1;

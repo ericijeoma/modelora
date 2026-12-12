@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { runActions } from './actions.ts';
 import { runCalendar } from './calendar.ts';
 import { canonicalOrder, rescoreJob, rowForKeyword, rumorConfirmedBy, runSignals, updatePlaceStates } from './signals.ts';
+import { compareText } from './support.ts';
 import { Tick } from './tick.ts';
 
 const rules = shippedRules();
@@ -343,7 +344,7 @@ const KINDS: Record<Signal['kind'], () => void> = {
 
 describe('the rulebook (S4.5)', () => {
   it('has a test for each of the 20 signal kinds', () => {
-    expect(Object.keys(KINDS).sort()).toEqual([...SIGNAL_KINDS].sort());
+    expect(Object.keys(KINDS).sort(compareText)).toEqual([...SIGNAL_KINDS].sort(compareText));
     expect(SIGNAL_KINDS).toHaveLength(20);
   });
 

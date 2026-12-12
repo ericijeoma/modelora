@@ -9,7 +9,7 @@ import { runCalendar } from './calendar.ts';
 import { applyEvent, fold, hashState } from './fold.ts';
 import { foundVillage } from './found.ts';
 import { createSimulatingEngine, simulateHour, skipTime } from './index.ts';
-import { SimulationError } from './support.ts';
+import { SimulationError, compareText } from './support.ts';
 import { Tick } from './tick.ts';
 
 const rules = shippedRules();
@@ -68,7 +68,7 @@ describe('foundVillage (6.2, D-011)', () => {
       expect(citizen.bornHour).toBe(VILLAGE_FOUNDING_HOUR);
       spots.add(`${citizen.workplaceId ?? ''}/${citizen.workSpotId ?? ''}`);
       const housemates = Object.values(village.citizens).filter((other) => other.id !== citizen.id && other.houseId === citizen.houseId);
-      expect(Object.keys(citizen.relationships).sort()).toEqual(housemates.map((other) => other.id).sort());
+      expect(Object.keys(citizen.relationships).sort(compareText)).toEqual(housemates.map((other) => other.id).sort(compareText));
       for (const relationship of Object.values(citizen.relationships)) expect(relationship).toEqual({ affinity: 25, trust: 60, label: 'kin', met: true });
     }
     // No two founders share a work spot.
@@ -164,7 +164,7 @@ describe('a tick in progress', () => {
     const tick = start();
     const crowded = { ...tick.state, citizens: Object.fromEntries(Object.entries(tick.state.citizens).map(([id, citizen]) => [id, { ...citizen, homeId: 'oakhouse-home-1' }])) };
     tick.state = crowded;
-    const beds = Object.keys(crowded.citizens).sort().map((id) => tick.bed(tick.citizen(id)).spot.id);
+    const beds = Object.keys(crowded.citizens).sort(compareText).map((id) => tick.bed(tick.citizen(id)).spot.id);
     // Four beds for eight residents: the fifth shares the first bed.
     expect(beds).toEqual(['bed-1', 'bed-2', 'bed-3', 'bed-4', 'bed-1', 'bed-2', 'bed-3', 'bed-4']);
     // The dead give up their bed.
@@ -179,7 +179,7 @@ describe('a tick in progress', () => {
     expect(tick.whereabouts(hero)).toEqual({ placeId: 'oakhouse-home-1', spotId: 'bed-1', tile: [hero.position!.x, hero.position!.y], known: true });
     expect(tick.whereabouts({ ...hero, position: { placeId: 'square', spotId: 'stage', x: 24, y: 34 } })).toEqual({ placeId: 'square', spotId: 'stage', tile: [24, 34], known: true });
     expect(tick.whereabouts({ ...hero, position: null })).toEqual({ placeId: 'oakhouse-home-1', spotId: 'bed-1', tile: [hero.position!.x, hero.position!.y], known: false });
-    expect(tick.townsfolk().map((citizen) => citizen.id)).toEqual(Object.keys(tick.state.citizens).sort());
+    expect(tick.townsfolk().map((citizen) => citizen.id)).toEqual(Object.keys(tick.state.citizens).sort(compareText));
   });
 });
 
@@ -228,7 +228,7 @@ describe('simulateHour (7)', () => {
     for (const scene of first.scenes) {
       const own = actions.filter((action) => action.payload.sceneKey === scene.brief.sceneKey);
       expect(own.length).toBeGreaterThan(0);
-      expect(own.map((action) => action.payload.citizenId).sort()).toEqual(scene.participantIds);
+      expect(own.map((action) => action.payload.citizenId).sort(compareText)).toEqual(scene.participantIds);
       expect(Math.max(...own.map((action) => action.payload.score))).toBe(scene.score);
       expect(own.every((action) => action.payload.placeId === scene.placeId)).toBe(true);
     }

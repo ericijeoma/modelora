@@ -2,7 +2,7 @@
 // source that fails is a degradation, never a failed run).
 import type { CatalogEntry, FeedItem, HeadlineRecord, StoredEvent } from '@modelora/contracts';
 import { TownSystem, overriding, sampleCatalog, sampleCatalogEntry, sampleFeedItem } from '@modelora/testkit';
-import { InvariantError } from '@modelora/utilities';
+import { compareText, InvariantError } from '@modelora/utilities';
 import { describe, expect, it } from 'vitest';
 
 import { hourToApplyAt, lineTerm, newsManager, searchTerms, termsForHour } from './index.ts';
@@ -50,7 +50,7 @@ describe('what the village is searched for (6.1)', () => {
     const state = (await system.eventLog.loadCheckpoint(founding.hour))?.state;
     if (state === undefined) throw new Error('no genesis checkpoint');
     const terms = searchTerms(state);
-    expect(terms).toEqual([...terms].sort());
+    expect(terms).toEqual([...terms].sort(compareText));
     expect(new Set(terms).size).toBe(terms.length);
     expect(terms).toEqual(expect.arrayContaining(['oakhouse', 'riverhall', 'stoneyard', 'windmere', 'ember', 'willow', 'flint']));
 

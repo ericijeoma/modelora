@@ -14,7 +14,7 @@
  * never logged, stored or put in an error.
  */
 import type { BudgetsConfig, ChatMessage, DateId, Degradation, ModelAccess, ModelForm, ModelOutcome, ModelTask, ModelUsage, ModelUsageRow, ModelsConfig } from '@modelora/contracts';
-import { BudgetGuard, compareText, dateIdOf, estimateTokens, ExternalError } from '@modelora/utilities';
+import { BudgetGuard, compareText, dateIdOf, estimateTokens, ExternalError, firstInOrder } from '@modelora/utilities';
 import type { Clock, Logger, Reservation } from '@modelora/utilities';
 import { z } from 'zod';
 
@@ -68,6 +68,25 @@ type ModelResult<T> =
   | { kind: 'retired' }
   | { kind: 'failed'; reason: string };
 
+/** One model of the chain, asked for one form. */
+type Ask<T> = { modelId: string; task: ModelTask; messages: ChatMessage[]; form: ModelForm<T>; schema: unknown };
+
+/** What the models of the chain that did not answer came to, gathered as the chain is tried. */
+type FallenThrough = { degradations: Degradation[]; retired: string[]; requestsMade: boolean };
+
+/** Why a model of the chain did not answer, as its degradation says it. */
+function fallbackReason(result: Exclude<ModelResult<unknown>, { kind: 'ok' }>): string {
+  if (result.kind === 'budget') return `budget:${result.limit}`;
+  return result.kind === 'retired' ? 'retired' : result.reason;
+}
+
+/** The usage a reply reported; without one, the estimate is counted as its total. */
+function usageFrom(reported: z.infer<typeof CompletionSchema>['usage'], estimate: number): ModelUsage {
+  return reported === undefined
+    ? { promptTokens: 0, completionTokens: 0, totalTokens: estimate }
+    : { promptTokens: reported.prompt_tokens, completionTokens: reported.completion_tokens, totalTokens: reported.total_tokens };
+}
+
 /**
  * The tokens to count for a request. A reply reports its own. An invalid reply and a timeout were
  * (or may have been) generated, so the estimate is counted. A refused request used none.
@@ -108,31 +127,15 @@ export class HttpModel implements ModelAccess {
   async complete<T>(task: ModelTask, messages: ChatMessage[], form: ModelForm<T>): Promise<ModelOutcome<T>> {
     const schema = strictJsonSchema(form.schema);
     const alreadyRetired = new Set(await this.retiredModels());
-    const degradations: Degradation[] = [];
-    const retired: string[] = [];
-    let requestsMade = false;
+    const candidates = this.#options.models.chains[task].filter((modelId) => !alreadyRetired.has(modelId));
+    const fallen: FallenThrough = { degradations: [], retired: [], requestsMade: false };
 
-    for (const modelId of this.#options.models.chains[task]) {
-      if (alreadyRetired.has(modelId)) continue;
-      const result = await this.#askModel(modelId, task, messages, form, schema);
-      if (result.kind === 'ok') return { ok: true, value: result.value, modelId, usage: result.usage, degradations, retired };
+    // In the chain's order, one model at a time: a model is asked only when every one before it failed (8.3).
+    const answer = await firstInOrder(candidates, (modelId) => this.#tryModel({ modelId, task, messages, form, schema }, fallen));
+    if (answer !== undefined) return answer;
 
-      if (result.kind === 'budget') {
-        degradations.push({ dependency: 'model', target: modelId, reason: `budget:${result.limit}`, count: 1 });
-      } else {
-        requestsMade = true;
-        if (result.kind === 'retired') {
-          retired.push(modelId);
-          await this.#markRetired(modelId);
-        }
-        degradations.push({ dependency: 'model', target: modelId, reason: result.kind === 'retired' ? 'retired' : result.reason, count: 1 });
-      }
-      await this.#countFallback(modelId);
-      this.#logger.warn('model.fallback', { task, modelId, reason: degradations.at(-1)?.reason });
-    }
-
-    const onlyBudget = !requestsMade && degradations.length > 0;
-    return { ok: false, reason: onlyBudget ? 'budget' : 'chain_exhausted', degradations, retired };
+    const onlyBudget = !fallen.requestsMade && fallen.degradations.length > 0;
+    return { ok: false, reason: onlyBudget ? 'budget' : 'chain_exhausted', degradations: fallen.degradations, retired: fallen.retired };
   }
 
   async usage(date: DateId): Promise<ModelUsageRow[]> {
@@ -160,27 +163,50 @@ export class HttpModel implements ModelAccess {
 
   // ---- One model of the chain ---------------------------------------------------------------
 
-  /** Steps 1 to 5 for one model: a first request, and one more if the reply was invalid. */
-  async #askModel<T>(modelId: string, task: ModelTask, messages: ChatMessage[], form: ModelForm<T>, schema: unknown): Promise<ModelResult<T>> {
-    let conversation = messages;
-    for (let tries = 0; ; tries += 1) {
-      const admitted = await this.#admit(modelId, task, conversation, schema);
-      if (admitted.kind === 'budget') return admitted;
+  /**
+   * One model of the chain: its answer, or `undefined` once the reason it did not answer is
+   * recorded (a retired model is also marked retired, and the fallback counted and logged).
+   */
+  async #tryModel<T>(ask: Ask<T>, fallen: FallenThrough): Promise<ModelOutcome<T> | undefined> {
+    const { modelId, task } = ask;
+    const result = await this.#askModel(ask);
+    if (result.kind === 'ok') return { ok: true, value: result.value, modelId, usage: result.usage, degradations: fallen.degradations, retired: fallen.retired };
 
-      const attempt = await this.#request(modelId, task, conversation, form, schema, admitted.estimate);
-      const actualTokens = tokensToCount(attempt, admitted.estimate);
-      const { overrun } = admitted.guard.settle(admitted.reservation, actualTokens);
-      await this.#addTokens(modelId, admitted.date, actualTokens);
-      if (overrun) this.#logger.error('model.request_over_ceiling', { modelId, task, tokens: actualTokens, ceiling: this.#options.budgets.tokensPerRequest });
-
-      if (attempt.kind !== 'invalid') return attempt;
-      this.#logger.warn('model.invalid_reply', { modelId, task, tries: tries + 1, problem: attempt.problem });
-      if (tries >= 1) return { kind: 'failed', reason: 'invalid_reply' };
-      conversation = [
-        ...messages,
-        { role: 'user', content: `Your previous reply was rejected: ${attempt.problem}. Reply again with JSON that matches the schema exactly.` },
-      ];
+    // A refusal by the Budget guard sent nothing; every other outcome came from a request.
+    if (result.kind !== 'budget') fallen.requestsMade = true;
+    if (result.kind === 'retired') {
+      fallen.retired.push(modelId);
+      await this.#markRetired(modelId);
     }
+    const reason = fallbackReason(result);
+    fallen.degradations.push({ dependency: 'model', target: modelId, reason, count: 1 });
+    await this.#countFallback(modelId);
+    this.#logger.warn('model.fallback', { task, modelId, reason });
+    return undefined;
+  }
+
+  /** Steps 1 to 5 for one model: a first request, and one more if the reply was invalid. */
+  async #askModel<T>(ask: Ask<T>): Promise<ModelResult<T>> {
+    const first = await this.#askOnce(ask, ask.messages, 1);
+    if (first.kind !== 'invalid') return first;
+    const retry: ChatMessage = { role: 'user', content: `Your previous reply was rejected: ${first.problem}. Reply again with JSON that matches the schema exactly.` };
+    const second = await this.#askOnce(ask, [...ask.messages, retry], 2);
+    return second.kind === 'invalid' ? { kind: 'failed', reason: 'invalid_reply' } : second;
+  }
+
+  /** Steps 1 to 3 once: the Budget guard, one request, and the tokens it used counted. An invalid reply is logged. */
+  async #askOnce<T>(ask: Ask<T>, conversation: ChatMessage[], tries: number): Promise<Attempt<T> | { kind: 'budget'; limit: string }> {
+    const { modelId, task, form, schema } = ask;
+    const admitted = await this.#admit(modelId, task, conversation, schema);
+    if (admitted.kind === 'budget') return admitted;
+
+    const attempt = await this.#request(modelId, task, conversation, form, schema, admitted.estimate);
+    const actualTokens = tokensToCount(attempt, admitted.estimate);
+    const { overrun } = admitted.guard.settle(admitted.reservation, actualTokens);
+    await this.#addTokens(modelId, admitted.date, actualTokens);
+    if (overrun) this.#logger.error('model.request_over_ceiling', { modelId, task, tokens: actualTokens, ceiling: this.#options.budgets.tokensPerRequest });
+    if (attempt.kind === 'invalid') this.#logger.warn('model.invalid_reply', { modelId, task, tries, problem: attempt.problem });
+    return attempt;
   }
 
   /** Step 1: the Budget guard, loaded from what `llm_usage` says was used today. */
@@ -222,31 +248,33 @@ export class HttpModel implements ModelAccess {
 
   /** Steps 2 and 3: one HTTP request, and local validation of the reply. */
   async #request<T>(modelId: string, task: ModelTask, messages: ChatMessage[], form: ModelForm<T>, schema: unknown, estimate: number): Promise<Attempt<T>> {
-    let status: number;
-    let text: string;
+    let reply: { status: number; text: string };
     try {
-      ({ status, text } = await this.#send(modelId, task, messages, form.name, schema));
+      reply = await this.#send(modelId, task, messages, form.name, schema);
     } catch (error) {
       // Only the outside world failing is absorbed here (12.2). Anything else is a bug and goes on up.
       if (!(error instanceof ExternalError)) throw error;
       return { kind: 'failed', reason: typeof error.context.reason === 'string' ? error.context.reason : 'network_error' };
     }
+    if (reply.status < 200 || reply.status >= 300) return this.#refusal(reply.status, reply.text);
+    return this.#readReply(modelId, task, reply.text, form, estimate);
+  }
 
-    if (status < 200 || status >= 300) {
-      const error = ErrorBodySchema.safeParse(this.#parseJson(text));
-      const message = error.success ? error.data.error.message : '';
-      if (status === 404 || RETIRED_MESSAGE.test(message)) return { kind: 'retired' };
-      return { kind: 'failed', reason: `http_${String(status)}` };
-    }
+  /** A reply that is not a success: the model is gone for good (8.6), or this request failed. */
+  #refusal(status: number, text: string): Attempt<never> {
+    const error = ErrorBodySchema.safeParse(this.#parseJson(text));
+    const message = error.success ? error.data.error.message : '';
+    if (status === 404 || RETIRED_MESSAGE.test(message)) return { kind: 'retired' };
+    return { kind: 'failed', reason: `http_${String(status)}` };
+  }
 
+  /** Step 3: a successful response read as a chat completion, and its reply validated against the form. */
+  #readReply<T>(modelId: string, task: ModelTask, text: string, form: ModelForm<T>, estimate: number): Attempt<T> {
     const completion = CompletionSchema.safeParse(this.#parseJson(text));
     if (!completion.success) return { kind: 'invalid', problem: 'the response was not a chat completion' };
     const reported = completion.data.usage;
     if (reported === undefined) this.#logger.warn('model.usage_missing', { modelId, task, estimate });
-    const usage: ModelUsage =
-      reported === undefined
-        ? { promptTokens: 0, completionTokens: 0, totalTokens: estimate }
-        : { promptTokens: reported.prompt_tokens, completionTokens: reported.completion_tokens, totalTokens: reported.total_tokens };
+    const usage = usageFrom(reported, estimate);
 
     const content = completion.data.choices[0]?.message.content ?? '';
     const parsed = this.#parseJson(content);

@@ -51,7 +51,7 @@ describe('the documentation (S8.9)', () => {
     const section = spec.slice(start, spec.indexOf('\n---', start));
     const doc = readRepoText('docs/WHERE_TO_FIX.md');
     const sectionRows = section.split(/\r?\n/).filter((line) => line.startsWith('| ') && !line.startsWith('| Symptom'));
-    expect(sectionRows.length).toBe(25);
+    expect(sectionRows).toHaveLength(25);
     for (const row of sectionRows) expect(doc, row).toContain(row);
   });
 });

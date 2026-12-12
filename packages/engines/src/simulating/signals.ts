@@ -6,7 +6,7 @@
  * wealth or population (6.6): its branch emits nothing but the rumor itself and talk.
  */
 import { BOUNDS, addDays, addHours, hourOfDate, hoursBetween } from '@modelora/contracts';
-import type { Citizen, DueSignal, FeaturesRules, ModelPortrait, NewEventOf, Rumor, Signal, VillageState } from '@modelora/contracts';
+import type { Citizen, DueSignal, FeaturesRules, ModelPortrait, NewEventOf, NewsItem, Position, Rumor, Signal, VillageState } from '@modelora/contracts';
 import { hashValue } from '@modelora/utilities/random';
 
 import { chooseJob, createCitizen, isIgnoredCapability, jobScore, positionAt } from './citizens.ts';
@@ -21,6 +21,8 @@ import type { Tick } from './tick.ts';
 import { desiredPlaceState, presentAt, recentLoudness, storylinesOf } from './world.ts';
 
 type StandingReason = NewEventOf<'citizen.standing_changed'>['payload']['reason'];
+/** The rulebook's entry for a kind of signal (4.5). */
+type RulebookEntry = Tick['rules']['rulebook']['signals'][Signal['kind']];
 
 /** The house a signal is about when its subject is not a living citizen: the subject itself, or the house it names. */
 function houseNamedBy(signal: { subjectId: string; houseId: string | null }, houses: Readonly<Record<string, unknown>>): string | null {
@@ -163,83 +165,110 @@ function witnesses(tick: Tick, placeId: string, subjectId: string, alsoHouse: st
   return [...ids].sort(compareText);
 }
 
+/** The latest news of a model's birth, if any: what its arrival answers. */
+function birthNewsOf(tick: Tick, modelId: string): NewsItem | undefined {
+  return sortedKeys(tick.state.news)
+    .map((id) => need(tick.state.news[id], 'news item'))
+    .filter((item) => item.subjectId === modelId && (item.kind === 'birth' || item.kind === 'heir_born'))
+    .sort((a, b) => compareText(b.applyAt, a.applyAt))[0];
+}
+
+/** Why a model is admitted: a rumor of it came true, it is an heir, or it drew enough attention. */
+function admissionReason(rumor: Rumor | null, parentId: string | null): 'rumor_confirmed' | 'heir' | 'attention' {
+  if (rumor !== null) return 'rumor_confirmed';
+  if (parentId !== null) return 'heir';
+  return 'attention';
+}
+
+/** Where a newcomer first stands: an heir in the hall of their house once it is built, anyone else at the gate. */
+function arrivalPosition(tick: Tick, houseId: string, parentId: string | null): { position: Position; bornAtHall: boolean } {
+  const hall = tick.state.places[hallId(houseId)];
+  const bornAtHall = parentId !== null && hall !== undefined && hall.constructionStage >= 4;
+  const position = bornAtHall ? positionAt(tick.state, tick.rules, tick.map, hall.id, 'gather') : positionAt(tick.state, tick.rules, tick.map, tick.fixedPlace('gate'), 'entrance');
+  return { position, bornAtHall };
+}
+
+/** A parent takes pride in an heir, and remembers the birth. */
+function prideInHeir(tick: Tick, parentId: string, heir: Citizen, birth: NewsItem | undefined, arrivalId: string): void {
+  const what = fillTemplate(tick.rules.templates.ticker['citizen.heir_born'], slots({ subject: heir.displayName, house: need(tick.state.houses[heir.houseId], 'house').name }));
+  const pride = tick.rules.rulebook.heirParentPride;
+  feel(tick, parentId, { key: `heir:${heir.id}`, kind: 'event', what, aboutId: heir.id, signalId: birth?.signalId ?? null, strength: pride }, { emotions: [{ emotion: 'pride', delta: pride }], relations: [] }, [arrivalId]);
+}
+
+/** A newcomer who comes in through the gate makes an entrance: a scene, and the arrival as an action. */
+function enterTown(tick: Tick, newcomer: Citizen, position: Position, loudness: number, birth: NewsItem | undefined, arrivalId: string): void {
+  const scene = sceneFor(tick, { placeId: position.placeId, verb: 'arrive', atMinute: 0, participantIds: [newcomer.id], loudness, signalId: birth?.signalId ?? null, firstMeeting: false, causes: [arrivalId] });
+  tick.emit(
+    'action.performed',
+    {
+      citizenId: newcomer.id,
+      verb: 'arrive',
+      placeId: position.placeId,
+      spotId: position.spotId,
+      startMinute: 0,
+      walkMinutes: 0,
+      durationMinutes: tick.rules.behavior.verbs.arrive.minMinutes,
+      path: [],
+      partnerId: null,
+      driver: 'event',
+      customers: 0,
+      effects: { needs: [], emotions: [], relations: [] },
+      sceneKey: scene.sceneKey,
+      score: scene.score,
+    },
+    { causes: [arrivalId] },
+  );
+}
+
+/** A rumor comes true (6.6): those who believed it are proud, and its storylines close as confirmed. */
+function confirmRumor(tick: Tick, rumor: Rumor, newcomer: Citizen, arrivalId: string): void {
+  const pride = tick.rules.rulebook.rumorBelieverPride;
+  const believerIds = tick.townsfolk().filter((other) => other.id !== newcomer.id && other.knowledge.includes(rumor.signalId)).map((other) => other.id);
+  tick.emit(
+    'rumor.resolved',
+    { rumorId: rumor.id, citizenId: newcomer.id, believerIds, effects: { needs: [], emotions: believerIds.map((id) => ({ citizenId: id, emotion: 'pride' as const, delta: pride })), relations: [] } },
+    { causes: [arrivalId] },
+  );
+  for (const storyline of sortedKeys(tick.state.storylines).map((id) => need(tick.state.storylines[id], 'storyline'))) {
+    if (storyline.type === 'rumor' && storyline.anchorId === rumor.id) closeStoryline(tick, storyline.id, 'confirmed', [arrivalId]);
+  }
+}
+
+/** What a birth sets going: the rulebook's follow-ups and storyline, and a festival when it was loud enough. */
+function celebrateBirth(tick: Tick, entry: RulebookEntry, newcomer: Citizen, loudness: number, birth: NewsItem | undefined, arrivalId: string): void {
+  const subject = { ids: [newcomer.id], houseId: newcomer.houseId, homeId: newcomer.homeId };
+  const dueHour = startFollowUps(tick, entry.followUps, tick.hourId, subject, [arrivalId]);
+  if (entry.opensStoryline !== null) openStoryline(tick, { type: entry.opensStoryline, subjectIds: [newcomer.id], anchorId: birth?.signalId ?? null, dueHour }, [arrivalId]);
+  if (entry.festivalAtLoudness !== null && loudness >= entry.festivalAtLoudness) {
+    const festival = startCalendarEvent(tick, { kind: 'festival', placeId: tick.fixedPlace('square'), subjectIds: [newcomer.id], endsAt: addHours(tick.hourId, tick.rules.rulebook.festival.durationHours) }, [arrivalId]);
+    if (festival !== null) openStoryline(tick, { type: 'festival', subjectIds: [newcomer.id], anchorId: festival.payload.eventId }, [festival.id]);
+  }
+}
+
 /** A model becomes a citizen: house, sheet, arrival, storyline, welcome (6.2, 7.2). */
 function admit(tick: Tick, portrait: ModelPortrait, attention: number): void {
-  const birth = sortedKeys(tick.state.news)
-    .map((id) => need(tick.state.news[id], 'news item'))
-    .filter((item) => item.subjectId === portrait.id && (item.kind === 'birth' || item.kind === 'heir_born'))
-    .sort((a, b) => compareText(b.applyAt, a.applyAt))[0];
+  const birth = birthNewsOf(tick, portrait.id);
   const causes = [birth?.eventId ?? tick.dayCause];
   if (!(portrait.houseId in tick.state.houses)) foundHouse(tick, portrait, causes);
 
   const parentId = portrait.parentId !== null && portrait.parentId in tick.state.citizens ? portrait.parentId : null;
-  const kind = parentId === null ? 'birth' : 'heir_born';
-  const entry = tick.rules.rulebook.signals[kind];
+  const entry = tick.rules.rulebook.signals[parentId === null ? 'birth' : 'heir_born'];
   const loudness = Math.min(BOUNDS.loudness.max, attention);
-  const hall = tick.state.places[hallId(portrait.houseId)];
-  const bornAtHall = parentId !== null && hall !== undefined && hall.constructionStage >= 4;
-  const position = bornAtHall ? positionAt(tick.state, tick.rules, tick.map, hall.id, 'gather') : positionAt(tick.state, tick.rules, tick.map, tick.fixedPlace('gate'), 'entrance');
+  const { position, bornAtHall } = arrivalPosition(tick, portrait.houseId, parentId);
   const citizen = createCitizen(portrait, { fame: changedValue(0, entry.subject.fame, loudness), hourId: tick.hourId, position }, tick.state, tick.rules, tick.map);
   const rumor = rumorConfirmedBy(portrait, tick.state);
 
-  let reason: 'rumor_confirmed' | 'heir' | 'attention' = 'attention';
-  if (rumor !== null) reason = 'rumor_confirmed';
-  else if (parentId !== null) reason = 'heir';
-  const admitted = tick.emit('registry.admitted', { citizenId: citizen.id, reason, attention: round2(attention) }, { causes });
+  const admitted = tick.emit('registry.admitted', { citizenId: citizen.id, reason: admissionReason(rumor, parentId), attention: round2(attention) }, { causes });
   tick.admitted.add(citizen.id);
   const arrival =
     parentId === null
       ? tick.emit('citizen.arrived', { citizen, rumorId: rumor?.id ?? null }, { causes: [admitted.id, ...causes] })
       : tick.emit('citizen.heir_born', { citizen, parentId }, { causes: [admitted.id, ...causes] });
 
-  if (parentId !== null && isInTown(tick.citizen(parentId))) {
-    const what = fillTemplate(tick.rules.templates.ticker['citizen.heir_born'], slots({ subject: citizen.displayName, house: need(tick.state.houses[citizen.houseId], 'house').name }));
-    const pride = tick.rules.rulebook.heirParentPride;
-    feel(tick, parentId, { key: `heir:${citizen.id}`, kind: 'event', what, aboutId: citizen.id, signalId: birth?.signalId ?? null, strength: pride }, { emotions: [{ emotion: 'pride', delta: pride }], relations: [] }, [arrival.id]);
-  }
-  if (!bornAtHall) {
-    const scene = sceneFor(tick, { placeId: position.placeId, verb: 'arrive', atMinute: 0, participantIds: [citizen.id], loudness, signalId: birth?.signalId ?? null, firstMeeting: false, causes: [arrival.id] });
-    tick.emit(
-      'action.performed',
-      {
-        citizenId: citizen.id,
-        verb: 'arrive',
-        placeId: position.placeId,
-        spotId: position.spotId,
-        startMinute: 0,
-        walkMinutes: 0,
-        durationMinutes: tick.rules.behavior.verbs.arrive.minMinutes,
-        path: [],
-        partnerId: null,
-        driver: 'event',
-        customers: 0,
-        effects: { needs: [], emotions: [], relations: [] },
-        sceneKey: scene.sceneKey,
-        score: scene.score,
-      },
-      { causes: [arrival.id] },
-    );
-  }
-  if (rumor !== null) {
-    const pride = tick.rules.rulebook.rumorBelieverPride;
-    const believerIds = tick.townsfolk().filter((other) => other.id !== citizen.id && other.knowledge.includes(rumor.signalId)).map((other) => other.id);
-    tick.emit(
-      'rumor.resolved',
-      { rumorId: rumor.id, citizenId: citizen.id, believerIds, effects: { needs: [], emotions: believerIds.map((id) => ({ citizenId: id, emotion: 'pride' as const, delta: pride })), relations: [] } },
-      { causes: [arrival.id] },
-    );
-    for (const storyline of sortedKeys(tick.state.storylines).map((id) => need(tick.state.storylines[id], 'storyline'))) {
-      if (storyline.type === 'rumor' && storyline.anchorId === rumor.id) closeStoryline(tick, storyline.id, 'confirmed', [arrival.id]);
-    }
-  }
-
-  const subject = { ids: [citizen.id], houseId: citizen.houseId, homeId: citizen.homeId };
-  const dueHour = startFollowUps(tick, entry.followUps, tick.hourId, subject, [arrival.id]);
-  if (entry.opensStoryline !== null) openStoryline(tick, { type: entry.opensStoryline, subjectIds: [citizen.id], anchorId: birth?.signalId ?? null, dueHour }, [arrival.id]);
-  if (entry.festivalAtLoudness !== null && loudness >= entry.festivalAtLoudness) {
-    const festival = startCalendarEvent(tick, { kind: 'festival', placeId: tick.fixedPlace('square'), subjectIds: [citizen.id], endsAt: addHours(tick.hourId, tick.rules.rulebook.festival.durationHours) }, [arrival.id]);
-    if (festival !== null) openStoryline(tick, { type: 'festival', subjectIds: [citizen.id], anchorId: festival.payload.eventId }, [festival.id]);
-  }
+  if (parentId !== null && isInTown(tick.citizen(parentId))) prideInHeir(tick, parentId, citizen, birth, arrival.id);
+  if (!bornAtHall) enterTown(tick, citizen, position, loudness, birth, arrival.id);
+  if (rumor !== null) confirmRumor(tick, rumor, citizen, arrival.id);
+  celebrateBirth(tick, entry, citizen, loudness, birth, arrival.id);
   if (birth !== undefined) tell(tick, birth.signalId, witnesses(tick, position.placeId, citizen.id, parentId === null ? null : citizen.houseId), { id: null, placeId: position.placeId });
 }
 
@@ -320,6 +349,195 @@ function applyRevision(tick: Tick, signal: Signal, causes: readonly string[]): v
   );
 }
 
+/** A first-time signal as it is applied: what it is about, where it happens, and what caused it. */
+type Applying = {
+  tick: Tick;
+  signal: Signal;
+  entry: RulebookEntry;
+  /** The living citizen the signal is about, if it is about one. */
+  subject: Citizen | undefined;
+  houseId: string | null;
+  placeId: string;
+  causes: readonly string[];
+};
+
+/** What applying a signal goes on to do once its own kind has acted (7.1 step 2). */
+type Consequences = {
+  /** Whether the subject's standing changes by the rulebook. */
+  standingChanges: boolean;
+  /** Whether the house's standing changes by the rulebook. */
+  houseChanges: boolean;
+  /** Whether the rulebook's storyline, if it names one, opens. */
+  opensStory: boolean;
+  storySubject: string;
+  anchorId: string;
+  /** What hearing the news makes a listener feel besides the appraisal of 7.3. */
+  extraFor?: (listenerId: string) => ExtraFeeling | undefined;
+};
+
+/** What one kind of signal does, given what a signal does by default. */
+type KindEffect = (applying: Applying, usual: Consequences) => Consequences;
+
+/** A feature is lost: every faculty that only it granted falls to what the remaining capabilities grant. True when one fell. */
+function loseCapability(applying: Applying, subject: Citizen): boolean {
+  const { tick, signal, placeId, causes } = applying;
+  const capability = need(signal.data.featureKeyword, 'the capability of a feature_lost signal');
+  syncPortrait(tick, subject, signal, placeId, causes);
+  const remaining = tick.citizen(subject.id).capabilities.filter((held) => held !== capability);
+  let lost = false;
+  for (const row of tick.rules.features.rows.filter((candidate) => candidate.capability === capability)) {
+    const level = facultyLevel(remaining, row.faculty, tick.rules.features);
+    if (level >= (tick.citizen(subject.id).abilities[row.faculty] ?? 0)) continue;
+    tick.emit('citizen.ability_lost', { citizenId: subject.id, faculty: row.faculty, level, capability, placeId }, { causes });
+    lost = true;
+  }
+  return lost;
+}
+
+/** A citizen dies: of their retirement if they were retiring, else they vanish; the funeral is set by the rulebook's follow-up. */
+function recordDeath(applying: Applying, subject: Citizen): void {
+  const { tick, entry, causes } = applying;
+  const funeral = entry.followUps.find((followUp) => followUp.event === 'funeral');
+  const funeralHour = funeral === undefined ? addHours(tick.hourId, 24) : followUpHour(funeral, tick.hourId);
+  tick.emit('citizen.died', { citizenId: subject.id, cause: subject.illness?.cause === 'retirement' ? 'retired' : 'vanished', funeralHour }, { causes });
+}
+
+/** Two houses ally: each warms to the other and gains standing by the loudness of the news. */
+function formAlliance(applying: Applying, houseId: string, otherId: string): void {
+  const { tick, signal, entry, causes } = applying;
+  const gain = tick.rules.rulebook.allianceAffinityPerLoudness * signal.loudness;
+  for (const [fromId, toId] of [[houseId, otherId], [otherId, houseId]] as const) {
+    const house = need(tick.state.houses[fromId], 'house');
+    const affinity = clamp(round2((house.relations[toId] ?? 0) + gain), BOUNDS.affinity.min, BOUNDS.affinity.max);
+    tick.emit(
+      'house.standing_changed',
+      { houseId: fromId, standing: changedValue(house.standing, entry.house, signal.loudness), wealth: house.wealth, relations: [{ houseId: toId, affinity }], reason: 'alliance' },
+      { causes },
+    );
+  }
+}
+
+/** A rumor starts going round. Returns the stranger it is about, if it names one. */
+function startRumor(applying: Applying, rumorId: string): Rumor['stranger'] {
+  const { tick, signal, houseId, placeId, causes } = applying;
+  const name = signal.data.strangerName;
+  const stranger = name === undefined ? null : { id: `stranger.${plainName(name).slice(0, 40) || 'unnamed'}`, name, houseId };
+  tick.emit(
+    'rumor.started',
+    { rumor: { id: rumorId, signalId: signal.id, stranger, summary: signal.summary, startedHour: tick.hourId, fadesAt: addHours(tick.hourId, tick.rules.admission.rumorFadeDays * 24) }, placeId },
+    { causes },
+  );
+  return stranger;
+}
+
+/** The subject's sheet follows the latest portrait of their model. */
+const syncOnly: KindEffect = (applying, usual) => {
+  if (applying.subject !== undefined) syncPortrait(applying.tick, applying.subject, applying.signal, applying.placeId, applying.causes);
+  return usual;
+};
+
+/** Talk only: standing and houses are left as they are. */
+const unchanging: KindEffect = (_applying, usual) => ({ ...usual, standingChanges: false, houseChanges: false });
+
+/** Nothing beyond what a signal does by default. */
+const usualOnly: KindEffect = (_applying, usual) => usual;
+
+/** What each kind of signal does before the rulebook's standing changes, telling and follow-ups (4.5). Births are applied at admission. */
+const KIND_EFFECTS: Record<Exclude<Signal['kind'], 'birth' | 'heir_born'>, KindEffect> = {
+  update: syncOnly,
+  price_cut: syncOnly,
+  price_rise: syncOnly,
+  feature_gained: (applying, usual) => {
+    const { tick, subject, signal, placeId, causes } = applying;
+    if (subject === undefined) return { ...usual, standingChanges: false };
+    syncPortrait(tick, subject, signal, placeId, causes);
+    return { ...usual, standingChanges: grantCapability(tick, subject.id, need(signal.data.featureKeyword, 'the capability of a feature_gained signal'), causes) };
+  },
+  feature_lost: (applying, usual) => ({ ...usual, standingChanges: applying.subject !== undefined && loseCapability(applying, applying.subject) }),
+  death: (applying, usual) => {
+    if (applying.subject !== undefined) recordDeath(applying, applying.subject);
+    return { ...usual, standingChanges: false, houseChanges: false, opensStory: applying.subject !== undefined };
+  },
+  retirement_announced: (applying, usual) => {
+    const { tick, subject, signal, causes } = applying;
+    if (subject === undefined || subject.illness?.cause === 'retirement') return { ...usual, opensStory: false };
+    tick.emit('citizen.fell_ill', { citizenId: subject.id, cause: 'retirement', untilHour: null, retirementDate: signal.data.effectiveDate ?? null }, { causes });
+    return { ...usual, opensStory: true };
+  },
+  outage: (applying, usual) => {
+    const { tick, subject, causes } = applying;
+    if (subject?.status === 'alive') {
+      tick.emit('citizen.fell_ill', { citizenId: subject.id, cause: 'outage', untilHour: hourOfDate(addDays(tick.date, 1), 0), retirementDate: null }, { causes });
+    }
+    return usual;
+  },
+  contest_loss: (applying, usual) => {
+    const { tick, subject, signal } = applying;
+    const winner = signal.data.otherId === undefined ? undefined : tick.state.citizens[signal.data.otherId];
+    if (subject === undefined || winner === undefined || winner.id === subject.id) return usual;
+    const { lostContest, affinityLoss } = tick.rules.appraisal.anger;
+    // The loser, hearing of it, is angry with the winner.
+    const extraFor = (listenerId: string): ExtraFeeling | undefined =>
+      listenerId === subject.id ? { emotions: [{ emotion: 'anger', delta: lostContest }], relations: [{ fromId: subject.id, toId: winner.id, affinity: -affinityLoss, trust: 0 }] } : undefined;
+    return { ...usual, extraFor };
+  },
+  feature_announced: (applying, usual) => {
+    const { tick, signal, causes } = applying;
+    const keyword = signal.data.featureKeyword;
+    // Nothing changes until catalog data confirms it; an unknown keyword is listed for the owner (5.5).
+    if (keyword !== undefined && rowForKeyword(keyword, tick.rules.features) === undefined) {
+      tick.emit('feature.unmapped', { citizenId: null, keyword, source: 'text' }, { causes });
+    }
+    return usual;
+  },
+  alliance: (applying, usual) => {
+    const { tick, houseId, signal } = applying;
+    const otherId = signal.data.otherId;
+    if (houseId !== null && otherId !== undefined && otherId in tick.state.houses && otherId !== houseId) formAlliance(applying, houseId, otherId);
+    return { ...usual, houseChanges: false };
+  },
+  rumor: (applying, usual) => {
+    // The firewall of 6.6: talk only.
+    const rumorId = hashValue(['rumor', applying.signal.id]);
+    const talk = unchanging(applying, usual);
+    if (rumorId in applying.tick.state.rumors) return { ...talk, opensStory: false };
+    const stranger = startRumor(applying, rumorId);
+    return { ...talk, opensStory: true, storySubject: stranger?.id ?? applying.houseId ?? 'unknown', anchorId: rumorId };
+  },
+  other: unchanging,
+  praise: usualOnly,
+  criticism: usualOnly,
+  contest_win: usualOnly,
+  house_good_news: usualOnly,
+  house_bad_news: usualOnly,
+};
+
+/** The subject's standing changes by the rulebook; a change of standing or of abilities may earn a better job. */
+function changeStanding(applying: Applying, subject: Citizen): void {
+  const { tick, signal, entry, causes } = applying;
+  const { standing } = tick.citizen(subject.id);
+  const changed = setStanding(
+    tick,
+    subject.id,
+    {
+      skill: changedValue(standing.skill, entry.subject.skill, signal.loudness),
+      wealth: changedValue(standing.wealth, entry.subject.wealth, signal.loudness),
+      fame: changedValue(standing.fame, entry.subject.fame, signal.loudness),
+    },
+    reasonFor(signal.kind),
+    causes,
+  );
+  if (changed || signal.kind === 'feature_gained' || signal.kind === 'feature_lost') rescoreJob(tick, subject.id, causes);
+}
+
+/** The house's standing changes by the rulebook, announced only when it moved. */
+function changeHouseStanding(applying: Applying, houseId: string): void {
+  const { tick, signal, entry, causes } = applying;
+  const house = need(tick.state.houses[houseId], 'house');
+  const standing = changedValue(house.standing, entry.house, signal.loudness);
+  if (standing !== house.standing) tick.emit('house.standing_changed', { houseId, standing, wealth: house.wealth, relations: [], reason: 'news' }, { causes });
+}
+
 function applySignal(tick: Tick, due: DueSignal): void {
   const { signal, eventId } = due;
   const item = tick.state.news[signal.id];
@@ -337,145 +555,18 @@ function applySignal(tick: Tick, due: DueSignal): void {
   const subject = known !== undefined && known.status !== 'dead' ? known : undefined;
   const houseId = subject?.houseId ?? houseNamedBy(signal, tick.state.houses);
   const placeId = resolvePlace(tick, entry.place, { houseId, homeId: subject?.homeId ?? null });
-  let standingChanges = subject !== undefined;
-  let houseChanges = houseId !== null;
-  let opensStory = entry.opensStoryline !== null;
-  let storySubject = subject?.id ?? houseId ?? 'unknown';
-  let anchorId: string = signal.id;
-  let extraFor: ((listenerId: string) => ExtraFeeling | undefined) | undefined;
+  const applying: Applying = { tick, signal, entry, subject, houseId, placeId, causes };
+  const usual: Consequences = {
+    standingChanges: subject !== undefined,
+    houseChanges: houseId !== null,
+    opensStory: entry.opensStoryline !== null,
+    storySubject: subject?.id ?? houseId ?? 'unknown',
+    anchorId: signal.id,
+  };
+  const { standingChanges, houseChanges, opensStory, storySubject, anchorId, extraFor } = KIND_EFFECTS[signal.kind](applying, usual);
 
-  switch (signal.kind) {
-    case 'update':
-    case 'price_cut':
-    case 'price_rise':
-      if (subject !== undefined) syncPortrait(tick, subject, signal, placeId, causes);
-      break;
-    case 'feature_gained': {
-      standingChanges = false;
-      if (subject === undefined) break;
-      syncPortrait(tick, subject, signal, placeId, causes);
-      standingChanges = grantCapability(tick, subject.id, need(signal.data.featureKeyword, 'the capability of a feature_gained signal'), causes);
-      break;
-    }
-    case 'feature_lost': {
-      standingChanges = false;
-      if (subject === undefined) break;
-      const capability = need(signal.data.featureKeyword, 'the capability of a feature_lost signal');
-      syncPortrait(tick, subject, signal, placeId, causes);
-      const remaining = tick.citizen(subject.id).capabilities.filter((held) => held !== capability);
-      for (const row of tick.rules.features.rows.filter((candidate) => candidate.capability === capability)) {
-        const level = facultyLevel(remaining, row.faculty, tick.rules.features);
-        if (level >= (tick.citizen(subject.id).abilities[row.faculty] ?? 0)) continue;
-        tick.emit('citizen.ability_lost', { citizenId: subject.id, faculty: row.faculty, level, capability, placeId }, { causes });
-        standingChanges = true;
-      }
-      break;
-    }
-    case 'death': {
-      standingChanges = false;
-      houseChanges = false;
-      opensStory = subject !== undefined;
-      if (subject === undefined) break;
-      const funeral = entry.followUps.find((followUp) => followUp.event === 'funeral');
-      const funeralHour = funeral === undefined ? addHours(tick.hourId, 24) : followUpHour(funeral, tick.hourId);
-      tick.emit('citizen.died', { citizenId: subject.id, cause: subject.illness?.cause === 'retirement' ? 'retired' : 'vanished', funeralHour }, { causes });
-      break;
-    }
-    case 'retirement_announced': {
-      opensStory = subject !== undefined && subject.illness?.cause !== 'retirement';
-      if (opensStory && subject !== undefined) {
-        tick.emit('citizen.fell_ill', { citizenId: subject.id, cause: 'retirement', untilHour: null, retirementDate: signal.data.effectiveDate ?? null }, { causes });
-      }
-      break;
-    }
-    case 'outage':
-      if (subject?.status === 'alive') {
-        tick.emit('citizen.fell_ill', { citizenId: subject.id, cause: 'outage', untilHour: hourOfDate(addDays(tick.date, 1), 0), retirementDate: null }, { causes });
-      }
-      break;
-    case 'contest_loss': {
-      const winner = signal.data.otherId === undefined ? undefined : tick.state.citizens[signal.data.otherId];
-      if (subject !== undefined && winner !== undefined && winner.id !== subject.id) {
-        const { lostContest, affinityLoss } = tick.rules.appraisal.anger;
-        extraFor = (listenerId) =>
-          listenerId === subject.id ? { emotions: [{ emotion: 'anger', delta: lostContest }], relations: [{ fromId: subject.id, toId: winner.id, affinity: -affinityLoss, trust: 0 }] } : undefined;
-      }
-      break;
-    }
-    case 'feature_announced': {
-      const keyword = signal.data.featureKeyword;
-      // Nothing changes until catalog data confirms it; an unknown keyword is listed for the owner (5.5).
-      if (keyword !== undefined && rowForKeyword(keyword, tick.rules.features) === undefined) {
-        tick.emit('feature.unmapped', { citizenId: null, keyword, source: 'text' }, { causes });
-      }
-      break;
-    }
-    case 'alliance': {
-      houseChanges = false;
-      const otherId = signal.data.otherId;
-      if (houseId === null || otherId === undefined || !(otherId in tick.state.houses) || otherId === houseId) break;
-      const gain = tick.rules.rulebook.allianceAffinityPerLoudness * signal.loudness;
-      for (const [fromId, toId] of [[houseId, otherId], [otherId, houseId]] as const) {
-        const house = need(tick.state.houses[fromId], 'house');
-        const affinity = clamp(round2((house.relations[toId] ?? 0) + gain), BOUNDS.affinity.min, BOUNDS.affinity.max);
-        tick.emit(
-          'house.standing_changed',
-          { houseId: fromId, standing: changedValue(house.standing, entry.house, signal.loudness), wealth: house.wealth, relations: [{ houseId: toId, affinity }], reason: 'alliance' },
-          { causes },
-        );
-      }
-      break;
-    }
-    case 'rumor': {
-      // The firewall of 6.6: talk only.
-      standingChanges = false;
-      houseChanges = false;
-      const rumorId = hashValue(['rumor', signal.id]);
-      opensStory = !(rumorId in tick.state.rumors);
-      if (!opensStory) break;
-      const name = signal.data.strangerName;
-      const stranger = name === undefined ? null : { id: `stranger.${plainName(name).slice(0, 40) || 'unnamed'}`, name, houseId };
-      tick.emit(
-        'rumor.started',
-        { rumor: { id: rumorId, signalId: signal.id, stranger, summary: signal.summary, startedHour: tick.hourId, fadesAt: addHours(tick.hourId, tick.rules.admission.rumorFadeDays * 24) }, placeId },
-        { causes },
-      );
-      storySubject = stranger?.id ?? houseId ?? 'unknown';
-      anchorId = rumorId;
-      break;
-    }
-    case 'other':
-      standingChanges = false;
-      houseChanges = false;
-      break;
-    case 'praise':
-    case 'criticism':
-    case 'contest_win':
-    case 'house_good_news':
-    case 'house_bad_news':
-      break;
-  }
-
-  if (standingChanges && subject !== undefined) {
-    const { standing } = tick.citizen(subject.id);
-    const changed = setStanding(
-      tick,
-      subject.id,
-      {
-        skill: changedValue(standing.skill, entry.subject.skill, signal.loudness),
-        wealth: changedValue(standing.wealth, entry.subject.wealth, signal.loudness),
-        fame: changedValue(standing.fame, entry.subject.fame, signal.loudness),
-      },
-      reasonFor(signal.kind),
-      causes,
-    );
-    if (changed || signal.kind === 'feature_gained' || signal.kind === 'feature_lost') rescoreJob(tick, subject.id, causes);
-  }
-  if (houseChanges && houseId !== null) {
-    const house = need(tick.state.houses[houseId], 'house');
-    const standing = changedValue(house.standing, entry.house, signal.loudness);
-    if (standing !== house.standing) tick.emit('house.standing_changed', { houseId, standing, wealth: house.wealth, relations: [], reason: 'news' }, { causes });
-  }
+  if (standingChanges && subject !== undefined) changeStanding(applying, subject);
+  if (houseChanges && houseId !== null) changeHouseStanding(applying, houseId);
 
   const present = witnesses(tick, placeId, signal.subjectId, signal.kind === 'death' ? houseId : null);
   tell(tick, signal.id, present, { id: null, placeId }, extraFor === undefined ? {} : { extraFor });

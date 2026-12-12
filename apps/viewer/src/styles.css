@@ -134,10 +134,35 @@ button[aria-pressed='true'] {
   color: var(--inkSoft);
 }
 
+/* The clock is a button: pressed, it tells the visitor's own time (10.5), for a keyboard or a finger as well as a mouse. */
+.clock {
+  position: relative;
+}
+
 #clock {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
   font-family: var(--font-display);
   font-size: 20px;
   font-weight: 600;
+  line-height: inherit;
+  cursor: help;
+}
+
+#clock-local {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 3;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--parchment);
+  font-size: 14px;
+  white-space: nowrap;
 }
 
 .badge {
@@ -470,6 +495,20 @@ main {
   font-size: 12px;
 }
 
+.storyline-person {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline dotted;
+  cursor: pointer;
+}
+
+.storyline-person:hover {
+  color: var(--ink);
+}
+
 .meter {
   display: inline-block;
   width: 100%;
@@ -633,7 +672,10 @@ dialog > header {
 }
 
 /* The status page. */
+/* The status page grows with its tiles and the page itself scrolls: no inner region a keyboard would have to reach. */
 .status-page {
+  height: auto;
+  min-height: 100%;
   grid-template-rows: auto 1fr;
 }
 
@@ -641,7 +683,6 @@ dialog > header {
   grid-row: 2;
   display: block;
   padding: 16px;
-  overflow-y: auto;
 }
 
 #tiles {

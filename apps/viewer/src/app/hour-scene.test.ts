@@ -3,6 +3,7 @@ import type { PublishedCitizenProfile, PublishedHour, PublishedMap, PublishedSta
 import { describe, expect, it } from 'vitest';
 
 import { UNREST_CROWD } from '../env/ambience.ts';
+import { compareText } from '../order.ts';
 import { buildTracks } from '../playback/timeline.ts';
 import { HOUSE_COLOURS } from '../theme/tokens.ts';
 import { hourSceneOf, nameFromId, summaryOfProfile } from './hour-scene.ts';
@@ -45,7 +46,7 @@ describe('the scene of an hour', () => {
     expect(scene.ambience).toMatchObject({ snowCover: false, particles: [], banners: null });
     expect(scene.scenery.some((item) => item.id === 'place:tavern')).toBe(true);
     expect(scene.townsfolk).toHaveLength(6);
-    expect(scene.places.map((place) => place.id).sort()).toEqual(['square', 'tavern']);
+    expect(scene.places.map((place) => place.id).toSorted(compareText)).toEqual(['square', 'tavern']);
     expect(scene.square).toEqual({ x: 3.5, y: 3.5 });
     expect(scene.ground()).toHaveLength(64);
   });

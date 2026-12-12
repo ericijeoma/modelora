@@ -218,9 +218,9 @@ const VIEW: View = { centre: { x: 100, y: 50 }, zoom: 2 };
 const citizen = (id: string, x: number, y: number, over: Partial<SceneItem> = {}): SceneItem => ({ id, kind: 'citizen', art: CHARACTER, options: {}, at: { x, y }, citizenId: id, label: id, ...over });
 const frameOf = (over: Partial<StageFrame> = {}): StageFrame => ({ view: VIEW, items: [], overlay: { colour: COLOURS.night, opacity: 0 }, tint: null, desaturation: 0, glow: false, particles: [], confettiAt: null, realMs: 1000, calm: false, life: STILL, ...over });
 
-async function staged(width = 800, height = 600): Promise<{ stage: Stage; app: FakeApp; canvas: HTMLCanvasElement; layers: Record<'world' | 'birds' | 'veil' | 'lights' | 'weather' | 'fireflies' | 'ground' | 'glints' | 'things' | 'smoke' | 'clouds' | 'overhead' | 'confetti', FakeNode> }> {
+async function staged(width = 800, height = 600, files?: Readonly<Record<string, string>>): Promise<{ stage: Stage; app: FakeApp; canvas: HTMLCanvasElement; layers: Record<'world' | 'birds' | 'veil' | 'lights' | 'weather' | 'fireflies' | 'ground' | 'glints' | 'things' | 'smoke' | 'clouds' | 'overhead' | 'confetti', FakeNode> }> {
   const canvas = canvasOf(width, height);
-  const stage = await Stage.create(canvas);
+  const stage = await Stage.create(canvas, files);
   const app = pixi.apps.at(-1) as FakeApp;
   const [world, birds, veil, lights, weather, fireflies] = app.stage.children as [FakeNode, FakeNode, FakeNode, FakeNode, FakeNode, FakeNode];
   const [ground, glints, things, smoke, clouds, overhead, confetti] = world.children as [FakeNode, FakeNode, FakeNode, FakeNode, FakeNode, FakeNode, FakeNode];
@@ -266,22 +266,17 @@ describe('starting the stage (10.1, 15.3)', () => {
   });
 
   it('fetches the pictures that come from files before the first frame, and draws with them', async () => {
-    const overrides = FILE_OVERRIDES as Record<string, string>;
-    overrides[CHARACTER] = 'pack/walker.png';
-    try {
-      const { stage, layers } = await staged();
-      expect(pixi.loaded).toEqual([['/art/pack/walker.png']]);
-      const one = citizen('a', 3, 4);
-      stage.draw(frameOf({ items: [one] }));
-      const [sprite] = layers.things.children;
-      expect(sprite?.texture?.source).toBe('/art/pack/walker.png');
-      // A picture from a file stands on the middle of its lower edge.
-      expect(sprite?.anchor).toMatchObject({ x: 0.5, y: 1 });
-      expect(stage.boxOf(one, VIEW)).toMatchObject({ width: 80, height: 40 });
-    } finally {
-      // eslint-disable-next-line @typescript-eslint/no-dynamic-delete -- the override is this test's own
-      delete overrides[CHARACTER];
-    }
+    const { stage, layers } = await staged(800, 600, { [CHARACTER]: 'pack/walker.png' });
+    expect(pixi.loaded).toEqual([['/art/pack/walker.png']]);
+    const one = citizen('a', 3, 4);
+    stage.draw(frameOf({ items: [one] }));
+    const [sprite] = layers.things.children;
+    expect(sprite?.texture?.source).toBe('/art/pack/walker.png');
+    // A picture from a file stands on the middle of its lower edge.
+    expect(sprite?.anchor).toMatchObject({ x: 0.5, y: 1 });
+    expect(stage.boxOf(one, VIEW)).toMatchObject({ width: 80, height: 40 });
+    // The shared table of file pictures is left as it was.
+    expect(FILE_OVERRIDES).toEqual({});
   });
 
   it('says so when the browser gives nothing to draw the pictures on', async () => {

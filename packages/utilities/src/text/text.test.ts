@@ -4,6 +4,23 @@ import { describe, expect, it } from 'vitest';
 import { compareText } from '../random/index.ts';
 import { trimEdges } from './index.ts';
 
+/** The UTF-16 code units of a text, read from its bytes. */
+function codeUnitsOf(text: string): number[] {
+  const bytes = Buffer.from(text, 'utf16le');
+  return Array.from({ length: bytes.length / 2 }, (_, index) => bytes.readUInt16LE(index * 2));
+}
+
+/** Code-unit order written out on its own, as a reference for compareText: the first unit that differs decides, and a prefix comes first. */
+function byCodeUnits(a: string, b: string): number {
+  const left = codeUnitsOf(a);
+  const right = codeUnitsOf(b);
+  const differ = left.findIndex((unit, index) => unit !== right[index]);
+  if (differ === -1) return left.length === right.length ? 0 : -1;
+  const other = right[differ];
+  if (other === undefined) return 1;
+  return Math.sign((left[differ] ?? 0) - other);
+}
+
 describe('compareText (random/index.ts)', () => {
   it('answers -1, 0 or 1 by UTF-16 code units', () => {
     expect(compareText('a', 'b')).toBe(-1);
@@ -17,10 +34,10 @@ describe('compareText (random/index.ts)', () => {
     expect(compareText('2026-12-10T09', '2026-12-10T10')).toBe(-1);
   });
 
-  it('sorts exactly as sort() with no compare function does', () => {
+  it('sorts by UTF-16 code units, the order of sort() with no compare function (ECMA-262 23.1.3.30.2)', () => {
     fc.assert(
       fc.property(fc.array(fc.string({ unit: 'binary' })), (words) => {
-        expect([...words].sort(compareText)).toEqual([...words].sort());
+        expect(words.toSorted(compareText)).toEqual(words.toSorted(byCodeUnits));
       }),
     );
   });

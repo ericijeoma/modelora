@@ -170,6 +170,14 @@ export function ambitionObstacle(citizen: Citizen, kind: Ambition, targetId: str
   }
 }
 
+/** How well an ambition fits a citizen (5.8): its base, plus its weights on their traits and standing. */
+function ambitionFit(citizen: Citizen, rule: Rules['behavior']['ambitions'][Ambition]): number {
+  let fit = rule.base;
+  for (const trait of TRAITS) fit += (rule.traits[trait] ?? 0) * citizen.temperament[trait];
+  for (const field of STANDINGS) fit += ((rule.standing[field] ?? 0) * citizen.standing[field]) / 100;
+  return fit;
+}
+
 /**
  * The ambition that fits a citizen best by temperament and standing (5.8), among those they can
  * hold and have not already fulfilled. Null when none is left.
@@ -182,10 +190,7 @@ export function chooseAmbition(citizen: Citizen, state: VillageState, rules: Rul
     if (ambitionObstacle(citizen, kind, targetId, state, rules) !== null) continue;
     const progress = ambitionProgress(citizen, { kind, targetId }, state, rules);
     if (progress >= BOUNDS.progress.max) continue;
-    const rule = rules.behavior.ambitions[kind];
-    let fit = rule.base;
-    for (const trait of TRAITS) fit += (rule.traits[trait] ?? 0) * citizen.temperament[trait];
-    for (const field of STANDINGS) fit += ((rule.standing[field] ?? 0) * citizen.standing[field]) / 100;
+    const fit = ambitionFit(citizen, rules.behavior.ambitions[kind]);
     if (best === null || fit > best.fit) best = { ambition: { kind, progress, targetId }, fit };
   }
   return best?.ambition ?? null;

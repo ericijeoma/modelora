@@ -11,7 +11,7 @@ import {
 } from '@modelora/contracts/published';
 import type { PublishedCitizenProfile, PublishedHour, PublishedState } from '@modelora/contracts/published';
 import { TownSystem, sampleFeedItem, shippedRules } from '@modelora/testkit';
-import { InvariantError } from '@modelora/utilities';
+import { compareText, InvariantError } from '@modelora/utilities';
 import { describe, expect, it } from 'vitest';
 
 import { REDACTED_LINE } from './index.ts';
@@ -88,16 +88,19 @@ describe('broadcast (S5.4)', () => {
     expect(manifest).toMatchObject({ foundingHour: '2026-12-10T12', status: 'live', latestHour: '2026-12-10T14', currentDay: 1 });
     expect(manifest.map).toEqual(system.simulating.describeMap(rules));
 
-    for (const hourId of HOURS) {
-      const hour = PublishedHourSchema.parse(await system.published.getHour(hourId));
-      const stored = await system.eventLog.readByHourRange(hourId, hourId);
+    // Reads only: each hour is read on its own, at the same time.
+    const readHours = await Promise.all(
+      HOURS.map(async (hourId) => ({ hourId, hour: await system.published.getHour(hourId), stored: await system.eventLog.readByHourRange(hourId, hourId), state: await system.published.getState(hourId) })),
+    );
+    for (const { hourId, stored, hour: storedHour, state: storedState } of readHours) {
+      const hour = PublishedHourSchema.parse(storedHour);
       expect(hour).toMatchObject({ hourId, rev: 1, day: 1 });
       expect(hour.actions.map((action) => action.id)).toEqual(stored.flatMap((event) => (event.type === 'action.performed' ? [event.id] : [])));
       expect(hour.scenes.map((scene) => scene.id)).toEqual(stored.flatMap((event) => (event.type === 'scene.narrated' ? [event.id] : [])));
       expect(hour.actions.every((action) => action.caption.length > 0 && !action.caption.includes('{'))).toBe(true);
       expect(hour.ticker.every((item) => item.text.length > 0 && !item.text.includes('{'))).toBe(true);
       expect(hour.ambient).toMatchObject({ phase: 'day', season: 'winter', festival: false });
-      const state = PublishedStateSchema.parse(await system.published.getState(hourId));
+      const state = PublishedStateSchema.parse(storedState);
       expect(state).toMatchObject({ hourId, day: 1 });
       expect(state.citizens).toHaveLength(12);
     }
@@ -109,8 +112,9 @@ describe('broadcast (S5.4)', () => {
     expect(day.weatherTimeline.map((entry) => entry.hourId)).toEqual([...HOURS]);
 
     const last = await stateOf(system, '2026-12-10T14');
-    for (const citizen of last.citizens) {
-      const page = PublishedCitizenProfileSchema.parse(await system.published.getCitizen(citizen.id));
+    const pages = await Promise.all(last.citizens.map(async (citizen) => ({ citizen, storedPage: await system.published.getCitizen(citizen.id) })));
+    for (const { citizen, storedPage } of pages) {
+      const page = PublishedCitizenProfileSchema.parse(storedPage);
       expect(page).toMatchObject({ id: citizen.id, name: citizen.name, houseId: citizen.houseId, status: 'alive', diedHour: null, ageDays: 0 });
       expect(page.biography.length).toBeGreaterThan(20);
       expect(page.biography).not.toContain('{');
@@ -138,10 +142,9 @@ describe('broadcast (S5.4)', () => {
     const runs = await system.runHourly(8);
     const hours = runs.flatMap((run) => run.town.hours);
     expect(hours).toHaveLength(10);
+    const published = await Promise.all(hours.map(async (hourId) => ({ state: await stateOf(system, hourId), hour: await hourOf(system, hourId) })));
     let walked = 0;
-    for (const [index, hourId] of hours.entries()) {
-      const state = await stateOf(system, hourId);
-      const hour = await hourOf(system, hourId);
+    for (const [index, { state, hour }] of published.entries()) {
       const where = new Map(state.citizens.map((citizen) => [citizen.id, citizen.position === null ? null : { x: citizen.position.x, y: citizen.position.y }]));
       for (const action of hour.actions) {
         // Everyone who acts is in the state the hour starts from, and walks on from where they were last seen.
@@ -156,9 +159,9 @@ describe('broadcast (S5.4)', () => {
         }
       }
       // Where the hour leaves everyone is where the next state has them.
-      const next = hours[index + 1];
+      const next = published[index + 1];
       if (next === undefined) continue;
-      for (const citizen of (await stateOf(system, next)).citizens) {
+      for (const citizen of next.state.citizens) {
         if (citizen.position !== null) expect(where.get(citizen.id)).toEqual({ x: citizen.position.x, y: citizen.position.y });
       }
     }
@@ -169,8 +172,7 @@ describe('broadcast (S5.4)', () => {
     const system = await founded();
     await system.run();
     let told = 0;
-    for (const hourId of HOURS) {
-      const hour = await hourOf(system, hourId);
+    for (const hour of await Promise.all(HOURS.map((hourId) => hourOf(system, hourId)))) {
       const acting = new Set(hour.actions.map((action) => action.citizenId));
       expect(hour.hints.length).toBeGreaterThanOrEqual(hour.scenes.length);
       expect(hour.hints.map((hint) => hint.fromMinute)).toEqual(hour.hints.map((hint) => hint.fromMinute).sort((a, b) => a - b));
@@ -248,7 +250,7 @@ describe('broadcast (S5.4)', () => {
     const highlights = episode?.payload.highlightSceneIds ?? [];
     expect(highlights.length).toBeGreaterThan(0);
     // The scenes the episode names come first, in its order; then the best of the new day.
-    expect(recap.highlights.slice(0, highlights.length).map((scene) => scene.id).sort()).toEqual([...highlights].sort());
+    expect(recap.highlights.slice(0, highlights.length).map((scene) => scene.id).sort(compareText)).toEqual([...highlights].sort(compareText));
     expect(recap.highlights.slice(highlights.length).every((scene) => scene.hourId >= '2026-12-11T00')).toBe(true);
     expect(new Set(recap.highlights.map((scene) => scene.id)).size).toBe(recap.highlights.length);
 
@@ -281,12 +283,13 @@ describe('broadcast (S5.4)', () => {
     if (busiest === undefined) throw new Error('no citizen pages');
     expect(busiest.events.length).toBeGreaterThan(2);
     for (const page of pages) {
-      expect(page.events.map((event) => event.hourId)).toEqual(page.events.map((event) => event.hourId).sort().reverse());
+      expect(page.events.map((event) => event.hourId)).toEqual(page.events.map((event) => event.hourId).sort(compareText).reverse());
       expect(new Set(page.events.map((event) => event.id)).size).toBe(page.events.length);
     }
     // Each event on the page was told in the ticker of its hour, about them, over more than one run.
-    for (const event of busiest.events) {
-      const item = (await hourOf(system, event.hourId)).ticker.find((candidate) => candidate.id === event.id);
+    const hoursOfEvents = await Promise.all(busiest.events.map((event) => hourOf(system, event.hourId)));
+    for (const [index, event] of busiest.events.entries()) {
+      const item = hoursOfEvents[index]?.ticker.find((candidate) => candidate.id === event.id);
       expect(item).toMatchObject({ text: event.text, kind: event.kind });
       expect(item?.citizenIds).toContain(busiest.id);
     }
@@ -448,9 +451,8 @@ describe('redaction (S5.6, 15.4)', () => {
     const context = system.context();
     await expect(system.broadcast.redact(context, { eventId: 'f'.repeat(32), reason: 'x' })).rejects.toThrow(InvariantError);
     await expect(system.broadcast.redact(context, { eventId: action?.id ?? '', reason: 'x' })).rejects.toThrow(/only the lines of a narrated scene/);
-    for (const lineIndex of [-1, 2, 1.5, Number.NaN]) {
-      await expect(system.broadcast.redact(context, { eventId: scene.id, reason: 'x', lineIndex })).rejects.toThrow(/no line with this index/);
-    }
+    // Each is refused before anything is written, so they are tried at the same time.
+    await Promise.all([-1, 2, 1.5, Number.NaN].map((lineIndex) => expect(system.broadcast.redact(context, { eventId: scene.id, reason: 'x', lineIndex })).rejects.toThrow(/no line with this index/)));
     expect((await hourOf(system, scene.hourId)).rev).toBe(1);
     expect(await system.eventLog.readByType('moderation.redacted', '2026-12-10T12', '2026-12-10T14')).toEqual([]);
   });

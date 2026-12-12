@@ -9,6 +9,7 @@ import { runCalendar } from './calendar.ts';
 import { closeStoryline, openStoryline } from './happenings.ts';
 import { runSignals } from './signals.ts';
 import { endingOf, gainTension, openEmergentStorylines, relatedEvents, runStorylineClock } from './storylines.ts';
+import { compareText } from './support.ts';
 import { Tick } from './tick.ts';
 
 const rules = shippedRules();
@@ -357,7 +358,7 @@ const TYPES: Record<StorylineType, () => void> = {
 
 describe('storylines (S4.13)', () => {
   it('has a test for each of the 11 types', () => {
-    expect(Object.keys(TYPES).sort()).toEqual([...STORYLINE_TYPES].sort());
+    expect(Object.keys(TYPES).sort(compareText)).toEqual([...STORYLINE_TYPES].sort(compareText));
     expect(STORYLINE_TYPES).toHaveLength(11);
   });
 

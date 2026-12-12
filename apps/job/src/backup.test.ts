@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 
 import { TemporaryFolders, cannedReply, repoPath, sampleCatalog, shippedRules } from '@modelora/testkit';
-import { ConfigError, InvariantError, ManualClock, loadConfig } from '@modelora/utilities';
+import { ConfigError, InvariantError, ManualClock, eachInOrder, loadConfig } from '@modelora/utilities';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { exportBackups, restoreBackups } from './backup.ts';
@@ -32,10 +32,14 @@ async function village(runs: number): Promise<{ system: TownSystem<FakeAccess>; 
   const { system, clock } = emptyVillage('2026-12-10T20:07:00.000Z');
   const context = { runId: 'found', now: clock.now() };
   await system.town.found(context, { cast: (await system.news.proposeFoundingCast(context)).cast, seed: 'backup-test' });
-  for (let index = 0; index < runs; index += 1) {
-    await hourlyRun(system, { runId: `run-${String(index)}`, now: clock.now() });
-    clock.advance(HOUR_MS);
-  }
+  // Run by run, in order: each lives on from the village the run before it left.
+  await eachInOrder(
+    Array.from({ length: runs }, (_unused, index) => index),
+    async (index) => {
+      await hourlyRun(system, { runId: `run-${String(index)}`, now: clock.now() });
+      clock.advance(HOUR_MS);
+    },
+  );
   return { system, clock };
 }
 

@@ -76,13 +76,13 @@ export class FakeModel implements ModelAccess {
       this.calls.push(call);
       const mode = this.#mode;
       if (mode !== 'ok' && mode !== 'injection') {
-        resolve(this.#failed(mode === 'budget' ? 'budget' : 'chain_exhausted', FAILURE_REASON[mode], mode !== 'budget'));
+        resolve(this.#failed(mode === 'budget' ? 'budget' : 'chain_exhausted', FAILURE_REASON[mode]));
         return;
       }
       const checked = form.schema.safeParse((mode === 'injection' ? this.#hostileReply : this.#reply)(call));
       if (!checked.success) {
         // A canned reply that does not fit the form behaves like a real model that keeps answering wrongly.
-        resolve(this.#failed('chain_exhausted', 'invalid_reply', true));
+        resolve(this.#failed('chain_exhausted', 'invalid_reply'));
         return;
       }
       const promptTokens = estimateTokens(JSON.stringify(messages), CHARS_PER_TOKEN);
@@ -102,8 +102,9 @@ export class FakeModel implements ModelAccess {
     return Promise.resolve([...this.#retired].sort(compareText));
   }
 
-  #failed(reason: 'budget' | 'chain_exhausted', degradation: string, requested: boolean): { ok: false; reason: 'budget' | 'chain_exhausted'; degradations: Degradation[]; retired: string[] } {
-    this.#count(requested ? 1 : 0, 0, 1);
+  #failed(reason: 'budget' | 'chain_exhausted', degradation: string): { ok: false; reason: 'budget' | 'chain_exhausted'; degradations: Degradation[]; retired: string[] } {
+    // A refusal by the Budget guard sent no request; an exhausted chain sent one.
+    this.#count(reason === 'budget' ? 0 : 1, 0, 1);
     return { ok: false, reason, degradations: [{ dependency: 'model', target: this.#modelId, reason: degradation, count: 1 }], retired: [] };
   }
 

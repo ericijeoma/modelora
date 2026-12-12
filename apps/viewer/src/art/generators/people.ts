@@ -222,7 +222,14 @@ function limb(painter: Painter, from: Point, to: Point, colour: string, width: n
   line(painter, from, to, colour, width);
 }
 
-function hairBack(painter: Painter, look: Look, head: Point, radius: number, away: boolean): void {
+/**
+ * The side of a person the viewer sees: their `front`, turned three quarters to the right, or
+ * their `back` as they walk away (`ne`, and `nw` mirrored).
+ */
+type Side = 'front' | 'back';
+
+/** The hair that hangs down behind the head: drawn before the body from the front, over the head from the back. */
+function hairBack(painter: Painter, look: Look, head: Point, radius: number, side: Side): void {
   const [x, y] = head;
   const colour = look.hair;
   switch (look.style) {
@@ -230,7 +237,7 @@ function hairBack(painter: Painter, look: Look, head: Point, radius: number, awa
       polygon(painter, [[x - radius - 0.6, y - 1], [x + radius * 0.6, y - 1], [x + radius * 0.4, y + radius + 5], [x - radius - 1, y + radius + 4]], colour);
       break;
     case 'ponytail':
-      if (away) polygon(painter, [[x - 1.5, y + 1], [x + 1.5, y + 1], [x + 1, y + radius + 5], [x - 1, y + radius + 5]], colour);
+      if (side === 'back') polygon(painter, [[x - 1.5, y + 1], [x + 1.5, y + 1], [x + 1, y + radius + 5], [x - 1, y + radius + 5]], colour);
       else polygon(painter, [[x - radius - 0.5, y - 1], [x - radius + 1.5, y - 1], [x - radius, y + radius + 3], [x - radius - 2, y + radius + 2]], colour);
       break;
     case 'bob':
@@ -245,7 +252,7 @@ function hairBack(painter: Painter, look: Look, head: Point, radius: number, awa
   }
 }
 
-function hairTop(painter: Painter, look: Look, head: Point, radius: number, away: boolean): void {
+function hairTop(painter: Painter, look: Look, head: Point, radius: number, side: Side): void {
   const [x, y] = head;
   const colour = look.hair;
   const shine = shade(colour, 0.25);
@@ -267,7 +274,7 @@ function hairTop(painter: Painter, look: Look, head: Point, radius: number, away
       painter.globalAlpha = 0.4;
       disc(painter, x - 0.8, y - 4.4, 0.8, shine);
       painter.globalAlpha = 1;
-      if (away) disc(painter, x, y + 0.5, radius + 0.6, colour);
+      if (side === 'back') disc(painter, x, y + 0.5, radius + 0.6, colour);
       return;
     }
     case 'short':
@@ -280,7 +287,7 @@ function hairTop(painter: Painter, look: Look, head: Point, radius: number, away
   }
   // A cap of hair over the crown, lower at the back of the head.
   painter.beginPath();
-  if (away) {
+  if (side === 'back') {
     painter.ellipse(x, y - 0.4, radius + 0.5, radius + 0.4, 0, 0, Math.PI * 2);
   } else {
     painter.moveTo(x - radius - 0.5, y + (look.style === 'short' ? -0.5 : 1));
@@ -336,8 +343,33 @@ function face(painter: Painter, look: Look, head: Point, radius: number, pose: P
   }
 }
 
-/** The whole person, facing right, standing on `FOOT`. */
-function drawPerson(painter: Painter, look: Look, shirt: string, pose: Pose, away: boolean, job: string | null | undefined): void {
+const HEAD_RADIUS = 4.4;
+
+/** A person laid out for drawing: who they are and how they stand, and where the parts of their body fall. */
+type Figure = {
+  look: Look;
+  shirt: string;
+  pose: Pose;
+  side: Side;
+  job: string | null | undefined;
+  /** How broad they are built, as a share of the average. */
+  width: number;
+  /** How tall they are, as a share of 50 pixels. */
+  scale: number;
+  cx: number;
+  ground: number;
+  feet: number;
+  hip: number;
+  waist: number;
+  shoulder: number;
+  /** Where the upper body is, leaning. */
+  top: number;
+  head: Point;
+  /** Half the breadth of the shoulders. */
+  half: number;
+};
+
+function figureOf(look: Look, shirt: string, pose: Pose, side: Side, job: string | null | undefined): Figure {
   const width = [0.86, 1, 1.16][look.build] ?? 1;
   const scale = look.height / 50;
   const cx = FOOT.x;
@@ -345,72 +377,73 @@ function drawPerson(painter: Painter, look: Look, shirt: string, pose: Pose, awa
   const feet = ground - pose.lift;
   const hip = pose.sitting ? ground - 11 * scale : feet - 20.5 * scale;
   const shoulder = hip - 18 * scale;
-  const lean = pose.lean;
-  const top = cx + lean;
-  const headRadius = 4.4;
-  const head: Point = [top + 0.8 + pose.bow * 1.2, shoulder - 3 - headRadius + pose.bow * 2];
-  const half = 5.9 * width;
-  const trouser = look.cloth;
-  const shirtDark = shade(shirt, -0.22);
-  const sleeve = shade(shirt, -0.08);
+  const top = cx + pose.lean;
+  const head: Point = [top + 0.8 + pose.bow * 1.2, shoulder - 3 - HEAD_RADIUS + pose.bow * 2];
+  return { look, shirt, pose, side, job, width, scale, cx, ground, feet, hip, waist: hip - 2, shoulder, top, head, half: 5.9 * width };
+}
 
-  // The shadow on the ground, smaller as the feet leave it.
+/** The shadow on the ground, smaller as the feet leave it. */
+function groundShadow(painter: Painter, { cx, ground, pose }: Figure): void {
   painter.globalAlpha = 0.22 - Math.min(0.12, pose.lift * 0.03);
   painter.beginPath();
   painter.ellipse(cx + 1, ground, 8 - pose.lift * 0.6, 2.4, 0, 0, Math.PI * 2);
   painter.fillStyle = COLOURS.ink;
   painter.fill();
   painter.globalAlpha = 1;
+}
 
-  if (!away) hairBack(painter, look, head, headRadius, away);
+/** The stool whoever sits sits on. */
+function stool(painter: Painter, { cx, hip, ground }: Figure): void {
+  line(painter, [cx - 3, hip + 1], [cx - 4, ground], shade(COLOURS.timber, -0.25), 1.4);
+  line(painter, [cx + 3, hip + 1], [cx + 4, ground], shade(COLOURS.timber, -0.25), 1.4);
+  painter.beginPath();
+  painter.ellipse(cx, hip + 1, 5, 1.8, 0, 0, Math.PI * 2);
+  painter.fillStyle = COLOURS.timber;
+  painter.fill();
+}
 
-  // Whoever sits, sits on a stool.
-  if (pose.sitting) {
-    line(painter, [cx - 3, hip + 1], [cx - 4, ground], shade(COLOURS.timber, -0.25), 1.4);
-    line(painter, [cx + 3, hip + 1], [cx + 4, ground], shade(COLOURS.timber, -0.25), 1.4);
-    painter.beginPath();
-    painter.ellipse(cx, hip + 1, 5, 1.8, 0, 0, Math.PI * 2);
-    painter.fillStyle = COLOURS.timber;
-    painter.fill();
-  }
+/** The colour of the sleeves: the shirt's, a little shaded. */
+const sleeveOf = (shirt: string): string => shade(shirt, -0.08);
 
-  // The far arm, behind the body.
+/** The far arm, behind the body. */
+function farArm(painter: Painter, { look, pose, top, half, shoulder, scale, shirt }: Figure): void {
   const farShoulder: Point = [top - half * 0.55, shoulder + 2];
   const farHand: Point = [farShoulder[0] + pose.farHand[0], farShoulder[1] + pose.farHand[1] * scale];
-  limb(painter, farShoulder, farHand, shade(sleeve, -0.18), 3);
+  limb(painter, farShoulder, farHand, shade(sleeveOf(shirt), -0.18), 3);
   disc(painter, farHand[0], farHand[1], 1.5, shade(look.skin, -0.12));
+}
 
-  // Legs and shoes.
-  const leg = (side: number, foot: Point, near: boolean): void => {
-    const from: Point = [cx + side * 2 * width, hip];
-    // The near leg in full colour, the far one in shadow.
-    const legColour = near ? trouser : shade(trouser, -0.15);
-    const skinShade = near ? -0.02 : -0.15;
-    if (pose.sitting) {
-      const knee: Point = [cx + 6 + side * 1.2, hip + 0.5];
-      const sole: Point = [knee[0] + 1, ground - 0.5];
-      const colour = look.skirt ? shade(look.skin, -0.05) : legColour;
-      limb(painter, from, knee, colour, 3.2 * width);
-      limb(painter, knee, sole, colour, 2.8);
-      painter.beginPath();
-      painter.ellipse(sole[0] + 1.2, sole[1], 2.2, 1.1, 0, 0, Math.PI * 2);
-      painter.fillStyle = LEATHER;
-      painter.fill();
-      return;
-    }
-    const sole: Point = [cx + side * 1.6 + foot[0], feet - foot[1]];
-    const colour = look.skirt ? shade(look.skin, skinShade) : legColour;
-    limb(painter, from, sole, colour, look.skirt ? 2.6 : 3.7 * width);
+/** How a leg is lit: the near one in full colour, the far one in shadow. */
+type LegTone = { cloth: string; skinShade: number };
+
+/** One leg and its shoe: `side` is -1 for the far leg, 1 for the near one; `foot` where its foot is, from under the hip. */
+function leg(painter: Painter, figure: Figure, side: number, foot: Point, tone: LegTone): void {
+  const { look, pose, cx, width, hip, ground, feet } = figure;
+  const from: Point = [cx + side * 2 * width, hip];
+  if (pose.sitting) {
+    const knee: Point = [cx + 6 + side * 1.2, hip + 0.5];
+    const sole: Point = [knee[0] + 1, ground - 0.5];
+    const colour = look.skirt ? shade(look.skin, -0.05) : tone.cloth;
+    limb(painter, from, knee, colour, 3.2 * width);
+    limb(painter, knee, sole, colour, 2.8);
     painter.beginPath();
-    painter.ellipse(sole[0] + 1.1, sole[1], 2.1, 1.2, 0, 0, Math.PI * 2);
+    painter.ellipse(sole[0] + 1.2, sole[1], 2.2, 1.1, 0, 0, Math.PI * 2);
     painter.fillStyle = LEATHER;
     painter.fill();
-  };
-  leg(-1, pose.farFoot, false);
-  leg(1, pose.nearFoot, true);
+    return;
+  }
+  const sole: Point = [cx + side * 1.6 + foot[0], feet - foot[1]];
+  const colour = look.skirt ? shade(look.skin, tone.skinShade) : tone.cloth;
+  limb(painter, from, sole, colour, look.skirt ? 2.6 : 3.7 * width);
+  painter.beginPath();
+  painter.ellipse(sole[0] + 1.1, sole[1], 2.1, 1.2, 0, 0, Math.PI * 2);
+  painter.fillStyle = LEATHER;
+  painter.fill();
+}
 
-  // The body: a shirt tapering from the shoulders to the waist, lit from the left.
-  const waist = hip - 2;
+/** The body: a shirt tapering from the shoulders to the waist, lit from the left, and a skirt or a belt over the trousers. */
+function torso(painter: Painter, { look, pose, shirt, cx, top, half, shoulder, waist, hip, scale }: Figure): void {
+  const lean = pose.lean;
   const body: Point[] = [
     [top - half, shoulder + 1.5],
     [top - half * 0.6, shoulder - 0.8],
@@ -420,50 +453,71 @@ function drawPerson(painter: Painter, look: Look, shirt: string, pose: Pose, awa
     [cx - half * 0.82 + lean * 0.3, waist],
   ];
   polygon(painter, body, shirt, shade(shirt, -0.42));
-  polygon(painter, [[top + half * 0.15, shoulder - 0.6], [top + half * 0.6, shoulder - 0.8], [top + half, shoulder + 1.5], [cx + half * 0.82 + lean * 0.3, waist], [cx + half * 0.1 + lean * 0.3, waist]], shirtDark);
-  // A skirt, or a belt over the trousers.
+  polygon(painter, [[top + half * 0.15, shoulder - 0.6], [top + half * 0.6, shoulder - 0.8], [top + half, shoulder + 1.5], [cx + half * 0.82 + lean * 0.3, waist], [cx + half * 0.1 + lean * 0.3, waist]], shade(shirt, -0.22));
   if (look.skirt) {
     polygon(painter, [[cx - half * 0.85, waist - 0.5], [cx + half * 0.85, waist - 0.5], [cx + half * 1.15 + (pose.sitting ? 4 : 0), hip + (pose.sitting ? 4 : 9) * scale], [cx - half * 1.1, hip + (pose.sitting ? 4 : 9) * scale]], look.cloth, shade(look.cloth, -0.4));
   } else {
-    polygon(painter, [[cx - half * 0.84, waist - 1.6], [cx + half * 0.84, waist - 1.6], [cx + half * 0.86, waist + 0.6], [cx - half * 0.86, waist + 0.6]], shade(trouser, -0.3));
+    polygon(painter, [[cx - half * 0.84, waist - 1.6], [cx + half * 0.84, waist - 1.6], [cx + half * 0.86, waist + 0.6], [cx - half * 0.86, waist + 0.6]], shade(look.cloth, -0.3));
   }
-  // The neck and the opening of the collar.
-  polygon(painter, [[top - 1.2, shoulder - 3], [top + 2.2, shoulder - 3], [top + 2, shoulder + 0.5], [top - 1, shoulder + 0.5]], shade(look.skin, -0.12));
-  if (!away) polygon(painter, [[top - 1.6, shoulder - 0.8], [top + 2.6, shoulder - 0.8], [top + 0.6, shoulder + 2.2]], look.skin);
-  if (job === 'courier') line(painter, [top - half * 0.6, shoulder], [cx + half * 0.7, waist - 1], shade(COLOURS.timber, -0.2), 1.4);
+}
 
-  // The near arm, in front of the body, and what its hand holds.
+/** The neck, the opening of the collar (seen from the front), and a courier's strap. */
+function neck(painter: Painter, { look, side, job, cx, top, half, shoulder, waist }: Figure): void {
+  polygon(painter, [[top - 1.2, shoulder - 3], [top + 2.2, shoulder - 3], [top + 2, shoulder + 0.5], [top - 1, shoulder + 0.5]], shade(look.skin, -0.12));
+  if (side === 'front') polygon(painter, [[top - 1.6, shoulder - 0.8], [top + 2.6, shoulder - 0.8], [top + 0.6, shoulder + 2.2]], look.skin);
+  if (job === 'courier') line(painter, [top - half * 0.6, shoulder], [cx + half * 0.7, waist - 1], shade(COLOURS.timber, -0.2), 1.4);
+}
+
+/** The near arm, in front of the body, and what its hand holds (a tool only seen from the front). */
+function nearArm(painter: Painter, { look, pose, side, job, shirt, cx, top, half, shoulder, waist, scale }: Figure): void {
   const nearShoulder: Point = [top + half * 0.7, shoulder + 1.5];
   const nearHand: Point = [nearShoulder[0] + pose.nearHand[0], nearShoulder[1] + pose.nearHand[1] * scale];
   if (pose.holds === 'lute') lute(painter, [cx + 3, waist - 4]);
   if (pose.holds === 'book') book(painter, [cx + 6, shoulder + 7]);
-  limb(painter, nearShoulder, nearHand, sleeve, 3.2);
+  limb(painter, nearShoulder, nearHand, sleeveOf(shirt), 3.2);
   disc(painter, nearHand[0], nearHand[1], 1.6, look.skin);
-  if (pose.holds === 'tool' && !away) tool(painter, job, nearHand);
+  if (pose.holds === 'tool' && side === 'front') tool(painter, job, nearHand);
+}
 
-  // The head: an ear, the face, the hair.
-  disc(painter, head[0] - headRadius + 1.2, head[1] + 0.8, 1.2, shade(look.skin, -0.12));
+/** The head: an ear, the face (seen from the front), the hair. */
+function headOf(painter: Painter, { look, pose, side, head }: Figure): void {
+  disc(painter, head[0] - HEAD_RADIUS + 1.2, head[1] + 0.8, 1.2, shade(look.skin, -0.12));
   painter.beginPath();
-  painter.ellipse(head[0] + 0.4, head[1], headRadius, headRadius + 0.5, 0, 0, Math.PI * 2);
+  painter.ellipse(head[0] + 0.4, head[1], HEAD_RADIUS, HEAD_RADIUS + 0.5, 0, 0, Math.PI * 2);
   painter.fillStyle = look.skin;
   painter.fill();
   painter.strokeStyle = shade(look.skin, -0.35);
   painter.lineWidth = 0.6;
   painter.stroke();
-  if (!away) face(painter, look, head, headRadius, pose);
-  hairTop(painter, look, head, headRadius, away);
-  if (away) hairBack(painter, look, head, headRadius, away);
+  if (side === 'front') face(painter, look, head, HEAD_RADIUS, pose);
+  hairTop(painter, look, head, HEAD_RADIUS, side);
+  if (side === 'back') hairBack(painter, look, head, HEAD_RADIUS, side);
+}
+
+/** The whole person, facing right, standing on `FOOT`, from the side the viewer sees, back to front. */
+function drawPerson(painter: Painter, look: Look, shirt: string, pose: Pose, side: Side, job: string | null | undefined): void {
+  const figure = figureOf(look, shirt, pose, side, job);
+  groundShadow(painter, figure);
+  if (side === 'front') hairBack(painter, look, figure.head, HEAD_RADIUS, side);
+  if (pose.sitting) stool(painter, figure);
+  farArm(painter, figure);
+  leg(painter, figure, -1, pose.farFoot, { cloth: shade(look.cloth, -0.15), skinShade: -0.15 });
+  leg(painter, figure, 1, pose.nearFoot, { cloth: look.cloth, skinShade: -0.02 });
+  torso(painter, figure);
+  neck(painter, figure);
+  nearArm(painter, figure);
+  headOf(painter, figure);
 }
 
 /** Draws a person in any of the four directions, at `PERSON_SCALE`: the two facing left are mirrored. */
 function drawFacing(painter: Painter, look: Look, shirt: string, pose: Pose, direction: string, job: string | null | undefined, size = PERSON_SCALE): void {
   const left = direction === 'sw' || direction === 'nw';
-  const away = direction === 'ne' || direction === 'nw';
+  const side: Side = direction === 'ne' || direction === 'nw' ? 'back' : 'front';
   painter.save();
   painter.translate(FOOT.x, FOOT.y);
   painter.scale(left ? -size : size, size);
   painter.translate(-FOOT.x, -FOOT.y);
-  drawPerson(painter, look, shirt, pose, away, job);
+  drawPerson(painter, look, shirt, pose, side, job);
   painter.restore();
 }
 
@@ -523,7 +577,7 @@ export const portraitGenerator: Generator = (parts, options): Drawing => {
       const headY = FOOT.y - (20.5 + 18 + 7.4) * scaleHeight;
       painter.translate(PORTRAIT_SIZE / 2 - FOOT.x * scale, PORTRAIT_SIZE * 0.38 - headY * scale);
       painter.scale(scale, scale);
-      drawPerson(painter, look, shirt, { ...STAND, nearHand: [1, 16], farHand: [-1, 16], holds: 'none' }, false, null);
+      drawPerson(painter, look, shirt, { ...STAND, nearHand: [1, 16], farHand: [-1, 16], holds: 'none' }, 'front', null);
       painter.restore();
     },
   };

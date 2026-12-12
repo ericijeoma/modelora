@@ -21,11 +21,13 @@ import { join, resolve } from 'node:path';
 import { BudgetsConfigSchema, ModelsConfigSchema } from '@modelora/contracts';
 import { HealthSchema, ManifestSchema } from '@modelora/contracts/published';
 import { openDatabase, type Database } from '@modelora/resource-access';
-import { Secrets, createLogger, loadEnvironment, systemClock } from '@modelora/utilities';
+import { Secrets, createLogger, eachInOrder, loadEnvironment, systemClock } from '@modelora/utilities';
 
 import { runJob } from '../apps/job/src/main.ts';
 import { runIdOf } from '../apps/job/src/run.ts';
 import { tilesOf } from '../apps/viewer/src/status/tiles.ts';
+
+import { findExecutable } from './lib/executable.ts';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const BASE = join(ROOT, '.data', 'rehearsal');
@@ -37,9 +39,10 @@ type Ran = { code: number; out: string; error: string };
 type Verdict = { item: string; ok: boolean; detail: string };
 
 const verdicts: Verdict[] = [];
-function judge(item: string, ok: boolean, detail: string): void {
-  verdicts.push({ item, ok, detail });
-  process.stdout.write(`rehearse: ${ok ? 'PASS' : 'FAIL'}  ${item}  ${detail}\n`);
+/** Records the verdict on one item of the checklist and prints it. */
+function judge(verdict: Verdict): void {
+  verdicts.push(verdict);
+  process.stdout.write(`rehearse: ${verdict.ok ? 'PASS' : 'FAIL'}  ${verdict.item}  ${verdict.detail}\n`);
 }
 
 /** The model key, and nothing else of this machine's environment: no database address, no token. */
@@ -135,7 +138,7 @@ async function feedUnreachable(): Promise<void> {
   writeFileSync(join(root, 'config', 'feeds.json'), JSON.stringify(feeds, null, 2));
   const now = systemClock.now().getTime();
   if (!(await founded(root, database, isoAt(now - 2 * HOUR_MS)))) {
-    judge(item, false, 'the village could not be founded');
+    judge({ item, ok: false, detail: 'the village could not be founded' });
     return;
   }
   const ran = await job(root, ['tick', '--feeds', 'live', '--model', 'fake', '--database', database]);
@@ -145,7 +148,7 @@ async function feedUnreachable(): Promise<void> {
   const health = healthBody === null ? null : HealthSchema.parse(JSON.parse(healthBody));
   const feedTile = health === null ? undefined : tilesOf(health, Date.now()).find((tile) => tile.id === 'feeds');
   const ok = (ran.code === 0 || ran.code === 2) && degradations.includes('unreachable-feed') && feedTile?.red === true && feedTile.lines.some((line) => line.includes('unreachable-feed'));
-  judge(item, ok, `the run exited ${String(ran.code)}; its degradations ${degradations.includes('unreachable-feed') ? 'name' : 'do not name'} the source; the status page's Feeds tile is ${feedTile?.red === true ? 'red and names it' : 'not red'}`);
+  judge({ item, ok, detail: `the run exited ${String(ran.code)}; its degradations ${degradations.includes('unreachable-feed') ? 'name' : 'do not name'} the source; the status page's Feeds tile is ${feedTile?.red === true ? 'red and names it' : 'not red'}` });
 }
 
 async function rulesCorrupted(): Promise<void> {
@@ -153,14 +156,14 @@ async function rulesCorrupted(): Promise<void> {
   const { root, database, file } = drillFolder('rules-corrupted');
   const now = '2027-03-01T00:07:00Z';
   if (!(await founded(root, database, now))) {
-    judge(item, false, 'the village could not be founded');
+    judge({ item, ok: false, detail: 'the village could not be founded' });
     return;
   }
   // One good run first, so that there is something that must stay as it was.
   const good = await job(root, ['tick', '--now', '2027-03-01T01:07:00Z', '--feeds', FIXTURE, '--model', 'fake', '--database', database]);
   const before = [await count(file, 'SELECT COUNT(*) FROM events'), await count(file, 'SELECT COUNT(*) FROM published_hours')];
   if (good.code === 1 || before[0] === 0) {
-    judge(item, false, `the good run before the drill exited ${String(good.code)} with ${String(before[0])} events`);
+    judge({ item, ok: false, detail: `the good run before the drill exited ${String(good.code)} with ${String(before[0])} events` });
     return;
   }
   const path = join(root, 'rules', 'behavior.json');
@@ -171,36 +174,39 @@ async function rulesCorrupted(): Promise<void> {
   const after = [await count(file, 'SELECT COUNT(*) FROM events'), await count(file, 'SELECT COUNT(*) FROM published_hours')];
   const named = ran.error.includes('rules/behavior.json') && ran.error.includes('choice.maxActionsPerHour');
   const ok = ran.code === 1 && named && after[0] === before[0] && after[1] === before[1];
-  judge(item, ok, `exit ${String(ran.code)}; the message ${named ? 'names' : 'does not name'} rules/behavior.json and choice.maxActionsPerHour; events ${String(before[0])} -> ${String(after[0])}, published hours ${String(before[1])} -> ${String(after[1])}`);
+  judge({ item, ok, detail: `exit ${String(ran.code)}; the message ${named ? 'names' : 'does not name'} rules/behavior.json and choice.maxActionsPerHour; events ${String(before[0])} -> ${String(after[0])}, published hours ${String(before[1])} -> ${String(after[1])}` });
 }
 
 async function tickedTwice(): Promise<void> {
   const item = 'S8.6 the same hour is ticked twice';
   const { root, database, file } = drillFolder('ticked-twice');
   if (!(await founded(root, database, '2027-03-01T00:07:00Z'))) {
-    judge(item, false, 'the village could not be founded');
+    judge({ item, ok: false, detail: 'the village could not be founded' });
     return;
   }
   const words = ['tick', '--now', '2027-03-01T04:07:00Z', '--feeds', FIXTURE, '--model', 'fake', '--database', database];
   const lived = async (): Promise<number> => (JSON.parse((await text(file, 'SELECT body FROM runs ORDER BY started_at DESC LIMIT 1')) ?? '{}') as { hoursSimulated?: number }).hoursSimulated ?? -1;
-  // A run lives a few hours at most: run the hour until the village has caught up with it.
-  let runs = 0;
-  for (; runs < 5; runs += 1) {
-    if ((await job(root, words)).code === 1) break;
-    if ((await lived()) === 0) break;
-  }
+  // A run lives a few hours at most: run the hour until the village has caught up with it, at most
+  // five times, or until a run fails. Gives the number of runs before the last one.
+  const catchUp = async (runs: number): Promise<number> => {
+    if (runs >= 5) return runs;
+    if ((await job(root, words)).code === 1) return runs;
+    if ((await lived()) === 0) return runs;
+    return catchUp(runs + 1);
+  };
+  const runs = await catchUp(0);
   const once = await count(file, 'SELECT COUNT(*) FROM events');
   const again = await job(root, words);
   const twice = await count(file, 'SELECT COUNT(*) FROM events');
   const hours = await lived();
-  judge(item, again.code !== 1 && hours === 0 && once === twice && once > 0, `caught up after ${String(runs + 1)} run(s); the same hour again exited ${String(again.code)} and lived ${String(hours)} hours; events ${String(once)} before, ${String(twice)} after`);
+  judge({ item, ok: again.code !== 1 && hours === 0 && once === twice && once > 0, detail: `caught up after ${String(runs + 1)} run(s); the same hour again exited ${String(again.code)} and lived ${String(hours)} hours; events ${String(once)} before, ${String(twice)} after` });
 }
 
 async function clockJumps(): Promise<void> {
   const item = 'S8.7 the clock jumps forward 60 hours';
   const { root, database, file } = drillFolder('clock-jumps');
   if (!(await founded(root, database, '2027-03-01T00:07:00Z'))) {
-    judge(item, false, 'the village could not be founded');
+    judge({ item, ok: false, detail: 'the village could not be founded' });
     return;
   }
   const start = Date.parse('2027-03-01T03:07:00Z');
@@ -211,13 +217,13 @@ async function clockJumps(): Promise<void> {
   const manifest = await text(file, 'SELECT body FROM published_manifest LIMIT 1');
   const latest = manifest === null ? null : ManifestSchema.parse(JSON.parse(manifest)).latestHour;
   const ok = first.code !== 1 && second.code !== 1 && skipped === 1 && latest !== null && latest >= hourOf(later);
-  judge(item, ok, `${String(skipped)} world.time_skipped event; the latest published hour is ${latest ?? 'none'}, the jump went to ${hourOf(later)}`);
+  judge({ item, ok, detail: `${String(skipped)} world.time_skipped event; the latest published hour is ${latest ?? 'none'}, the jump went to ${hourOf(later)}` });
 }
 
 async function modelMissing(): Promise<void> {
   const item = 'S8.8 the first model in a chain does not exist';
   if (modelOnlyEnvironment().LLM_API_KEY === undefined) {
-    judge(item, false, 'LLM_API_KEY is not set: this drill asks the live model');
+    judge({ item, ok: false, detail: 'LLM_API_KEY is not set: this drill asks the live model' });
     return;
   }
   const { root, database, file } = drillFolder('model-missing');
@@ -229,14 +235,14 @@ async function modelMissing(): Promise<void> {
   // Founded an hour and a half ago, so the run lives the hours since with the live model.
   const now = systemClock.now().getTime();
   if (!(await founded(root, database, isoAt(now - 90 * 60_000)))) {
-    judge(item, false, 'the village could not be founded');
+    judge({ item, ok: false, detail: 'the village could not be founded' });
     return;
   }
   const ran = await job(root, ['tick', '--feeds', FIXTURE, '--model', 'live', '--database', database]);
   const retired = (await text(file, "SELECT value FROM kv WHERE key = 'model.retired'")) ?? '';
   const scenes = await withDb(file, async (database) => (await database.execute('SELECT body FROM published_hours')).rows.reduce((sum, row) => sum + (JSON.parse(cell(row[0])) as { scenes: unknown[] }).scenes.length, 0));
   const ok = ran.code === 2 && retired.includes(missing) && scenes > 0;
-  judge(item, ok, `exit ${String(ran.code)}; the missing model is ${retired.includes(missing) ? 'marked retired' : 'not marked retired'}; ${String(scenes)} scenes were still told`);
+  judge({ item, ok, detail: `exit ${String(ran.code)}; the missing model is ${retired.includes(missing) ? 'marked retired' : 'not marked retired'}; ${String(scenes)} scenes were still told` });
 }
 
 async function drills(): Promise<void> {
@@ -257,7 +263,7 @@ async function demo(): Promise<void> {
   const database = `file:${join(folder, 'demo.db')}`;
   const seeded = spawnSync(process.execPath, [join(ROOT, 'apps', 'job', 'src', 'index.ts'), 'demo-seed', '--database', database], { cwd: folder, encoding: 'utf8' });
   if (seeded.status !== 0) {
-    judge(item, false, `demo-seed exited ${String(seeded.status)}`);
+    judge({ item, ok: false, detail: `demo-seed exited ${String(seeded.status)}` });
     return;
   }
   const { startDev } = await import('./dev.ts');
@@ -281,7 +287,7 @@ async function demo(): Promise<void> {
     const told = await page.locator('#chronicle [data-entry]').count();
     const people = await page.evaluate(() => (window as unknown as { __modelora: () => { citizens: unknown[]; inside: Record<string, string> } }).__modelora());
     const ok = badge.trim() === 'LIVE' && told > 0 && people.citizens.length + Object.keys(people.inside).length > 0 && problems.length === 0;
-    judge(item, ok, `badge ${badge.trim()}; ${String(told)} Chronicle entries; ${String(people.citizens.length)} citizens in sight, ${String(Object.keys(people.inside).length)} indoors; ${String(problems.length)} console errors`);
+    judge({ item, ok, detail: `badge ${badge.trim()}; ${String(told)} Chronicle entries; ${String(people.citizens.length)} citizens in sight, ${String(Object.keys(people.inside).length)} indoors; ${String(problems.length)} console errors` });
   } finally {
     await browser.close();
     await dev.close();
@@ -303,7 +309,14 @@ async function hoursCheck(file: string, runs: readonly HourRun[]): Promise<void>
   const codes = runs.map((run) => run.code);
   const ok = runs.length >= HOURS && codes.every((code) => code === 0 || code === 2) && published >= HOURS && over.length === 0;
   const budget = over.length === 0 ? 'within budget' : `over budget for ${over.map((row) => row.model).join(', ')}`;
-  judge(item, ok, `${String(runs.length)} runs, exit codes ${codes.join(', ')}; ${String(published)} hours published; llm_usage ${budget}`);
+  judge({ item, ok, detail: `${String(runs.length)} runs, exit codes ${codes.join(', ')}; ${String(published)} hours published; llm_usage ${budget}` });
+}
+
+/** Waits until the next run is due: seven past the next hour, as `tick.yml` is scheduled; or `--every` minutes on. */
+async function untilNextRun(everyMinutes: number): Promise<void> {
+  const now = Date.now();
+  const next = everyMinutes === 60 ? Math.ceil((now - 7 * 60_000) / HOUR_MS) * HOUR_MS + 7 * 60_000 : now + everyMinutes * 60_000;
+  await new Promise((done) => setTimeout(done, Math.max(0, next - now)));
 }
 
 async function hours(argv: readonly string[]): Promise<void> {
@@ -324,26 +337,25 @@ async function hours(argv: readonly string[]): Promise<void> {
   const environment = { ...modelOnlyEnvironment(), PATH: process.env.PATH ?? '', SYSTEMROOT: process.env.SYSTEMROOT ?? '' };
   const run = (...words: string[]): number => spawnSync(process.execPath, [join(ROOT, 'apps', 'job', 'src', 'index.ts'), ...words, '--database', database], { cwd: folder, env: environment, encoding: 'utf8', stdio: 'inherit' }).status ?? 1;
   if (run('migrate') !== 0) {
-    judge('S8.3', false, 'migrate failed');
+    judge({ item: 'S8.3', ok: false, detail: 'migrate failed' });
     return;
   }
   if (run('found', '--confirm', '--feeds', 'live') !== 0) {
-    judge('S8.3', false, 'found --confirm failed');
+    judge({ item: 'S8.3', ok: false, detail: 'found --confirm failed' });
     return;
   }
   const runs: HourRun[] = [];
-  for (let index = 0; index < HOURS; index += 1) {
-    if (index > 0) {
-      // The next run at seven past the next hour, as `tick.yml` is scheduled; or `--every` minutes on.
-      const now = Date.now();
-      const next = everyMinutes === 60 ? Math.ceil((now - 7 * 60_000) / HOUR_MS) * HOUR_MS + 7 * 60_000 : now + everyMinutes * 60_000;
-      await new Promise((done) => setTimeout(done, Math.max(0, next - now)));
-    }
-    const code = run('tick', '--feeds', 'live', '--model', 'live');
-    runs.push({ at: new Date().toISOString(), code });
-    writeFileSync(record, JSON.stringify(runs, null, 2));
-    process.stdout.write(`rehearse: hour ${String(index + 1)} of ${String(HOURS)} exited ${String(code)}\n`);
-  }
+  // One run after another, on the schedule: each waits for its time, after the run before it.
+  await eachInOrder(
+    Array.from({ length: HOURS }, (_unused, index) => index),
+    async (index) => {
+      if (index > 0) await untilNextRun(everyMinutes);
+      const code = run('tick', '--feeds', 'live', '--model', 'live');
+      runs.push({ at: new Date().toISOString(), code });
+      writeFileSync(record, JSON.stringify(runs, null, 2));
+      process.stdout.write(`rehearse: hour ${String(index + 1)} of ${String(HOURS)} exited ${String(code)}\n`);
+    },
+  );
   await hoursCheck(file, runs);
 }
 
@@ -355,23 +367,27 @@ function clone(): void {
   rmSync(folder, { recursive: true, force: true });
   const step = (words: string[], cwd: string): number => {
     process.stdout.write(`rehearse: ${words.join(' ')}\n`);
-    // pnpm is a script on Windows and needs a shell there; git does not. Through a shell, a path
-    // with a space in it (C:\Users\Eric Ijeoma\...) must be quoted, or it splits in two.
-    const shell = process.platform === 'win32' && words[0] === 'pnpm';
-    const args = words.slice(1).map((word) => (shell && /\s/.test(word) ? `"${word}"` : word));
-    return spawnSync(words[0] ?? '', args, { cwd, stdio: 'inherit', shell }).status ?? 1;
+    // The tool is started by the full path found in the fixed folders of PATH (scripts/lib/executable.ts).
+    // pnpm is a script on Windows (pnpm.cmd) and needs a shell there; git does not. Through a shell,
+    // a path with a space in it (C:\Users\Eric Ijeoma\...) must be quoted, or it splits in two.
+    const [name = '', ...rest] = words;
+    const tool = findExecutable(name, { windowsExtensions: ['.exe', '.cmd'] });
+    if (tool === null) return 1;
+    const shell = process.platform === 'win32' && /\.cmd$/i.test(tool);
+    const quoted = (word: string): string => (shell && /\s/.test(word) ? `"${word}"` : word);
+    return spawnSync(quoted(tool), rest.map(quoted), { cwd, stdio: 'inherit', shell }).status ?? 1;
   };
   if (step(['git', 'clone', '--quiet', ROOT, folder], ROOT) !== 0) {
-    judge(item, false, 'git clone failed');
+    judge({ item, ok: false, detail: 'git clone failed' });
     return;
   }
   if (step(['pnpm', 'install', '--frozen-lockfile'], folder) !== 0) {
-    judge(item, false, 'pnpm install failed');
+    judge({ item, ok: false, detail: 'pnpm install failed' });
     return;
   }
   // No `.env` in a clone: the checks that need this machine's secrets say "not applicable", as on CI.
   const gate = step(['pnpm', 'gate:7'], folder);
-  judge(item, gate === 0, `git clone, pnpm install --frozen-lockfile and pnpm gate:7 in ${folder}: gate exited ${String(gate)}`);
+  judge({ item, ok: gate === 0, detail: `git clone, pnpm install --frozen-lockfile and pnpm gate:7 in ${folder}: gate exited ${String(gate)}` });
 }
 
 // ---- the command line ---------------------------------------------------------------------------

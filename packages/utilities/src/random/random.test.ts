@@ -1,7 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import { canonicalJson, createRandom, hashText, hashValue } from './index.ts';
+import { canonicalJson, compareText, createRandom, hashText, hashValue } from './index.ts';
 
 const first = (seed: string, count: number): number[] => {
   const random = createRandom(seed);
@@ -78,7 +78,7 @@ describe('createRandom (S2.10)', () => {
     const random = createRandom('ends');
     const seen = new Set<number>();
     for (let index = 0; index < 500; index += 1) seen.add(random.int(3, 6));
-    expect([...seen].sort()).toEqual([3, 4, 5, 6]);
+    expect([...seen].sort((a, b) => a - b)).toEqual([3, 4, 5, 6]);
     expect(random.int(7, 7)).toBe(7);
   });
 
@@ -112,7 +112,7 @@ describe('createRandom (S2.10)', () => {
     const items = ['a', 'b', 'c'] as const;
     const seen = new Set<string>();
     for (let index = 0; index < 200; index += 1) seen.add(random.pick(items));
-    expect([...seen].sort()).toEqual(['a', 'b', 'c']);
+    expect([...seen].sort(compareText)).toEqual(['a', 'b', 'c']);
   });
 
   it('weighted follows the weights and never picks a zero weight', () => {
@@ -158,7 +158,7 @@ describe('createRandom (S2.10)', () => {
   it('shuffle can put any item first', () => {
     const firsts = new Set<number>();
     for (let seed = 0; seed < 200; seed += 1) firsts.add(createRandom(`s${String(seed)}`).shuffle([1, 2, 3])[0] ?? 0);
-    expect([...firsts].sort()).toEqual([1, 2, 3]);
+    expect([...firsts].sort((a, b) => a - b)).toEqual([1, 2, 3]);
   });
 
   it('fork gives an independent stream that depends only on the seed and the label', () => {

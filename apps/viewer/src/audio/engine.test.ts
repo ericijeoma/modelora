@@ -64,8 +64,16 @@ function setup(fetchOk = true) {
   return { engine, made: fake.made, fetched, audios, contexts: () => contexts };
 }
 
+/** Gives queued microtasks `turns` turns, each after the one before. */
+async function drainMicrotasks(turns: number): Promise<void> {
+  if (turns === 0) return;
+  await Promise.resolve();
+  await drainMicrotasks(turns - 1);
+}
+
+/** Lets every promise that is ready run: five microtask turns, then a turn of the event loop. */
 const settle = async (): Promise<void> => {
-  for (let turn = 0; turn < 5; turn += 1) await Promise.resolve();
+  await drainMicrotasks(5);
   await new Promise((resolve) => setTimeout(resolve, 0));
 };
 

@@ -422,12 +422,15 @@ describe('episode closing (S4.34)', () => {
       [{ summary: 'One. Two. <b>Three</b>. Four. Five.' }, 'the summary has an angle bracket'],
       [{ summary: 'Sam Altman came by. Two. Three. Four. Five.' }, 'the summary has the name of a real person'],
     ];
-    for (const [change, problem] of problems) {
-      expect(episodeProblem({ ...good, ...change }, rules), problem).toBe(problem);
-      const text = await createNarratingEngine({ model: model(() => ({ ...good, ...change })) }).closeEpisode({ ...day(), useModel: true });
-      expect(text.source, problem).toBe('template');
-      expect(text.title).toBe(templateEpisode(day()).title);
-    }
+    // Each problem gets its own engine and model, so the episodes are closed at the same time.
+    await Promise.all(
+      problems.map(async ([change, problem]) => {
+        expect(episodeProblem({ ...good, ...change }, rules), problem).toBe(problem);
+        const text = await createNarratingEngine({ model: model(() => ({ ...good, ...change })) }).closeEpisode({ ...day(), useModel: true });
+        expect(text.source, problem).toBe('template');
+        expect(text.title).toBe(templateEpisode(day()).title);
+      }),
+    );
     expect(episodeProblem(good, rules)).toBeNull();
     expect(episodeProblem({ ...good, title: 'One Two Three Four Five Six Seven Eight' }, rules)).toBeNull();
     expect(episodeProblem({ ...good, summary: 'Is it? It is! One. Two. Three.' }, rules)).toBeNull();

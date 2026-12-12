@@ -3,12 +3,16 @@
  * snapshots are stable. (The viewer may not import the Town System's own generator: R8.)
  */
 
-/** A number from a string, the same on every machine (FNV-1a, 32 bits). */
+/**
+ * A number from a string, the same on every machine (FNV-1a, 32 bits, over its code points).
+ * For text inside the Basic Multilingual Plane a code point is a UTF-16 code unit, so there the
+ * hash is the one over code units.
+ */
 export function hashOf(text: string): number {
   let hash = 0x811c9dc5;
-  for (let index = 0; index < text.length; index += 1) {
-    // Code units, not code points: codePointAt would change the look of every citizen with such a name.
-    hash ^= text.charCodeAt(index); // NOSONAR
+  for (const character of text) {
+    // Iterating a string never yields an empty character, so there is always a code point.
+    hash ^= character.codePointAt(0) ?? 0;
     hash = Math.imul(hash, 0x01000193);
   }
   return hash >>> 0;

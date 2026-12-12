@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { ExternalError, InvariantError } from '../errors/index.ts';
+import { compareText } from '../random/index.ts';
 import { REDACTED, createLogger, createMemoryLogger, redact } from './index.ts';
 
 // A fake value, used only to prove it never reaches the output.
@@ -25,7 +26,7 @@ describe('logger (S2.9)', () => {
       events: 180,
     });
     expect(first?.time).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
-    expect(Object.keys(first ?? {}).sort()).toEqual(['component', 'durationMs', 'event', 'events', 'hourId', 'level', 'runId', 'time']);
+    expect(Object.keys(first ?? {}).sort(compareText)).toEqual(['component', 'durationMs', 'event', 'events', 'hourId', 'level', 'runId', 'time']);
     expect(second).toMatchObject({ level: 'warn', event: 'feed.degraded', sourceId: 'hackernews' });
   });
 

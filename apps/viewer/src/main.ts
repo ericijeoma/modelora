@@ -29,15 +29,17 @@ window.addEventListener('error', (event) => {
   fail(event.error);
 });
 
-// A promise chain, not top-level await: a catch must rethrow (MODELORA.md 12.1), and here the failure
-// is shown to the visitor instead.
-void startVillage({
-  fetch: (input, init) => window.fetch(input, init),
-  now: () => Date.now(),
-  storage: browserStorage,
-  reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-  createAudioContext: () => new AudioContext(),
-  random: () => Math.random(),
-}).then((probe) => { // NOSONAR
-  window.__modelora = probe;
-}, fail);
+// A failure to start is shown to the visitor, not thrown, and a catch must rethrow (MODELORA.md 12.1):
+// so the start is settled and its outcome read as a value.
+const [started] = await Promise.allSettled([
+  startVillage({
+    fetch: (input, init) => window.fetch(input, init),
+    now: () => Date.now(),
+    storage: browserStorage,
+    reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    createAudioContext: () => new AudioContext(),
+    random: () => Math.random(),
+  }),
+]);
+if (started.status === 'fulfilled') window.__modelora = started.value;
+else fail(started.reason);

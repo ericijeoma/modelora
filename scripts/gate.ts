@@ -442,17 +442,47 @@ const STAGES: Check[][] = [
   ],
 ];
 
-function main(argv: string[]): number {
+/** What a gate run was asked for: the stage, and `--only <item>` when one check is repeated. */
+type GateRequest = { stage: number; only: string | null; chosen: (check: Check) => boolean };
+
+/** Reads the command line; null when it asks for no stage that exists, or for an item no check carries. */
+function parseRequest(argv: readonly string[]): GateRequest | null {
   const stage = Number(argv[0]);
   // `--only S5.10` runs just the checks that carry that item, to repeat one check after a fix. Such
   // a run is labelled as partial, and is never the passing of a gate.
   const onlyAt = argv.indexOf('--only');
   const only = onlyAt === -1 ? null : (argv[onlyAt + 1] ?? '');
   const chosen = (check: Check): boolean => only === null || check.items.includes(only);
-  if (!Number.isInteger(stage) || stage < 0 || stage >= STAGES.length || only === '' || (only !== null && !STAGES.slice(0, stage + 1).flat().some(chosen))) {
+  if (!Number.isInteger(stage) || stage < 0 || stage >= STAGES.length || only === '') return null;
+  if (only !== null && !STAGES.slice(0, stage + 1).flat().some(chosen)) return null;
+  return { stage, only, chosen };
+}
+
+/** Runs one check, or passes over it on a machine without `.env`, and prints its line. */
+function runCheck(check: Check): 'passed' | 'failed' | 'not applicable' {
+  const label = `${check.items.join(' ')}  ${check.title}`;
+  if (check.ownerMachine === true && !OWNER_MACHINE) {
+    process.stdout.write(`  n/a   ${label}\n        owner-machine check: there is no .env here (docs/DECISIONS.md P-001)\n`);
+    return 'not applicable';
+  }
+  const started = Date.now();
+  const outcome = check.run();
+  const seconds = ((Date.now() - started) / 1000).toFixed(1);
+  if (outcome.ok) {
+    process.stdout.write(`  pass  ${label}  (${seconds}s)\n`);
+    return 'passed';
+  }
+  process.stdout.write(`  FAIL  ${label}  (${seconds}s)\n${outcome.detail.replace(/^/gm, '        ')}\n`);
+  return 'failed';
+}
+
+function main(argv: string[]): number {
+  const request = parseRequest(argv);
+  if (request === null) {
     process.stderr.write(`usage: gate.ts <stage 0 to ${String(STAGES.length - 1)}> [--only <an item of that stage or an earlier one, such as S5.10>]\n`);
     return 1;
   }
+  const { stage, only, chosen } = request;
   let failed = 0;
   let skipped = 0;
   for (const [index, all] of STAGES.slice(0, stage + 1).entries()) {
@@ -460,21 +490,9 @@ function main(argv: string[]): number {
     if (checks.length === 0) continue;
     process.stdout.write(`\nStage ${String(index)}\n`);
     for (const check of checks) {
-      const label = `${check.items.join(' ')}  ${check.title}`;
-      if (check.ownerMachine === true && !OWNER_MACHINE) {
-        skipped += 1;
-        process.stdout.write(`  n/a   ${label}\n        owner-machine check: there is no .env here (docs/DECISIONS.md P-001)\n`);
-        continue;
-      }
-      const started = Date.now();
-      const outcome = check.run();
-      const seconds = ((Date.now() - started) / 1000).toFixed(1);
-      if (outcome.ok) {
-        process.stdout.write(`  pass  ${label}  (${seconds}s)\n`);
-      } else {
-        failed += 1;
-        process.stdout.write(`  FAIL  ${label}  (${seconds}s)\n${outcome.detail.replace(/^/gm, '        ')}\n`);
-      }
+      const result = runCheck(check);
+      if (result === 'failed') failed += 1;
+      if (result === 'not applicable') skipped += 1;
     }
   }
   const total = STAGES.slice(0, stage + 1).reduce((sum, checks) => sum + checks.filter(chosen).length, 0);

@@ -6,7 +6,7 @@
  * Only item ids and metadata are stored, for de-duplication. Article bodies are never read.
  */
 import type { CatalogEntry, FeedBatch, FeedItem, FeedSource, FeedsAccess, FeedsConfig } from '@modelora/contracts';
-import { compareText, ExternalError, InvariantError } from '@modelora/utilities';
+import { compareText, ExternalError, InvariantError, mapInOrder } from '@modelora/utilities';
 import type { Clock, Logger } from '@modelora/utilities';
 import { z } from 'zod';
 
@@ -32,6 +32,17 @@ const SourceStateSchema = z.strictObject({
 type SourceState = z.infer<typeof SourceStateSchema>;
 
 const NEVER_POLLED: SourceState = { lastAttemptAt: null, lastSuccessAt: null, lastItemCount: 0, cursor: 0 };
+
+type SearchSource = Extract<FeedSource, { format: 'hn-search' }>;
+type HeadlinesRequest = { terms: string[]; since: Date; now: Date };
+type SourceStatus = { sourceId: string; lastSuccessAt: string | null; itemsLast24h: number };
+/** What one poll of a headline source brought: the items, the queries that failed, and where the rotation continues. */
+type Fetched = { fetched: FeedItem[]; failedQueries: number; cursor: number };
+
+/** The items a data source's last successful poll listed, if that poll was at or after `since`; else 0. */
+function countedSince(state: SourceState, since: string): number {
+  return state.lastSuccessAt !== null && state.lastSuccessAt >= since ? state.lastItemCount : 0;
+}
 
 /**
  * The terms to search this run (6.1): at most `max`, continuing where the last run stopped, so
@@ -84,44 +95,15 @@ export class HttpFeeds implements FeedsAccess {
     return { sourceId, polled: true, items, failedQueries: 0 };
   }
 
-  async fetchHeadlines(sourceId: string, request: { terms: string[]; since: Date; now: Date }): Promise<FeedBatch<FeedItem>> {
+  async fetchHeadlines(sourceId: string, request: HeadlinesRequest): Promise<FeedBatch<FeedItem>> {
     const source = this.#source(sourceId);
     if (source.kind !== 'text') throw new InvariantError('this source does not give headlines', { sourceId, format: source.format });
     const state = await this.#state(sourceId);
     if (!this.#due(source, state, request.now)) return { sourceId, polled: false, items: [], failedQueries: 0 };
     await this.#save(sourceId, { ...state, lastAttemptAt: request.now.toISOString() }, request.now);
 
-    let fetched: FeedItem[];
-    let failedQueries = 0;
-    let cursor = state.cursor;
-    if (source.format === 'rss') {
-      const document = await politeGet(this.#fetch, this.#clock, source.url, { ...this.#get(sourceId), accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml' });
-      const parsed = parseRss(sourceId, document, request.now);
-      if (parsed.skipped > 0) this.#logger.warn('feed.items_skipped', { sourceId, skipped: parsed.skipped });
-      fetched = parsed.items.filter((item) => Date.parse(item.createdAt) > request.since.getTime());
-    } else {
-      const rotation = selectTerms(request.terms, state.cursor, source.maxQueriesPerRun);
-      const distinctTerms = new Set(request.terms.map((term) => term.trim()).filter((term) => term !== '')).size;
-      if (distinctTerms > source.maxQueriesPerRun * source.coverEveryHours) {
-        this.#logger.warn('feed.terms_exceed_coverage', { sourceId, terms: distinctTerms, coveredPerCycle: source.maxQueriesPerRun * source.coverEveryHours });
-      }
-      cursor = rotation.nextCursor;
-      fetched = [];
-      let lastFailure: ExternalError | null = null;
-      for (const term of rotation.selected) {
-        try {
-          const body = await politeGetJson(this.#fetch, this.#clock, this.#searchUrl(source.url, term, request.since, source.hitsPerQuery), this.#get(sourceId));
-          fetched.push(...parseHnSearch(sourceId, body, request.now).items);
-        } catch (error) {
-          if (!(error instanceof ExternalError)) throw error;
-          failedQueries += 1;
-          lastFailure = error;
-          this.#logger.warn('feed.query_failed', { sourceId, error });
-        }
-      }
-      // When every query failed, the source itself is down: that is the caller's degradation.
-      if (lastFailure !== null && failedQueries === rotation.selected.length) throw lastFailure;
-    }
+    const { fetched, failedQueries, cursor } =
+      source.format === 'rss' ? await this.#fetchRss(source, request, state.cursor) : await this.#fetchSearch(source, request, state.cursor);
 
     const items = await this.#keepNew(fetched, request.now);
     await this.#save(
@@ -140,30 +122,76 @@ export class HttpFeeds implements FeedsAccess {
     return parseHnSearch(sourceId, body, this.#clock.now()).totalHits;
   }
 
-  async status(now: Date): Promise<{ sourceId: string; lastSuccessAt: string | null; itemsLast24h: number }[]> {
+  async status(now: Date): Promise<SourceStatus[]> {
     const dayAgo = new Date(now.getTime() - MS_PER_DAY).toISOString();
-    const result: { sourceId: string; lastSuccessAt: string | null; itemsLast24h: number }[] = [];
-    for (const source of this.#config.sources.filter((candidate) => candidate.enabled)) {
-      const state = await this.#state(source.id);
-      let itemsLast24h: number;
-      if (source.kind === 'data') {
-        itemsLast24h = state.lastSuccessAt !== null && state.lastSuccessAt >= dayAgo ? state.lastItemCount : 0;
-      } else {
-        itemsLast24h = await withDatabase('counting feed items', async () => {
-          const counted = await this.#database.execute({
-            sql: `SELECT COUNT(*) AS items FROM ${this.#t.feedItems} WHERE source_id = ? AND first_seen_at >= ?`,
-            args: [source.id, dayAgo],
-          });
-          const [row] = counted.rows;
-          return row === undefined ? 0 : integerColumn(row, 'items');
-        });
-      }
-      result.push({ sourceId: source.id, lastSuccessAt: state.lastSuccessAt, itemsLast24h });
-    }
-    return result;
+    // Each source's status is read on its own, and nothing is written: they are read at the same time.
+    return Promise.all(this.#config.sources.filter((candidate) => candidate.enabled).map((source) => this.#sourceStatus(source, dayAgo)));
   }
 
   // ---- Private ------------------------------------------------------------------------------
+
+  /** One source's line of `status`. */
+  async #sourceStatus(source: FeedSource, dayAgo: string): Promise<SourceStatus> {
+    const state = await this.#state(source.id);
+    // A data source keeps no items, only the count of its last successful poll.
+    const itemsLast24h = source.kind === 'data' ? countedSince(state, dayAgo) : await this.#countItemsSince(source.id, dayAgo);
+    return { sourceId: source.id, lastSuccessAt: state.lastSuccessAt, itemsLast24h };
+  }
+
+  async #countItemsSince(sourceId: string, since: string): Promise<number> {
+    return withDatabase('counting feed items', async () => {
+      const counted = await this.#database.execute({
+        sql: `SELECT COUNT(*) AS items FROM ${this.#t.feedItems} WHERE source_id = ? AND first_seen_at >= ?`,
+        args: [sourceId, since],
+      });
+      const [row] = counted.rows;
+      return row === undefined ? 0 : integerColumn(row, 'items');
+    });
+  }
+
+  /** The new items of an RSS or Atom feed: one request, filtered to the items since `request.since`. */
+  async #fetchRss(source: FeedSource, request: HeadlinesRequest, cursor: number): Promise<Fetched> {
+    const document = await politeGet(this.#fetch, this.#clock, source.url, { ...this.#get(source.id), accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml' });
+    const parsed = parseRss(source.id, document, request.now);
+    if (parsed.skipped > 0) this.#logger.warn('feed.items_skipped', { sourceId: source.id, skipped: parsed.skipped });
+    const fetched = parsed.items.filter((item) => Date.parse(item.createdAt) > request.since.getTime());
+    return { fetched, failedQueries: 0, cursor };
+  }
+
+  /**
+   * The items of this run's search terms, continuing the rotation at `cursor` (6.1). A failed query
+   * is counted and skipped; when every query failed, the source itself is down, and that is thrown
+   * for the caller's degradation.
+   */
+  async #fetchSearch(source: SearchSource, request: HeadlinesRequest, cursor: number): Promise<Fetched> {
+    const rotation = selectTerms(request.terms, cursor, source.maxQueriesPerRun);
+    this.#warnIfTermsExceedCoverage(source, request.terms);
+    // One query at a time: a source is asked politely, never with requests in parallel (6.1).
+    const answers = await mapInOrder(rotation.selected, (term) => this.#search(source, term, request));
+    const failures = answers.filter((answer) => answer instanceof ExternalError);
+    const lastFailure = failures.at(-1);
+    if (lastFailure !== undefined && failures.length === rotation.selected.length) throw lastFailure;
+    const fetched = answers.flatMap((answer) => (answer instanceof ExternalError ? [] : answer));
+    return { fetched, failedQueries: failures.length, cursor: rotation.nextCursor };
+  }
+
+  #warnIfTermsExceedCoverage(source: SearchSource, terms: readonly string[]): void {
+    const distinctTerms = new Set(terms.map((term) => term.trim()).filter((term) => term !== '')).size;
+    const coveredPerCycle = source.maxQueriesPerRun * source.coverEveryHours;
+    if (distinctTerms > coveredPerCycle) this.#logger.warn('feed.terms_exceed_coverage', { sourceId: source.id, terms: distinctTerms, coveredPerCycle });
+  }
+
+  /** One search query: its items, or the outside failure that stopped it (logged). Anything else is thrown. */
+  async #search(source: SearchSource, term: string, request: HeadlinesRequest): Promise<FeedItem[] | ExternalError> {
+    try {
+      const body = await politeGetJson(this.#fetch, this.#clock, this.#searchUrl(source.url, term, request.since, source.hitsPerQuery), this.#get(source.id));
+      return parseHnSearch(source.id, body, request.now).items;
+    } catch (error) {
+      if (!(error instanceof ExternalError)) throw error;
+      this.#logger.warn('feed.query_failed', { sourceId: source.id, error });
+      return error;
+    }
+  }
 
   #source(sourceId: string): FeedSource {
     const source = this.#config.sources.find((candidate) => candidate.id === sourceId);

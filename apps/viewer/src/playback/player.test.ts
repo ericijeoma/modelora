@@ -56,9 +56,11 @@ function publish(world: World, hourId: HourId, rev = 1, actions: PublishedAction
   world.states.set(hourId, state(hourId, x, y));
 }
 
-/** Lets every promise that is ready run. */
-async function settle(): Promise<void> {
-  for (let turn = 0; turn < 6; turn += 1) await new Promise((resolve) => setTimeout(resolve, 0));
+/** Lets every promise that is ready run: `turns` turns of the event loop, each after the one before. */
+async function settle(turns = 6): Promise<void> {
+  if (turns === 0) return;
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await settle(turns - 1);
 }
 
 const walk = (startMinute: number, to: [number, number]): PublishedAction => ({ id: 'a'.repeat(16), citizenId: 'oak.ember.1', verb: 'walk', placeId: 'square', spotId: 'gather-1', startMinute, walkMinutes: 1, durationMinutes: 10, path: [[5, 5], to], partnerId: null, teleport: false, caption: 'Ember walks.' });

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import { cornerPathSteps, corners, distancesFrom, frontSpots, generateMap, groundSpots, hallId, placeGeometry, quarterPlaceIds, shortestPath, walkDistance } from './map.ts';
 import type { TownMap } from './map.ts';
-import { SimulationError } from './support.ts';
+import { SimulationError, compareText } from './support.ts';
 
 const rules = shippedRules();
 /** A map generated for this test alone, not taken from the cache. */
@@ -23,6 +23,11 @@ function mapRules(change: (rules: MapRules) => void): MapRules {
   const copy = structuredClone(rules.map);
   change(copy);
   return copy;
+}
+
+/** So many gathering spots, numbered from 0. */
+function gatherSpots(count: number): { id: string; kind: 'gather' }[] {
+  return Array.from({ length: count }, (_spot, index) => ({ id: `gather-${String(index)}`, kind: 'gather' as const }));
 }
 
 describe('generateMap (S4.2)', () => {
@@ -44,8 +49,8 @@ describe('generateMap (S4.2)', () => {
 
   it('has the thirteen fixed places of Section 5.4', () => {
     const map = fresh();
-    expect(map.places.map((place) => place.type).sort()).toEqual(
-      ['fields', 'gate', 'graveyard', 'infirmary', 'library', 'main_street', 'market', 'school', 'square', 'studio', 'tavern', 'town_hall', 'workshop'].sort(),
+    expect(map.places.map((place) => place.type).sort(compareText)).toEqual(
+      ['fields', 'gate', 'graveyard', 'infirmary', 'library', 'main_street', 'market', 'school', 'square', 'studio', 'tavern', 'town_hall', 'workshop'].sort(compareText),
     );
   });
 
@@ -127,7 +132,7 @@ describe('generateMap (S4.2)', () => {
   it('fails loudly on rules it cannot build', () => {
     expect(() => generateMap(mapRules((bad) => (bad.lanes = [[[1, 40], [3, 44]]])))).toThrow('is not in line with');
     expect(() => generateMap(mapRules((bad) => (bad.water = [[60, 60, 10, 2]])))).toThrow(SimulationError);
-    expect(() => generateMap(mapRules((bad) => (bad.places[1]!.spots = Array.from({ length: 21 }, (_spot, index) => ({ id: `gather-${String(index)}`, kind: 'gather' as const })))))).toThrow('21 spots do not fit on 20 tiles');
+    expect(() => generateMap(mapRules((bad) => (bad.places[1]!.spots = gatherSpots(21))))).toThrow('21 spots do not fit on 20 tiles');
     // A building pushed against the edge has nowhere to put the spots along its front.
     expect(() => generateMap(mapRules((bad) => Object.assign(bad.places[4]!, { x: 30, y: 60, front: 'south' })))).toThrow('lies outside the map');
     // A spot that lands in the water cannot be stood on.

@@ -16,6 +16,14 @@ function frame(realMs: number, anchors: Record<string, { x: number; y: number } 
   return { realMs, screen: SCREEN, anchorOf: (id) => anchors[id] ?? null, measure: () => SIZE, ...over };
 }
 
+/** A scene offered at a second of the run: `lines` lines, all spoken by one speaker. */
+type Offer = { speaker: string; lines: number; offeredAt: number };
+
+function offeredScene(offer: Offer, index: number): PublishedScene {
+  const lines = Array.from({ length: offer.lines }, (_unused, line): [string, string] => [offer.speaker, `Line ${String(line)} of scene ${String(index)}.`]);
+  return scene(`s${String(index)}`, lines);
+}
+
 function noOverlap(bubbles: readonly Bubble[]): boolean {
   return bubbles.every((a, i) => bubbles.every((b, j) => i >= j || !rectsOverlap(a.rect, b.rect)));
 }
@@ -186,7 +194,7 @@ describe('the bubble queue (S7.13, 10.6)', () => {
           const anchors = Object.fromEntries(speakers.map((speaker, index) => [speaker, places[index] ?? null]));
           for (let second = 0; second <= 40; second += 1) {
             offers.forEach((offer, index) => {
-              if (offer.offeredAt === second) queue.offer(scene(`s${String(index)}`, Array.from({ length: offer.lines }, (_unused, line) => [offer.speaker, `Line ${String(line)} of scene ${String(index)}.`] as [string, string])));
+              if (offer.offeredAt === second) queue.offer(offeredScene(offer, index));
             });
             const bubbles = queue.update(frame(second * 1000, anchors, { measure: (text) => ({ width: 40 + text.length * 6, height: 36 }) }));
             expect(noOverlap(bubbles)).toBe(true);

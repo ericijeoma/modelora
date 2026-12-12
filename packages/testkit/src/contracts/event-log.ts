@@ -2,7 +2,7 @@
  * The contract of the Event log access (MODELORA.md 11.1): one suite, run against the real
  * implementation and its fake twin, so the two are proved to behave the same.
  */
-import type { EventLogAccess, HourId, NewEvent, RunRecord } from '@modelora/contracts';
+import type { EventLogAccess, HourId, NewEvent, RunRecord, StoredEvent } from '@modelora/contracts';
 import { ContractError, InvariantError } from '@modelora/utilities';
 import type { ManualClock } from '@modelora/utilities';
 import { describe, expect, it } from 'vitest';
@@ -22,6 +22,13 @@ function event(hourId: HourId, index: number): NewEvent {
     at: `${hourId}:${String(index).padStart(2, '0')}Z`,
   });
 }
+
+/** What the assertions compare of a stored event: its id, its hour, its sequence number, or the event as it was written. */
+const idOf = (item: { id: string }): string => item.id;
+const hourIdOf = (item: { hourId: HourId }): HourId => item.hourId;
+const seqOf = (item: { seq: number }): number => item.seq;
+const asWritten = ({ seq: _seq, ...rest }: StoredEvent): NewEvent => rest;
+const ascending = (a: number, b: number): number => a - b;
 
 function run(id: string, startedAt: string): RunRecord {
   return {
@@ -60,10 +67,10 @@ export function eventLogContract(name: string, make: () => Promise<EventLogHarne
         expect(await log.writeTick({ hourId: HOUR_1, seed: 'seed-1', events })).toEqual({ written: true, eventCount: 3 });
 
         const stored = await log.readByHourRange(HOUR_1, HOUR_1);
-        expect(stored.map((item) => item.id)).toEqual(events.map((item) => item.id));
-        expect(stored.map(({ seq: _seq, ...rest }) => rest)).toEqual(events);
-        const sequence = stored.map((item) => item.seq);
-        expect(sequence).toEqual([...sequence].sort((a, b) => a - b));
+        expect(stored.map(idOf)).toEqual(events.map(idOf));
+        expect(stored.map(asWritten)).toEqual(events);
+        const sequence = stored.map(seqOf);
+        expect(sequence).toEqual([...sequence].sort(ascending));
         expect(new Set(sequence).size).toBe(3);
 
         expect(await log.getTick(HOUR_1)).toEqual({
@@ -136,7 +143,7 @@ export function eventLogContract(name: string, make: () => Promise<EventLogHarne
         const { log } = await make();
         await log.appendOutsideTick([event(HOUR_1, 3)]);
         await expect(log.writeTick({ hourId: HOUR_1, seed: 's', events: [event(HOUR_1, 0), event(HOUR_1, 3)] })).rejects.toThrow(ContractError);
-        expect((await log.readByHourRange(HOUR_1, HOUR_1)).map((item) => item.id)).toEqual([event(HOUR_1, 3).id]);
+        expect((await log.readByHourRange(HOUR_1, HOUR_1)).map(idOf)).toEqual([event(HOUR_1, 3).id]);
         expect(await log.getTick(HOUR_1)).toBeNull();
       });
 
@@ -171,9 +178,9 @@ export function eventLogContract(name: string, make: () => Promise<EventLogHarne
     describe('reading', () => {
       it('reads by hour range, both ends included, in log order', async () => {
         const log = await filled();
-        expect((await log.readByHourRange(HOUR_1, HOUR_3)).map((item) => item.hourId)).toEqual([HOUR_1, HOUR_1, HOUR_2, HOUR_3, HOUR_3]);
-        expect((await log.readByHourRange(HOUR_2, HOUR_3)).map((item) => item.hourId)).toEqual([HOUR_2, HOUR_3, HOUR_3]);
-        expect((await log.readByHourRange(HOUR_2, HOUR_2)).map((item) => item.id)).toEqual([event(HOUR_2, 0).id]);
+        expect((await log.readByHourRange(HOUR_1, HOUR_3)).map(hourIdOf)).toEqual([HOUR_1, HOUR_1, HOUR_2, HOUR_3, HOUR_3]);
+        expect((await log.readByHourRange(HOUR_2, HOUR_3)).map(hourIdOf)).toEqual([HOUR_2, HOUR_3, HOUR_3]);
+        expect((await log.readByHourRange(HOUR_2, HOUR_2)).map(idOf)).toEqual([event(HOUR_2, 0).id]);
         expect(await log.readByHourRange(HOUR_3, HOUR_1)).toEqual([]);
         expect(await log.readByHourRange('2027-01-01T00', '2027-01-02T00')).toEqual([]);
       });
@@ -184,8 +191,8 @@ export function eventLogContract(name: string, make: () => Promise<EventLogHarne
         expect(all).toHaveLength(5);
         const third = all[2];
         if (third === undefined) throw new Error('expected five events');
-        expect((await log.readAfter(third.seq, 100)).map((item) => item.id)).toEqual(all.slice(3).map((item) => item.id));
-        expect((await log.readAfter(0, 2)).map((item) => item.id)).toEqual(all.slice(0, 2).map((item) => item.id));
+        expect((await log.readAfter(third.seq, 100)).map(idOf)).toEqual(all.slice(3).map(idOf));
+        expect((await log.readAfter(0, 2)).map(idOf)).toEqual(all.slice(0, 2).map(idOf));
         expect(await log.readAfter(0, 0)).toEqual([]);
         expect(await log.readAfter(all.at(-1)?.seq ?? 0, 10)).toEqual([]);
         await expect(log.readAfter(0, -1)).rejects.toThrow(InvariantError);

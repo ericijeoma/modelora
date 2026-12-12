@@ -2,6 +2,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
+import { compareText } from '../order.ts';
 import type { ParticleKey } from './ambience.ts';
 import { MARGIN, MOTIONS, particlesAt } from './particles.ts';
 
@@ -10,7 +11,7 @@ const KEYS = Object.keys(MOTIONS) as ParticleKey[];
 
 describe('particles (S7.22, 10.9)', () => {
   it('has a motion for every particle effect', () => {
-    expect(KEYS.sort()).toEqual(['fx.confetti', 'fx.fog', 'fx.leaves', 'fx.rain', 'fx.smoke', 'fx.snow']);
+    expect(KEYS.toSorted(compareText)).toEqual(['fx.confetti', 'fx.fog', 'fx.leaves', 'fx.rain', 'fx.smoke', 'fx.snow']);
   });
 
   it('draws as many particles as the effect has, the same ones at the same instant', () => {

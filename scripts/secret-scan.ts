@@ -11,18 +11,21 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
+import { findExecutable } from './lib/executable.ts';
+
 const ROOT = resolve(import.meta.dirname, '..');
 const GITLEAKS = ['git', '--redact', '--no-banner', '--log-level', 'warn', '--verbose'];
 
+/** Runs a tool by the full path found in the fixed folders of PATH (scripts/lib/executable.ts). */
 function run(command: string, args: string[], environment: NodeJS.ProcessEnv = process.env): number {
-  const result = spawnSync(command, args, { cwd: ROOT, stdio: 'inherit', env: environment });
+  const executable = findExecutable(command);
+  const result = executable === null ? null : spawnSync(executable, args, { cwd: ROOT, stdio: 'inherit', env: environment });
+  if (result === null || (result.error !== undefined && 'code' in result.error && result.error.code === 'ENOENT')) {
+    process.stderr.write(`secrets:scan: "${command}" is not installed. Install gitleaks (https://github.com/gitleaks/gitleaks) and run again.\n`);
+    return 1;
+  }
   if (result.error !== undefined) {
-    const missing = 'code' in result.error && result.error.code === 'ENOENT';
-    process.stderr.write(
-      missing
-        ? `secrets:scan: "${command}" is not installed. Install gitleaks (https://github.com/gitleaks/gitleaks) and run again.\n`
-        : `secrets:scan: could not start "${command}": ${result.error.message}\n`,
-    );
+    process.stderr.write(`secrets:scan: could not start "${command}": ${result.error.message}\n`);
     return 1;
   }
   return result.status ?? 1;

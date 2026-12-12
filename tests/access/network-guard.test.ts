@@ -15,6 +15,16 @@ describe('the network guard (S3.10)', () => {
     expect(() => new net.Socket().connect(443, '2001:db8::1')).toThrow('network guard');
   });
 
+  it('lets a socket to any loopback address through, and to localhost written in any case', () => {
+    for (const host of ['127.0.0.2', '::1', 'LocalHost']) {
+      const socket = new net.Socket();
+      // Nothing listens on port 9: the refusal arrives later as an event, and is not the guard's.
+      socket.on('error', () => undefined);
+      expect(() => socket.connect(9, host)).not.toThrow();
+      socket.destroy();
+    }
+  });
+
   it('stops fetch before anything leaves the machine', async () => {
     const failure = await fetch('https://example.com/').then(
       () => null,

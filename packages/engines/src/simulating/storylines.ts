@@ -5,7 +5,7 @@
  * same hour (7.8). Tension gained from what citizens did is added after they have acted.
  */
 import { BOUNDS, SIGNAL_KINDS, hoursBetween } from '@modelora/contracts';
-import type { Citizen, NewEvent, Storyline, StorylineType } from '@modelora/contracts';
+import type { Citizen, NewEvent, NewEventOf, Rumor, Storyline, StorylineType } from '@modelora/contracts';
 
 import { impliedFame } from './calendar.ts';
 import { isInTown } from './fold.ts';
@@ -21,20 +21,35 @@ function openStorylines(tick: Tick): Storyline[] {
   return sortedKeys(tick.state.storylines).map((id) => need(tick.state.storylines[id], 'storyline'));
 }
 
+/** How an illness storyline ends once its protagonist is no longer ill: in death or recovery. Null while they are ill. */
+function illnessOutcome(protagonist: Citizen | undefined): 'died' | 'recovered' | null {
+  if (protagonist === undefined || protagonist.status === 'dead') return 'died';
+  if (protagonist.status === 'alive') return 'recovered';
+  return null;
+}
+
+/** Whether a rumor storyline has lost its rumor: it faded, or never had one. */
+function rumorGone(storyline: Storyline, state: Tick['state']): boolean {
+  return storyline.anchorId === null || !(storyline.anchorId in state.rumors);
+}
+
+/** Whether the two of a rivalry or a mentorship no longer share a job. */
+function partedWays(storyline: Storyline, subjects: readonly (Citizen | undefined)[]): boolean {
+  return (storyline.type === 'rivalry' || storyline.type === 'mentorship') && subjects[0]?.job !== subjects[1]?.job;
+}
+
 /** Why a storyline is over, or null while it goes on. */
 export function endingOf(tick: Tick, storyline: Storyline): string | null {
   const { state } = tick;
   const rule = tick.rules.storylines.types[storyline.type];
   const subjects = storyline.subjectIds.map((id) => state.citizens[id]);
   const protagonist = subjects[0];
-  if (storyline.type === 'illness') {
-    if (protagonist === undefined || protagonist.status === 'dead') return 'died';
-    if (protagonist.status === 'alive') return 'recovered';
-  }
-  if (storyline.type === 'rumor' && (storyline.anchorId === null || !(storyline.anchorId in state.rumors))) return 'faded';
+  const illness = storyline.type === 'illness' ? illnessOutcome(protagonist) : null;
+  if (illness !== null) return illness;
+  if (storyline.type === 'rumor' && rumorGone(storyline, state)) return 'faded';
   if (NEEDS_LIVING_SUBJECTS.has(storyline.type) && subjects.some((subject) => subject === undefined || !isInTown(subject))) return 'left';
   if (storyline.type === 'ambition' && protagonist?.ambition?.kind !== storyline.anchorId) return 'moved_on';
-  if ((storyline.type === 'rivalry' || storyline.type === 'mentorship') && subjects[0]?.job !== subjects[1]?.job) return 'parted';
+  if (partedWays(storyline, subjects)) return 'parted';
   if (rule.closeAtTension !== null && storyline.tension <= rule.closeAtTension) return 'cooled';
   return null;
 }
@@ -46,111 +61,134 @@ function followUpsOf(tick: Tick, storyline: Storyline): { followUps: Tick['rules
   return kind === undefined ? null : { followUps: tick.rules.rulebook.signals[kind].followUps };
 }
 
+/** Whether a storyline's paced follow-ups have fallen due. */
+function followUpsDue(tick: Tick, storyline: Storyline): boolean {
+  return storyline.dueHour !== null && hoursBetween(storyline.dueHour, tick.hourId) >= 0;
+}
+
+/**
+ * Starts the follow-ups that have fallen due and records when the next ones are, returning the
+ * storyline as it then stands. A funeral is public: the whole town learns of the death when it begins.
+ */
+function runFollowUps(tick: Tick, storyline: Storyline, cause: readonly string[]): Storyline {
+  const first = tick.state.citizens[need(storyline.subjectIds[0], 'a storyline subject')];
+  const subject = { ids: storyline.subjectIds, houseId: first?.houseId ?? null, homeId: first?.homeId ?? null };
+  const carried = followUpsOf(tick, storyline);
+  const dueHour = carried === null ? null : startFollowUps(tick, carried.followUps, storyline.openedHour, subject, cause);
+  tick.emit('storyline.advanced', { storylineId: storyline.id, stage: storyline.stage, previousStage: storyline.stage, tension: storyline.tension, dueHour }, { causes: cause });
+  const advanced = need(tick.state.storylines[storyline.id], 'storyline');
+  if (advanced.type === 'mourning' && advanced.anchorId !== null && advanced.anchorId in tick.state.news) {
+    tell(tick, advanced.anchorId, tick.townsfolk().map((citizen) => citizen.id), { id: null, placeId: tick.fixedPlace('graveyard') });
+  }
+  return advanced;
+}
+
+/** What the stage clock does to a storyline still going on. */
+type StageMove = { kind: 'stay' } | { kind: 'close' } | { kind: 'advance'; to: string };
+
+const STAY: StageMove = { kind: 'stay' };
+
+function stageMove(tick: Tick, storyline: Storyline): StageMove {
+  const { stages } = tick.rules.storylines.types[storyline.type];
+  const found = stages.findIndex((stage) => stage.name === storyline.stage);
+  // A stage the rules no longer name is treated as the last one.
+  const index = found === -1 ? stages.length - 1 : found;
+  const stage = need(stages[index], 'a storyline stage');
+  const next = stages[index + 1];
+  const inStage = hoursBetween(storyline.stageHour, tick.hourId);
+  // The last stage, once it has run its course, ends the story.
+  if (next === undefined) return inStage >= stage.minHours ? { kind: 'close' } : STAY;
+  const last = need(stages.at(-1), 'a last stage');
+  // The vote is over: the story moves straight to its last stage.
+  if (storyline.type === 'election' && tick.state.election?.id !== storyline.anchorId) return { kind: 'advance', to: last.name };
+  const early = stage.advanceAtTension !== null && storyline.tension >= stage.advanceAtTension;
+  if (storyline.type === 'feud' && next.name === last.name) {
+    // A feud ends in reconciliation only after a climax, or after a long quiet (7.7).
+    const quietHours = hoursBetween(storyline.tensionGainHour, tick.hourId);
+    return early || quietHours >= tick.rules.behavior.stabilisers.feudReconcileDays * 24 ? { kind: 'advance', to: next.name } : STAY;
+  }
+  return early || inStage >= stage.minHours ? { kind: 'advance', to: next.name } : STAY;
+}
+
+/** Moves a storyline along its stages by the clock: on to the next stage, or to its close. */
+function runStageClock(tick: Tick, storyline: Storyline, cause: readonly string[]): void {
+  const move = stageMove(tick, storyline);
+  if (move.kind === 'close') closeStoryline(tick, storyline.id, 'ran_its_course', cause);
+  if (move.kind !== 'advance') return;
+  tick.emit('storyline.advanced', { storylineId: storyline.id, stage: move.to, previousStage: storyline.stage, tension: storyline.tension, dueHour: storyline.dueHour }, { causes: cause });
+  tick.stageChanges.add(storyline.id);
+}
+
 /** The clock part: paced follow-ups that fall due, endings, and changes of stage. */
 export function runStorylineClock(tick: Tick): void {
   for (const listed of openStorylines(tick)) {
-    let storyline = listed;
     const cause = [tick.dayCause];
-
-    if (storyline.dueHour !== null && hoursBetween(storyline.dueHour, tick.hourId) >= 0) {
-      const first = tick.state.citizens[need(storyline.subjectIds[0], 'a storyline subject')];
-      const subject = { ids: storyline.subjectIds, houseId: first?.houseId ?? null, homeId: first?.homeId ?? null };
-      const carried = followUpsOf(tick, storyline);
-      const dueHour = carried === null ? null : startFollowUps(tick, carried.followUps, storyline.openedHour, subject, cause);
-      tick.emit('storyline.advanced', { storylineId: storyline.id, stage: storyline.stage, previousStage: storyline.stage, tension: storyline.tension, dueHour }, { causes: cause });
-      storyline = need(tick.state.storylines[storyline.id], 'storyline');
-      // A funeral is public: the whole town learns of the death when it begins.
-      if (storyline.type === 'mourning' && storyline.anchorId !== null && storyline.anchorId in tick.state.news) {
-        tell(tick, storyline.anchorId, tick.townsfolk().map((citizen) => citizen.id), { id: null, placeId: tick.fixedPlace('graveyard') });
-      }
-    }
-
+    const storyline = followUpsDue(tick, listed) ? runFollowUps(tick, listed, cause) : listed;
     const ending = endingOf(tick, storyline);
-    if (ending !== null) {
-      closeStoryline(tick, storyline.id, ending, cause);
-      continue;
-    }
-
-    const { stages } = tick.rules.storylines.types[storyline.type];
-    const found = stages.findIndex((stage) => stage.name === storyline.stage);
-    // A stage the rules no longer name is treated as the last one.
-    const index = found === -1 ? stages.length - 1 : found;
-    const stage = need(stages[index], 'a storyline stage');
-    const next = stages[index + 1];
-    const inStage = hoursBetween(storyline.stageHour, tick.hourId);
-    const advance = (to: string): void => {
-      tick.emit('storyline.advanced', { storylineId: storyline.id, stage: to, previousStage: storyline.stage, tension: storyline.tension, dueHour: storyline.dueHour }, { causes: cause });
-      tick.stageChanges.add(storyline.id);
-    };
-    if (next === undefined) {
-      if (inStage >= stage.minHours) closeStoryline(tick, storyline.id, 'ran_its_course', cause);
-      continue;
-    }
-    const last = need(stages.at(-1), 'a last stage');
-    if (storyline.type === 'election' && tick.state.election?.id !== storyline.anchorId) {
-      // The vote is over: the story moves straight to its last stage.
-      advance(last.name);
-      continue;
-    }
-    const early = stage.advanceAtTension !== null && storyline.tension >= stage.advanceAtTension;
-    if (storyline.type === 'feud' && next.name === last.name) {
-      // A feud ends in reconciliation only after a climax, or after a long quiet (7.7).
-      const quietHours = hoursBetween(storyline.tensionGainHour, tick.hourId);
-      if (early || quietHours >= tick.rules.behavior.stabilisers.feudReconcileDays * 24) advance(next.name);
-      continue;
-    }
-    if (early || inStage >= stage.minHours) advance(next.name);
+    if (ending === null) runStageClock(tick, storyline, cause);
+    else closeStoryline(tick, storyline.id, ending, cause);
   }
+}
+
+/** A storyline as this hour's events are weighed against it. */
+type Bearing = {
+  tick: Tick;
+  storyline: Storyline;
+  subjects: ReadonlySet<string>;
+  protagonist: Citizen | undefined;
+  /** The rumor a rumor storyline is about, while it goes round. */
+  rumor: Rumor | undefined;
+};
+
+type ActionPerformed = NewEventOf<'action.performed'>['payload'];
+
+type ActionTest = (bearing: Bearing, action: ActionPerformed) => boolean;
+
+/** Two of the subjects did something together. */
+const betweenSubjects: ActionTest = ({ subjects }, { citizenId, partnerId }) => subjects.has(citizenId) && partnerId !== null && subjects.has(partnerId);
+
+/** A subject had company, whoever sought whom. */
+const subjectInCompany: ActionTest = ({ subjects }, { citizenId, partnerId }) => partnerId !== null && (subjects.has(citizenId) || subjects.has(partnerId));
+
+/** Storylines that what citizens do does not move: a decline moves with standing, a rumor with gossip. */
+const noAction: ActionTest = () => false;
+
+/** Whether an action bears on a storyline, by the type of storyline (5.9). */
+const ACTION_BEARS_ON: Record<StorylineType, ActionTest> = {
+  rivalry: betweenSubjects,
+  feud: betweenSubjects,
+  mentorship: betweenSubjects,
+  ambition: ({ tick, protagonist }, { citizenId, verb }) =>
+    citizenId === protagonist?.id && protagonist.ambition !== null && tick.rules.behavior.ambitions[protagonist.ambition.kind].verbs.includes(verb),
+  newcomer: subjectInCompany,
+  illness: subjectInCompany,
+  decline: noAction,
+  election: ({ subjects }, { citizenId, verb }) => subjects.has(citizenId) && (verb === 'talk' || verb === 'perform'),
+  mourning: (_bearing, { verb }) => verb === 'mourn',
+  festival: (_bearing, { verb }) => verb === 'celebrate',
+  rumor: noAction,
+};
+
+/** Whether one of this hour's events bears on a storyline. */
+function bearsOn(bearing: Bearing, event: NewEvent): boolean {
+  if (event.type === 'gossip.spread') return event.payload.signalId === bearing.rumor?.signalId;
+  if (event.type === 'citizen.standing_changed') return bearing.storyline.type === 'decline' && bearing.subjects.has(event.payload.citizenId);
+  if (event.type !== 'action.performed') return false;
+  // The partner's half of a shared action is not counted twice.
+  if (event.payload.driver === 'event' && event.payload.partnerId !== null) return false;
+  return ACTION_BEARS_ON[bearing.storyline.type](bearing, event.payload);
 }
 
 /** How many of this hour's events bear on a storyline (5.9). */
 export function relatedEvents(tick: Tick, storyline: Storyline, hourEvents: readonly NewEvent[]): number {
-  const subjects = new Set(storyline.subjectIds);
-  const protagonist = tick.state.citizens[need(storyline.subjectIds[0], 'a storyline subject')];
-  const rumor = storyline.type === 'rumor' && storyline.anchorId !== null ? tick.state.rumors[storyline.anchorId] : undefined;
-  let count = 0;
-  for (const event of hourEvents) {
-    if (event.type === 'gossip.spread') {
-      if (event.payload.signalId === rumor?.signalId) count += 1;
-      continue;
-    }
-    if (event.type === 'citizen.standing_changed') {
-      if (storyline.type === 'decline' && subjects.has(event.payload.citizenId)) count += 1;
-      continue;
-    }
-    if (event.type !== 'action.performed') continue;
-    const { citizenId, partnerId, verb, driver } = event.payload;
-    // The partner's half of a shared action is not counted twice.
-    if (driver === 'event' && partnerId !== null) continue;
-    switch (storyline.type) {
-      case 'rivalry':
-      case 'feud':
-      case 'mentorship':
-        if (subjects.has(citizenId) && partnerId !== null && subjects.has(partnerId)) count += 1;
-        break;
-      case 'ambition':
-        if (citizenId === protagonist?.id && protagonist.ambition !== null && tick.rules.behavior.ambitions[protagonist.ambition.kind].verbs.includes(verb)) count += 1;
-        break;
-      case 'newcomer':
-      case 'illness':
-        if (partnerId !== null && (subjects.has(citizenId) || subjects.has(partnerId))) count += 1;
-        break;
-      case 'decline':
-        break;
-      case 'election':
-        if (subjects.has(citizenId) && (verb === 'talk' || verb === 'perform')) count += 1;
-        break;
-      case 'mourning':
-        if (verb === 'mourn') count += 1;
-        break;
-      case 'festival':
-        if (verb === 'celebrate') count += 1;
-        break;
-      case 'rumor':
-        break;
-    }
-  }
-  return count;
+  const bearing: Bearing = {
+    tick,
+    storyline,
+    subjects: new Set(storyline.subjectIds),
+    protagonist: tick.state.citizens[need(storyline.subjectIds[0], 'a storyline subject')],
+    rumor: storyline.type === 'rumor' && storyline.anchorId !== null ? tick.state.rumors[storyline.anchorId] : undefined,
+  };
+  return hourEvents.filter((event) => bearsOn(bearing, event)).length;
 }
 
 /** Tension rises with what happened this hour. A rise is recorded when it is large enough to tell (5.9). */

@@ -5,6 +5,7 @@ import { foundedVillage, rulesWith, sampleCitizen, sampleHash, shippedRules } fr
 import { describe, expect, it } from 'vitest';
 
 import { impliedFame, isAnniversary, lawsOf, runCalendar, voteOf } from './calendar.ts';
+import { compareText } from './support.ts';
 import { Tick } from './tick.ts';
 
 const rules = shippedRules();
@@ -207,10 +208,10 @@ describe('weather (S4.4)', () => {
       return counts;
     };
     const winter = count('2027-01-15T00');
-    expect(Object.keys(winter).sort()).toEqual(['clear', 'cloudy', 'fog', 'rain', 'snow']);
+    expect(Object.keys(winter).sort(compareText)).toEqual(['clear', 'cloudy', 'fog', 'rain', 'snow']);
     // Summer weights: clear 8, cloudy 2, rain 2, fog 0, snow 0.
     const summer = count('2027-07-15T00');
-    expect(Object.keys(summer).sort()).toEqual(['clear', 'cloudy', 'rain']);
+    expect(Object.keys(summer).sort(compareText)).toEqual(['clear', 'cloudy', 'rain']);
     expect(summer.clear).toBeGreaterThan(150);
     expect(summer.clear).toBeLessThan(250);
   });

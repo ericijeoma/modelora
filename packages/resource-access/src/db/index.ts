@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
-import { compareText, ConfigError, ContractError, ExternalError, ModeloraError } from '@modelora/utilities';
+import { compareText, ConfigError, ContractError, eachInOrder, ExternalError, ModeloraError } from '@modelora/utilities';
 import { LibsqlError, createClient } from '@libsql/client';
 import type { Client, InStatement, Row, Transaction } from '@libsql/client';
 import type { z } from 'zod';
@@ -199,26 +199,25 @@ export async function migrate(database: Client, directory: string, now: Date): P
     }
 
     const report: MigrationReport = { applied: [], alreadyApplied: applied.size, schemaVersion: applied.size };
-    for (const migration of migrations) {
-      if (applied.has(migration.version)) continue;
-      const transaction = await database.transaction('write');
-      try {
-        await transaction.executeMultiple(migration.sql);
-        await transaction.execute({
-          sql: 'INSERT INTO schema_migrations (version, name, checksum, applied_at) VALUES (?, ?, ?, ?)',
-          args: [migration.version, migration.name, migration.checksum, now.toISOString()],
-        });
-        await transaction.commit();
-      } catch (error) {
-        await transaction.rollback();
-        throw error;
-      } finally {
-        transaction.close();
-      }
+    const pending = migrations.filter((migration) => !applied.has(migration.version));
+    // One after another, in version order: each migration builds on the schema the ones before it left.
+    await eachInOrder(pending, async (migration) => {
+      await applyMigration(database, migration, now);
       report.applied.push(`${String(migration.version).padStart(4, '0')}_${migration.name}`);
       report.schemaVersion = migration.version;
-    }
+    });
     return report;
+  });
+}
+
+/** One migration and its row in `schema_migrations`, in one transaction: applied and recorded, or neither. */
+async function applyMigration(database: Client, migration: Migration, now: Date): Promise<void> {
+  await inTransaction(database, 'migrating', async (transaction) => {
+    await transaction.executeMultiple(migration.sql);
+    await transaction.execute({
+      sql: 'INSERT INTO schema_migrations (version, name, checksum, applied_at) VALUES (?, ?, ?, ?)',
+      args: [migration.version, migration.name, migration.checksum, now.toISOString()],
+    });
   });
 }
 

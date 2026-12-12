@@ -53,20 +53,32 @@ export function emblemKey(emblem: Emblem): string {
   return `emblem.${emblem}`;
 }
 
+/** Every frame of every look doing every verb, facing every way. */
+function characterKeys(): string[] {
+  const keys: string[] = [];
+  for (let body = 0; body < BODY_VARIANTS; body += 1) {
+    for (const verb of VERBS) {
+      for (const direction of DIRECTIONS) {
+        for (let frame = 0; frame < WALK_FRAMES; frame += 1) keys.push(characterKey(body, verb, direction, frame));
+      }
+    }
+  }
+  return keys;
+}
+
 /** Every key the viewer can ask for. */
 export function allArtKeys(): string[] {
-  const keys: string[] = [];
-  for (const key of TILE_KEYS) for (let variant = 0; variant < TILE_VARIANTS; variant += 1) keys.push(tileKey(key, variant));
-  for (const type of PLACE_TYPES) for (const state of PLACE_STATES) keys.push(buildingKey(type, state));
-  keys.push(...PROP_KEYS);
-  for (let body = 0; body < BODY_VARIANTS; body += 1) {
-    for (const verb of VERBS) for (const direction of DIRECTIONS) for (let frame = 0; frame < WALK_FRAMES; frame += 1) keys.push(characterKey(body, verb, direction, frame));
-  }
-  for (const emotion of EMOTIONS) keys.push(iconKey(emotion));
-  keys.push(ICON_INDIFFERENT);
-  for (const emblem of EMBLEMS) keys.push(emblemKey(emblem));
-  keys.push(...FX_KEYS, ...EXTRA_KEYS);
-  for (const type of ROOM_TYPES) keys.push(roomKeys(type).interior, roomKeys(type).front);
-  keys.push(...FURNITURE.map(furnitureKey));
-  return keys;
+  return [
+    ...TILE_KEYS.flatMap((key) => Array.from({ length: TILE_VARIANTS }, (_unused, variant) => tileKey(key, variant))),
+    ...PLACE_TYPES.flatMap((type) => PLACE_STATES.map((state) => buildingKey(type, state))),
+    ...PROP_KEYS,
+    ...characterKeys(),
+    ...EMOTIONS.map((emotion) => iconKey(emotion)),
+    ICON_INDIFFERENT,
+    ...EMBLEMS.map((emblem) => emblemKey(emblem)),
+    ...FX_KEYS,
+    ...EXTRA_KEYS,
+    ...ROOM_TYPES.flatMap((type) => [roomKeys(type).interior, roomKeys(type).front]),
+    ...FURNITURE.map((name) => furnitureKey(name)),
+  ];
 }

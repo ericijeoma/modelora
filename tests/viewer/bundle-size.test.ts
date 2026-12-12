@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
 import { TemporaryFolders } from '@modelora/testkit';
+import { compareText } from '@modelora/utilities';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { LIMIT_BYTES, entryScripts, initialScripts, staticImports } from '../../scripts/bundle-size.ts';
@@ -42,11 +43,11 @@ describe('the bundle-size script (S7.33, 10.12)', () => {
     writeFileSync(join(dist, 'status', 'index.html'), '<script type="module" src="../assets/side.js"></script>');
 
     const scripts = initialScripts(dist, 'index.html');
-    expect(scripts.map((script) => script.file).sort()).toEqual(['assets/main.js', 'assets/shared.js', 'assets/side.js']);
+    expect(scripts.map((script) => script.file).toSorted(compareText)).toEqual(['assets/main.js', 'assets/shared.js', 'assets/side.js']);
     expect(scripts.find((script) => script.file === 'assets/main.js')?.gzipBytes).toBe(gzipSync(Buffer.from(main), { level: 9 }).length);
     // Largest first.
     expect(scripts.map((script) => script.gzipBytes)).toEqual([...scripts.map((script) => script.gzipBytes)].sort((a, b) => b - a));
-    expect(initialScripts(dist, 'status/index.html').map((script) => script.file).sort()).toEqual(['assets/shared.js', 'assets/side.js']);
+    expect(initialScripts(dist, 'status/index.html').map((script) => script.file).toSorted(compareText)).toEqual(['assets/shared.js', 'assets/side.js']);
   });
 
   it('refuses a page that loads a script from elsewhere', () => {

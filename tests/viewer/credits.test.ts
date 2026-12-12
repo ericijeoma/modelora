@@ -3,6 +3,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { readRepoText, repoPath } from '@modelora/testkit';
+import { compareText } from '@modelora/utilities';
 import { describe, expect, it } from 'vitest';
 
 import { allSoundFiles } from '../../apps/viewer/src/audio/manifest.ts';
@@ -17,7 +18,7 @@ function filesUnder(folder: string): string[] {
   return readdirSync(from, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
     .map((entry) => `${entry.parentPath.slice(PUBLIC.length + 1)}/${entry.name}`.replaceAll('\\', '/'))
-    .sort();
+    .toSorted(compareText);
 }
 
 /** The rows of the credits: a file and what is said of its licence. */
@@ -48,7 +49,7 @@ describe('credits (S7.30, 10.2, 10.3)', () => {
   });
 
   it('keeps the licence text of each pack beside its files, and names the pack, its author and its source', () => {
-    const packs = readdirSync(join(PUBLIC, 'audio')).sort();
+    const packs = readdirSync(join(PUBLIC, 'audio')).toSorted(compareText);
     expect(packs).toEqual(['kenney-interface-sounds', 'kenney-music-jingles', 'kenney-rpg-audio', 'kevin-macleod-music']);
     const kenney = packs.filter((pack) => pack.startsWith('kenney-'));
     for (const pack of kenney) {

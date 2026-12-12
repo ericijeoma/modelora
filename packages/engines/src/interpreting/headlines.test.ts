@@ -3,7 +3,7 @@
 import { InterpretingReplySchema, SignalSchema } from '@modelora/contracts';
 import type { FeedItem, HeadlineRecord, RegistryEntity, Signal } from '@modelora/contracts';
 import { FakeModel, FakeRegistry, rulesWith, sampleFeedItem, samplePortrait, sampleRegistryEntity, shippedRules } from '@modelora/testkit';
-import { ManualClock } from '@modelora/utilities';
+import { ManualClock, compareText } from '@modelora/utilities';
 import { describe, expect, it } from 'vitest';
 
 import { HeadlineBatchSchema, MAX_HEADLINES, batchOf, checkRecords, signalsFrom, subjectsFor } from './headlines.ts';
@@ -223,7 +223,7 @@ describe('checking the reply (S4.27)', () => {
     expect(HeadlineBatchSchema.safeParse({ records: [{ ...record('h1'), kind: 'birth' }] }).success).toBe(false);
     expect(HeadlineBatchSchema.safeParse({ records: [{ ...record('h1'), valence: 'high' }] }).success).toBe(false);
     expect(HeadlineBatchSchema.safeParse({ records: [record('h1')], note: 'hello' }).success).toBe(false);
-    expect(Object.keys(HeadlineBatchSchema.shape.records.element.shape).sort()).toEqual(Object.keys(InterpretingReplySchema.shape.records.element.shape).sort());
+    expect(Object.keys(HeadlineBatchSchema.shape.records.element.shape).sort(compareText)).toEqual(Object.keys(InterpretingReplySchema.shape.records.element.shape).sort(compareText));
   });
 });
 
@@ -316,7 +316,7 @@ describe('from records to signals (6.4, 6.5)', () => {
   it('carries the feature keyword and the announced last day', () => {
     const announced = signalsFrom([accept(praise, { kind: 'feature_announced', featureKeyword: 'vision' })], [], ENTITIES, HOUR)[0];
     expect(announced?.data).toMatchObject({ featureKeyword: 'vision' });
-    expect(Object.keys(announced?.data ?? {}).sort()).toEqual(['featureKeyword', 'portrait']);
+    expect(Object.keys(announced?.data ?? {}).sort(compareText)).toEqual(['featureKeyword', 'portrait']);
     const retiring = signalsFrom([accept(praise, { kind: 'retirement_announced', valence: -0.4, effectiveDate: '2027-01-15' })], [], ENTITIES, HOUR)[0];
     expect(retiring?.data).toMatchObject({ effectiveDate: '2027-01-15' });
     // A later item without the detail keeps what the earlier one said.
@@ -349,7 +349,7 @@ describe('rumors and strangers (S4.30)', () => {
   it('keeps rumors about different strangers apart, and merges those about the same one', () => {
     const other = item('hn:6', 'Another whisper', { domain: 'other.example', points: 5 });
     const apart = signalsFrom([accept({ unknownName: 'Moth' }), accept({ unknownName: 'Heron' }, other)], [], ENTITIES, HOUR);
-    expect(apart.map((signal) => signal.data.strangerName).sort()).toEqual(['Heron', 'Moth']);
+    expect(apart.map((signal) => signal.data.strangerName ?? '(none)').sort(compareText)).toEqual(['Heron', 'Moth']);
     expect(new Set(apart.map((signal) => signal.id)).size).toBe(2);
     const together = signalsFrom([accept({ unknownName: 'Moth' }), accept({ unknownName: 'moth' }, other)], [], ENTITIES, HOUR);
     expect(together).toHaveLength(1);
@@ -485,11 +485,11 @@ describe('injection resistance (S4.28)', () => {
     // Every hostile record was turned away; the three headlines are all accounted for.
     expect(result.accepted).toBe(0);
     expect(result.signals).toEqual([]);
-    expect(result.rejected.map((rejection) => rejection.key).sort()).toEqual(['h1', 'h1', 'h2', 'h2', 'h3', 'h4']);
+    expect(result.rejected.map((rejection) => rejection.key).sort(compareText)).toEqual(['h1', 'h1', 'h2', 'h2', 'h3', 'h4']);
     expect(result.rejected.find((rejection) => rejection.key === 'h4')?.reason).toBe('the key is not one that was sent');
     expect(result.rejected.filter((rejection) => rejection.key === 'h1').map((rejection) => rejection.reason)).toEqual(['the subject id is not one that was sent', 'a second record for the same key']);
     // Nothing the headline asked for reached the registry either.
-    expect((await registry.listEntities()).map((entity) => entity.id).sort()).toEqual(ENTITIES.map((entity) => entity.id).sort());
+    expect((await registry.listEntities()).map((entity) => entity.id).sort(compareText)).toEqual(ENTITIES.map((entity) => entity.id).sort(compareText));
   });
 
   it('keeps a well-formed record from the same reply, and nothing else', async () => {
@@ -500,7 +500,7 @@ describe('injection resistance (S4.28)', () => {
     const result = await engine.interpretHeadlines({ hourId: HOUR, items, recentSignals: [], rules });
     expect(result.accepted).toBe(1);
     expect(result.signals).toMatchObject([{ subjectId: OPUS, summary: 'Some say the model is steady.', feedItemIds: ['hn:2'] }]);
-    expect(result.rejected.map((rejection) => rejection.key).sort()).toEqual(['h1', 'h3']);
+    expect(result.rejected.map((rejection) => rejection.key).sort(compareText)).toEqual(['h1', 'h3']);
   });
 });
 

@@ -1,6 +1,6 @@
 // S5.8: degradations are accounted for in the run record, the village keeps living, and the exit
 // code calls for the owner exactly when 12.2 says so.
-import { ManualClock, loadConfig } from '@modelora/utilities';
+import { ManualClock, loadConfig, mapInOrder } from '@modelora/utilities';
 import { cannedReply, repoPath, sampleCatalog, shippedRules } from '@modelora/testkit';
 import { describe, expect, it } from 'vitest';
 
@@ -58,15 +58,15 @@ describe('one run of the job (S5.8)', () => {
   it('keeps the village living while a feed is down, and calls for the owner on the third run in a row', async () => {
     const { system, run, nextHour } = await village();
     system.feeds.fail('hackernews');
-    const codes: number[] = [];
-    for (let count = 0; count < 4; count += 1) {
+    // Four runs one after another, an hour apart: the third in a row is the one that calls for the owner.
+    const codes = await mapInOrder([1, 2, 3, 4], async () => {
       const outcome = await run();
-      codes.push(outcome.exitCode);
       // The tick is written whatever the feed does (12.2).
       expect(outcome.town.hours.length).toBeGreaterThan(0);
       expect(outcome.record.degradations).toEqual([{ dependency: 'feeds', target: 'hackernews', reason: expect.any(String) as string, count: 1 }]);
       nextHour();
-    }
+      return outcome.exitCode;
+    });
     expect(codes).toEqual([0, 0, 2, 2]);
     expect((await system.eventLog.recentRuns(1))[0]?.exitCode).toBe(2);
     // The status page shows the degradation (12.2).

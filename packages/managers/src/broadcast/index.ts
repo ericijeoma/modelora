@@ -12,6 +12,7 @@ import type {
   BroadcastChain,
   BroadcastManager,
   BroadcastReport,
+  Citizen,
   DateId,
   EventLogAccess,
   Founding,
@@ -27,7 +28,7 @@ import type {
 } from '@modelora/contracts';
 import { PUBLISHED_SCHEMA_VERSION } from '@modelora/contracts/published';
 import type { Health, PublishedDay, PublishedEpisode, PublishedScene, Recap, VillageStatus } from '@modelora/contracts/published';
-import { compareText, hourIdOf, InvariantError, startOfHour } from '@modelora/utilities';
+import { compareText, eachInOrder, foldInOrder, hourIdOf, InvariantError, startOfHour } from '@modelora/utilities';
 
 import { Teller } from '../telling.ts';
 import type { Telling } from '../telling.ts';
@@ -57,6 +58,25 @@ function publishedEpisode(event: EpisodeEvent): PublishedEpisode {
 function mergeByHour<T extends { hourId: HourId }>(earlier: readonly T[], fresh: readonly T[]): T[] {
   const byHour = new Map<HourId, T>([...earlier, ...fresh].map((entry) => [entry.hourId, entry]));
   return [...byHour.values()].sort((a, b) => (a.hourId < b.hourId ? -1 : 1));
+}
+
+/** What a day is built from, for each hour of it just published. */
+type DayHour = { hourId: HourId; rev: number; after: VillageState };
+
+/** What publishing hours learns on the way, for the days, the pages and the recap. */
+type Told = { tellings: Telling[]; scenes: PublishedScene[]; days: Map<DateId, DayHour[]>; episodes: Map<DateId, EpisodeEvent> };
+
+/** Where publishing hours has got to: the village as the last hour published left it. */
+type Reached = { founding: Founding; state: VillageState; reached: HourId | null };
+
+/** A village that is not paused is live while an hour is lived at or ahead of now, and asleep otherwise. */
+function wakefulness(latestHour: HourId | null, now: HourId): Exclude<VillageStatus, 'paused'> {
+  return latestHour !== null && hoursBetween(now, latestHour) >= 0 ? 'live' : 'asleep';
+}
+
+/** The page of someone long dead stays as it was; everyone else's is brought up to date. */
+function pageIsDue(citizen: Citizen, tellings: readonly Telling[]): boolean {
+  return citizen.status !== 'dead' || tellings.some((telling) => telling.citizenIds.includes(citizen.id));
 }
 
 /** Use with the parts of the chain: `broadcastManager(settings)({ eventLog, published, rules, simulating })`. */
@@ -129,6 +149,15 @@ function createBroadcastManager(parts: { eventLog: EventLogAccess; published: Pu
     await published.putRecap(recap);
   }
 
+  /** The events written in the day of ticks up to the newest hour, and in its last three hours. */
+  async function recentEventCounts(latestHour: HourId | null): Promise<{ eventsLast24h: number; eventsLast3h: number }> {
+    if (latestHour === null) return { eventsLast24h: 0, eventsLast3h: 0 };
+    // Reads only, each of its own tick: they are made at the same time.
+    const counts = await Promise.all(Array.from({ length: DAY_HOURS }, async (_unused, back) => (await eventLog.getTick(addHours(latestHour, -back)))?.eventCount ?? 0));
+    const total = (some: readonly number[]): number => some.reduce((sum, count) => sum + count, 0);
+    return { eventsLast24h: total(counts), eventsLast3h: total(counts.slice(0, 3)) };
+  }
+
   async function publishHealth(context: RunContext, input: { rules: Rules; state: VillageState | null; latestHour: HourId | null; lastTickAt: string | null; facts: RunFacts | undefined }): Promise<void> {
     const now = hourIdOf(context.now);
     const { state, latestHour, facts } = input;
@@ -140,15 +169,7 @@ function createBroadcastManager(parts: { eventLog: EventLogAccess; published: Pu
     const byKind = new Map<string, number>();
     for (const event of signals) byKind.set(event.payload.signal.kind, (byKind.get(event.payload.signal.kind) ?? 0) + 1);
     const unclassified = await eventLog.readByType('identity.unclassified', addHours(now, -UNCLASSIFIED_DAYS * DAY_HOURS), now);
-    let eventsLast24h = 0;
-    let eventsLast3h = 0;
-    if (latestHour !== null) {
-      for (let back = 0; back < DAY_HOURS; back += 1) {
-        const count = (await eventLog.getTick(addHours(latestHour, -back)))?.eventCount ?? 0;
-        eventsLast24h += count;
-        if (back < 3) eventsLast3h += count;
-      }
-    }
+    const { eventsLast24h, eventsLast3h } = await recentEventCounts(latestHour);
     const storage = await eventLog.counts(context.now.toISOString().slice(0, 7));
     const degradations = new Map<string, Health['degradations'][number]>();
     for (const [at, list] of [...recent.map((run) => [run.endedAt, run.degradations] as const).reverse(), [context.now.toISOString(), facts?.degradations ?? []] as const]) {
@@ -188,35 +209,60 @@ function createBroadcastManager(parts: { eventLog: EventLogAccess; published: Pu
     await published.putHealth(health);
   }
 
+  /** Publishes one hour from the state it begins in, and records in `told` what it adds. Returns the village as the hour left it. */
+  async function tellHour(hourId: HourId, from: { founding: Founding; state: VillageState }, rules: Rules, told: Told): Promise<VillageState> {
+    const { rev, after, events } = await publishHour(hourId, from.founding, from.state, rules);
+    told.tellings.push(...new Teller(rules, from.state).tellAll(events));
+    for (const event of events) {
+      if (event.type === 'scene.narrated') told.scenes.push(publishedScene(event, events));
+      if (event.type === 'episode.closed') told.episodes.set(event.payload.date, event);
+    }
+    const date = dateOfHour(hourId);
+    told.days.set(date, [...(told.days.get(date) ?? []), { hourId, rev, after }]);
+    return after;
+  }
+
   /** Publishes hours in order and returns what was learned on the way. */
   async function publishHours(hours: readonly HourId[], rules: Rules): Promise<{ founding: Founding; state: VillageState; tellings: Telling[]; scenes: PublishedScene[]; closed: EpisodeEvent | null }> {
     const first = hours[0];
     if (first === undefined) throw new InvariantError('there are no hours to publish');
-    let { founding, state } = await stateBefore(first);
-    const tellings: Telling[] = [];
-    const scenes: PublishedScene[] = [];
-    const days = new Map<DateId, { hourId: HourId; rev: number; after: VillageState }[]>();
-    const episodes = new Map<DateId, EpisodeEvent>();
-    let reached: HourId | null = null;
-    for (const hourId of hours) {
-      // Hours are told one after the other; after a gap the state is read again from the log.
-      if (reached !== null && hourId !== nextHour(reached)) ({ founding, state } = await stateBefore(hourId));
-      const { rev, after, events } = await publishHour(hourId, founding, state, rules);
-      tellings.push(...new Teller(rules, state).tellAll(events));
-      for (const event of events) {
-        if (event.type === 'scene.narrated') scenes.push(publishedScene(event, events));
-        if (event.type === 'episode.closed') episodes.set(event.payload.date, event);
-      }
-      days.set(dateOfHour(hourId), [...(days.get(dateOfHour(hourId)) ?? []), { hourId, rev, after }]);
-      state = after;
-      reached = hourId;
-    }
-    for (const date of new Set([...days.keys(), ...episodes.keys()])) {
-      const closing = episodes.get(date);
-      await publishDay(date, founding, rules, days.get(date) ?? [], closing === undefined ? null : publishedEpisode(closing));
-    }
-    const closed = [...episodes.values()].sort((a, b) => (a.payload.date < b.payload.date ? 1 : -1))[0] ?? null;
-    return { founding, state, tellings, scenes, closed };
+    const told: Told = { tellings: [], scenes: [], days: new Map(), episodes: new Map() };
+    // Hours are told one after the other, each from the state the hour before it left.
+    const { founding, state } = await foldInOrder<HourId, Reached>(hours, { ...(await stateBefore(first)), reached: null }, async (position, hourId) => {
+      // After a gap the state is read again from the log.
+      const from = position.reached !== null && hourId !== nextHour(position.reached) ? await stateBefore(hourId) : position;
+      return { founding: from.founding, state: await tellHour(hourId, from, rules, told), reached: hourId };
+    });
+    // One day at a time, in the order the days were met: the published store takes its writes one after another, in the order they have always come.
+    await eachInOrder(new Set([...told.days.keys(), ...told.episodes.keys()]), async (date) => {
+      const closing = told.episodes.get(date);
+      await publishDay(date, founding, rules, told.days.get(date) ?? [], closing === undefined ? null : publishedEpisode(closing));
+    });
+    const closed = [...told.episodes.values()].sort((a, b) => (a.payload.date < b.payload.date ? 1 : -1))[0] ?? null;
+    return { founding, state, tellings: told.tellings, scenes: told.scenes, closed };
+  }
+
+  /** Publishes the hours just lived, then the citizens' pages and the recap. Returns the village as the last hour left it. */
+  async function publishLived(hours: readonly HourId[], founding: Founding, rules: Rules): Promise<VillageState> {
+    const told = await publishHours(hours, rules);
+    const { state } = told;
+    const reached = hours.at(-1) ?? founding.hour;
+    // One page at a time, in the order of the citizens: the published store takes its writes one after another, in the order they have always come.
+    await eachInOrder(
+      Object.values(state.citizens).filter((citizen) => pageIsDue(citizen, told.tellings)),
+      async (citizen) => {
+        const earlier = (await published.getCitizen(citizen.id))?.events ?? [];
+        await published.putCitizen(citizenProfile({ citizen, state, founding, hourId: reached, rules, earlier, tellings: told.tellings }));
+      },
+    );
+    await publishRecap(state, told.closed, told.scenes);
+    return state;
+  }
+
+  /** The village as the broadcast leaves it: as the hours just published left it, or as the log holds it when none were. */
+  async function villageAfter(hours: readonly HourId[], founding: Founding, rules: Rules): Promise<VillageState | null> {
+    if (hours.length > 0) return publishLived(hours, founding, rules);
+    return (await loadVillage(eventLog, simulating))?.state ?? null;
   }
 
   const manager: BroadcastManager = {
@@ -226,28 +272,9 @@ function createBroadcastManager(parts: { eventLog: EventLogAccess; published: Pu
       const founding = await eventLog.getFounding();
       const latest = await eventLog.latestCompletedTick();
       const latestHour = latest?.hourId ?? null;
-      let status: VillageStatus = 'asleep';
-      if (input.paused) status = 'paused';
-      else if (latestHour !== null && hoursBetween(now, latestHour) >= 0) status = 'live';
+      const status: VillageStatus = input.paused ? 'paused' : wakefulness(latestHour, now);
       const hours = [...new Set(input.hours)].sort(compareText);
-
-      let state: VillageState | null = null;
-      if (founding !== null) {
-        if (hours.length > 0) {
-          const told = await publishHours(hours, rules);
-          state = told.state;
-          const reached = hours.at(-1) ?? founding.hour;
-          for (const citizen of Object.values(state.citizens)) {
-            // The page of someone long dead stays as it was; everyone else's is brought up to date.
-            if (citizen.status === 'dead' && !told.tellings.some((telling) => telling.citizenIds.includes(citizen.id))) continue;
-            const earlier = (await published.getCitizen(citizen.id))?.events ?? [];
-            await published.putCitizen(citizenProfile({ citizen, state, founding, hourId: reached, rules, earlier, tellings: told.tellings }));
-          }
-          await publishRecap(state, told.closed, told.scenes);
-        } else {
-          state = (await loadVillage(eventLog, simulating))?.state ?? null;
-        }
-      }
+      const state = founding === null ? null : await villageAfter(hours, founding, rules);
 
       await published.putManifest({
         schemaVersion: PUBLISHED_SCHEMA_VERSION,

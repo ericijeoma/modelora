@@ -1101,6 +1101,68 @@ not download while offline. The other 278, in 92 files, were handled as follows.
   steps: a variable, an `if` chain, or a small function, with the same result (`a < b ? -1 : a > b
   ? 1 : 0` became `compareText`). The checker now finds none, and both rules are on.
 
+### D-064 SonarLint's findings fixed in the code, none silenced (2026-12-12)
+
+The owner rejected D-063's silencing: "Fix the warnings ... and don't silence them." **D-063 is
+superseded where it kept code as it was:** its `NOSONAR` comments, the nine rules it switched off
+in `.vscode/settings.json` and the exclusion of `tests/review/**` are all gone. One of its claims
+was wrong: the sorting rule S2871 reports only a `sort()` with *no* compare function, so
+`sort(compareText)` never needed it switched off; the evidence came from an export older than the
+change.
+
+- **How every finding was found, not only those in the editor.** SonarLint analyses only open
+  files, so its export listed 86 warnings in 35 files. The rest were found with checkers that run
+  on the whole repository: ESLint's own `no-await-in-loop` (134 sites; it flags every one of
+  SonarLint's 41 and more), and a cognitive-complexity checker built on the TypeScript compiler,
+  scored against the export's 28 numbers: it equals SonarLint on 9 and is a few points above it on
+  the rest, never below, so "15 or less" there means 15 or less in SonarLint (58 functions over).
+  A third checker found the sites of the rules that had been switched off (S107, S1479, S2004,
+  S2301, S2871: 161).
+- **Awaits in loops (S9382): each site classified, not rewritten blindly.** Reads that do not
+  depend on each other now run together (`Promise.all`): a day's hours in a backup, the days of the
+  thirty-day check, feed status, test fixtures. Work whose order is the point keeps its order,
+  written with the tested helpers `eachInOrder`, `mapInOrder`, `foldInOrder` and `firstInOrder`
+  (`@modelora/utilities`, 12 tests): hours lived from the hour before, events written in the order a
+  replay reads them, migrations, feed queries kept one at a time for their rate limits, the model's
+  fallback chain (`firstInOrder` starts no model after the one that answers). Retry and poll loops
+  became small named recursive functions.
+- **Complexity (S3776): every function at 15 or less**, by extracting named steps, guard clauses,
+  and typed handler tables. The Simulating engine's 41-case switch over event types is a table the
+  type system checks for every event type (S1479). Selector booleans became named values or two
+  functions (S2301); long parameter lists became objects (S107); deep test callbacks became named
+  helpers (S2004); every sort has a compare function, which found a test that sorted numbers as
+  text (`fold.test.ts`).
+- **Behaviour kept, and shown kept.** No expected value in any test changed. Generated art was
+  compared call for call over all 3,316 art keys before and after (identical). The two regular
+  expressions that could backtrack were replaced by scans, each compared with the old one on
+  hundreds of thousands of random inputs and on the real files (identical). The engines are held
+  to their mutation scores.
+- **Two deliberate changes.** (1) The two text hashes (`hashText` and the viewer's `hashOf`) step
+  once per character (code point) instead of once per UTF-16 code unit. They agree on every text
+  without characters outside the Basic Multilingual Plane, as tests show against the old
+  definition; only text with such characters (emoji) hashes differently. Nothing stored depended on
+  it: the production database held no village. (2) sfc32 keeps its four 32-bit words in a
+  `DataView` whose `setInt32` wraps them, instead of `| 0`: the same sequence over a million draws
+  from 2,000 seeds, and 2.3 times faster.
+- **Things that are not what the rule assumes, kept and explained here instead of silenced:**
+  `invariant(condition)` is an assertion function (`asserts condition`), not a selector; S2301's
+  check would have it split, which would end TypeScript's narrowing at every call.
+- **PATH lookups (S4036)** go through `scripts/lib/executable.ts`, which searches only absolute
+  PATH entries, never the current folder, and spawns the absolute path it found.
+- **`tabindex` on things that are not controls (Web:S6845), each resolved, none left:** the status
+  page no longer scrolls inside `<main>`; the document scrolls, so nothing needs to be made
+  focusable. The clock, which a keyboard must reach, is now a real button: it shows or hides the
+  visitor's own time, which only a mouse could see before (10.5). In the Storylines panel each
+  citizen involved is a button that opens their card, as clicking them in the village does, so the
+  scrolling list holds controls and needs no `tabindex`. The canvas keeps its own: it takes the
+  camera keys, and SonarLint counts a canvas as interactive.
+- **The sound setting** is stored and passed as `'on' | 'off'` instead of a boolean flag (S2301).
+- **Test isolation:** the stage's test gave the module's shared table of file pictures an entry
+  and deleted it again behind an `eslint-disable`; the stage now takes that table as an option,
+  and the test passes its own.
+- `.vscode/settings.json` now switches no rule off. It excludes only `api/index.js`, which is
+  generated (D-061) and almost entirely third-party code; its source is analysed where it lives.
+
 ## Proposed changes
 
 ### P-001 `MODELORA.md` is git-ignored, but S0.7 and S8.1 assume it is in the repository

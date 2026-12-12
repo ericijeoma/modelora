@@ -10,7 +10,8 @@ test('a click on a citizen opens their card, with every field of Section 10.8 (S
   const id = await clickACitizen(page);
   const card = page.locator(`#panel-body .card[data-citizen="${id}"]`);
   await expect(card).toBeVisible();
-  for (const field of CARD_FIELDS) await expect(card.locator(`[data-field="${field}"]`), field).toBeVisible();
+  // Only looked at, never changed: the fields are checked at the same time.
+  await Promise.all(CARD_FIELDS.map((field) => expect(card.locator(`[data-field="${field}"]`), field).toBeVisible()));
   await expect(card.locator('[data-field="name"]')).not.toBeEmpty();
   await expect(card.locator('[data-field="house"] dd')).not.toBeEmpty();
   await expect(card.locator('[data-field="faculties"] dd')).not.toBeEmpty();
@@ -32,15 +33,18 @@ test('the Chronicle and the Storylines are filled from what is published (S7.23)
   // Every Chronicle entry is something that has happened by now; none is from the minutes to come.
   const entries = page.locator('#chronicle li');
   await expect(entries.first()).toBeVisible();
-  for (const item of hour.ticker) {
-    const shown = page.locator(`#chronicle li[data-entry="${item.id}"]`);
-    if (item.atMinute <= 20) await expect(shown).toContainText(item.text);
-    else await expect(shown).toHaveCount(0);
-  }
+  // The clock stands still, so the Chronicle does not change while its entries are checked, all at once.
+  await Promise.all(
+    hour.ticker.map((item) => {
+      const shown = page.locator(`#chronicle li[data-entry="${item.id}"]`);
+      return item.atMinute <= 20 ? expect(shown).toContainText(item.text) : expect(shown).toHaveCount(0);
+    }),
+  );
   await expect(page.locator('#chronicle')).toHaveAttribute('aria-live', 'polite');
 
   await expect(page.locator('#storylines li')).toHaveCount(Math.min(state.storylines.length, await page.locator('#storylines li').count()));
-  for (const row of await page.locator('#storylines li').all()) expect(state.storylines.map((storyline) => storyline.id)).toContain(await row.getAttribute('data-storyline'));
+  const shownStorylines = await page.locator('#storylines li').evaluateAll((rows) => rows.map((row) => row.getAttribute('data-storyline')));
+  for (const shown of shownStorylines) expect(state.storylines.map((storyline) => storyline.id)).toContain(shown);
   if (state.storylines.length > 0) await expect(page.locator('#storylines li').first()).toBeVisible();
 });
 

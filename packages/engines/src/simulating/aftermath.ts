@@ -3,7 +3,7 @@
  * town mood. Each is announced only when it has changed enough to tell (9.2).
  */
 import { BOUNDS, EMOTIONS } from '@modelora/contracts';
-import type { Citizen, Emotions, RelationshipLabel } from '@modelora/contracts';
+import type { AmbitionState, Citizen, Emotions, RelationshipLabel } from '@modelora/contracts';
 
 import { ambitionObstacle, ambitionProgress, chooseAmbition } from './citizens.ts';
 import { closeStoryline, openStoryline } from './happenings.ts';
@@ -55,38 +55,49 @@ function closeAmbitionStory(tick: Tick, citizenId: string, outcome: string, caus
   }
 }
 
+/** A citizen without an ambition is given the one that fits them best, if any is left. */
+function assignAmbition(tick: Tick, citizen: Citizen): void {
+  const first = chooseAmbition(citizen, tick.state, tick.rules);
+  if (first !== null) tick.emit('citizen.ambition_set', { citizenId: citizen.id, ambition: first, reason: 'assigned' }, { causes: [tick.dayCause] });
+}
+
+/** An ambition ends, fulfilled or made impossible: its story closes and another ambition takes its place. */
+function replaceAmbition(tick: Tick, citizen: Citizen, held: AmbitionState, reason: 'achieved' | 'impossible'): void {
+  const fulfilled = reason === 'achieved';
+  const ended = tick.emit(
+    'citizen.ambition_set',
+    { citizenId: citizen.id, ambition: { ...held, progress: fulfilled ? BOUNDS.progress.max : held.progress }, reason },
+    { causes: [tick.dayCause] },
+  );
+  closeAmbitionStory(tick, citizen.id, fulfilled ? 'achieved' : 'abandoned', ended.id);
+  const next = chooseAmbition(tick.citizen(citizen.id), tick.state, tick.rules, held.kind);
+  if (next !== null) tick.emit('citizen.ambition_set', { citizenId: citizen.id, ambition: next, reason: 'assigned' }, { causes: [ended.id] });
+}
+
+/** Measures the progress of a held ambition: it ends, or its progress is announced and its story may open. */
+function reviewAmbition(tick: Tick, citizen: Citizen, held: AmbitionState, storyFrom: number): void {
+  const obstacle = ambitionObstacle(citizen, held.kind, held.targetId, tick.state, tick.rules);
+  const progress = obstacle === null ? ambitionProgress(citizen, held, tick.state, tick.rules) : held.progress;
+  const fulfilled = obstacle === null && progress >= BOUNDS.progress.max;
+  if (obstacle !== null || fulfilled) {
+    // Already recorded as fulfilled, with nothing new to want: leave it be.
+    const alreadyRecorded = fulfilled && held.progress >= BOUNDS.progress.max;
+    if (!alreadyRecorded) replaceAmbition(tick, citizen, held, fulfilled ? 'achieved' : 'impossible');
+    return;
+  }
+  if (Math.abs(progress - held.progress) >= tick.rules.behavior.ambitionProgressStep) {
+    tick.emit('citizen.ambition_set', { citizenId: citizen.id, ambition: { ...held, progress }, reason: 'progress' }, { causes: [tick.dayCause] });
+  }
+  if (progress >= storyFrom) openStoryline(tick, { type: 'ambition', subjectIds: [citizen.id], anchorId: held.kind }, [tick.dayCause]);
+}
+
 /** Ambitions: progress is measured, an ambition fulfilled or made impossible gives way to a new one (5.8). */
 export function updateAmbitions(tick: Tick): void {
-  const step = tick.rules.behavior.ambitionProgressStep;
   const storyFrom = need(tick.rules.storylines.types.ambition.opensWhen.progressAtLeast, 'storylines.ambition.opensWhen.progressAtLeast');
   for (const listed of tick.townsfolk()) {
     const citizen = tick.citizen(listed.id);
-    const held = citizen.ambition;
-    if (held === null) {
-      const first = chooseAmbition(citizen, tick.state, tick.rules);
-      if (first !== null) tick.emit('citizen.ambition_set', { citizenId: citizen.id, ambition: first, reason: 'assigned' }, { causes: [tick.dayCause] });
-      continue;
-    }
-    const obstacle = ambitionObstacle(citizen, held.kind, held.targetId, tick.state, tick.rules);
-    const progress = obstacle === null ? ambitionProgress(citizen, held, tick.state, tick.rules) : held.progress;
-    const fulfilled = obstacle === null && progress >= BOUNDS.progress.max;
-    if (obstacle !== null || fulfilled) {
-      // Already recorded as fulfilled, with nothing new to want: leave it be.
-      if (fulfilled && held.progress >= BOUNDS.progress.max) continue;
-      const ended = tick.emit(
-        'citizen.ambition_set',
-        { citizenId: citizen.id, ambition: { ...held, progress: fulfilled ? BOUNDS.progress.max : held.progress }, reason: fulfilled ? 'achieved' : 'impossible' },
-        { causes: [tick.dayCause] },
-      );
-      closeAmbitionStory(tick, citizen.id, fulfilled ? 'achieved' : 'abandoned', ended.id);
-      const next = chooseAmbition(tick.citizen(citizen.id), tick.state, tick.rules, held.kind);
-      if (next !== null) tick.emit('citizen.ambition_set', { citizenId: citizen.id, ambition: next, reason: 'assigned' }, { causes: [ended.id] });
-      continue;
-    }
-    if (Math.abs(progress - held.progress) >= step) {
-      tick.emit('citizen.ambition_set', { citizenId: citizen.id, ambition: { ...held, progress }, reason: 'progress' }, { causes: [tick.dayCause] });
-    }
-    if (progress >= storyFrom) openStoryline(tick, { type: 'ambition', subjectIds: [citizen.id], anchorId: held.kind }, [tick.dayCause]);
+    if (citizen.ambition === null) assignAmbition(tick, citizen);
+    else reviewAmbition(tick, citizen, citizen.ambition, storyFrom);
   }
 }
 

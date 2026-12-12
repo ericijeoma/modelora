@@ -28,7 +28,7 @@ import type {
   TownReport,
   VillageState,
 } from '@modelora/contracts';
-import { InvariantError, hourIdOf } from '@modelora/utilities';
+import { InvariantError, eachInOrder, foldInOrder, hourIdOf } from '@modelora/utilities';
 
 import { Teller, happeningsOf } from '../telling.ts';
 import { genesisHour, loadVillage, managerEvent, seedOfHour } from '../village.ts';
@@ -72,6 +72,23 @@ export function tensestStoryline(state: VillageState): Storyline | null {
   const ranked = Object.values(state.storylines).sort((a, b) => b.tension - a.tension || (a.id < b.id ? -1 : 1));
   return ranked[0] ?? null;
 }
+
+/**
+ * The signals that fall due in an hour, from what the log holds for it. On waking, what the catalog
+ * showed while the village slept is applied at once; the talk of those days is stale (7.9).
+ */
+function dueSignals(intake: readonly StoredEvent[], hourId: HourId, waking: boolean): DueSignal[] {
+  return intake.flatMap((event) => (event.type === 'signal.received' && (event.payload.applyAt === hourId || (waking && isDataSignalKind(event.payload.signal.kind))) ? [{ signal: event.payload.signal, eventId: event.id }] : []));
+}
+
+/** What every hour of one run shares: where the run starts, what it lives by, and the degradations it gathers. */
+type RunOfHours = { founding: Founding; rules: Rules; now: HourId; firstMissing: HourId; resumeAt: HourId | null; useModel: boolean; degradations: Degradation[] };
+
+/** The village after an hour, and how many events the hour wrote: none when another run had already lived it. */
+type HourLived = { state: VillageState; eventsWritten: number | null };
+
+/** How far a run has come: the state it left the village in, the hours it lived and the events they wrote. */
+type Progress = { state: VillageState; lived: HourId[]; eventsWritten: number };
 
 const NOTHING: TownReport = { hours: [], eventsWritten: 0, timeSkipped: false, behind: false, stateHash: null, degradations: [] };
 
@@ -141,6 +158,45 @@ function createTownManager(parts: { eventLog: EventLogAccess; rules: { load(): P
     );
   }
 
+  /**
+   * Lives one hour from the state the hour before left (7.9): begin the tick, read what was stored for
+   * it, simulate, narrate, and write the tick whole, then take the day's checkpoint after its last hour.
+   */
+  async function liveHour(run: RunOfHours, state: VillageState, hourId: HourId): Promise<HourLived> {
+    const { founding, rules, degradations } = run;
+    const seed = seedOfHour(founding, hourId);
+    await eventLog.beginTick({ hourId, seed });
+    const waking = hourId === run.resumeAt;
+    // What the News manager stored for this hour; after a long sleep, for every hour slept through.
+    const intake = await eventLog.readByHourRange(waking ? run.firstMissing : hourId, hourId);
+    const before = simulating.fold(state, intake);
+    const due = dueSignals(intake, hourId, waking);
+
+    const skipped = waking ? [simulating.skipTime(before, rules, hourId)] : [];
+    const result = simulating.simulateHour(simulating.fold(before, skipped), due, rules, hourId, seed);
+    const simulated: NewEvent[] = [...skipped, ...result.events];
+    // Hours already in the past are told from templates: nobody is watching them live. The waking hour is not told at all.
+    const useModel = run.useModel && hoursBetween(run.now, hourId) >= 0;
+    const scenes = waking ? [] : await narrate({ hourId, result, rules, seed, useModel, degradations });
+    const dayStarted = result.events.find((event) => event.type === 'calendar.day_started');
+    const episode =
+      hourOfDay(hourId) === 0 && dayStarted !== undefined
+        ? await closeEpisode({ hourId, founding, dayStartedId: dayStarted.id, before, after: result.state, rules, seed, salt: simulated.length + scenes.length, useModel, degradations })
+        : null;
+    const told = [...scenes, ...(episode === null ? [] : [episode])];
+    const events = [...simulated, ...told];
+
+    const { written } = await eventLog.writeTick({ hourId, seed, events });
+    if (!written) {
+      // Another run has already lived this hour (7.9): what it wrote stands.
+      return { state: (await loadVillage(eventLog, simulating, hourId))?.state ?? state, eventsWritten: null };
+    }
+    const after = simulating.fold(result.state, told);
+    // One checkpoint per town day, taken when its last hour has been lived (9.3).
+    if (hourOfDay(hourId) === 23) await eventLog.saveCheckpoint({ hourId, state: after, stateHash: simulating.hashState(after) });
+    return { state: after, eventsWritten: events.length };
+  }
+
   return {
     async liveMissingHours(context, options): Promise<TownReport> {
       const village = await loadVillage(eventLog, simulating);
@@ -151,49 +207,14 @@ function createTownManager(parts: { eventLog: EventLogAccess; rules: { load(): P
       const firstMissing = village.lastHour === null ? founding.hour : nextHour(village.lastHour);
       const plan = hoursToLive({ firstMissing, now, hasLived: village.lastHour !== null }, settings);
 
-      let state = village.state;
-      const lived: HourId[] = [];
       const degradations: Degradation[] = [];
-      let eventsWritten = 0;
-      for (const hourId of plan.hours) {
-        const seed = seedOfHour(founding, hourId);
-        await eventLog.beginTick({ hourId, seed });
-        const waking = hourId === plan.resumeAt;
-        // What the News manager stored for this hour; after a long sleep, for every hour slept through.
-        const intake = await eventLog.readByHourRange(waking ? firstMissing : hourId, hourId);
-        const before = simulating.fold(state, intake);
-        const received = intake.flatMap((event) => (event.type === 'signal.received' ? [event] : []));
-        // On waking, what the catalog showed while the village slept is applied at once; the talk of those days is stale (7.9).
-        const due: DueSignal[] = received
-          .filter((event) => event.payload.applyAt === hourId || (waking && isDataSignalKind(event.payload.signal.kind)))
-          .map((event) => ({ signal: event.payload.signal, eventId: event.id }));
-
-        const skipped = waking ? [simulating.skipTime(before, rules, hourId)] : [];
-        const result = simulating.simulateHour(simulating.fold(before, skipped), due, rules, hourId, seed);
-        const simulated: NewEvent[] = [...skipped, ...result.events];
-        // Hours already in the past are told from templates: nobody is watching them live. The waking hour is not told at all.
-        const useModel = (options?.useModel ?? true) && hoursBetween(now, hourId) >= 0;
-        const scenes = waking ? [] : await narrate({ hourId, result, rules, seed, useModel, degradations });
-        const dayStarted = result.events.find((event) => event.type === 'calendar.day_started');
-        const episode =
-          hourOfDay(hourId) === 0 && dayStarted !== undefined
-            ? await closeEpisode({ hourId, founding, dayStartedId: dayStarted.id, before, after: result.state, rules, seed, salt: simulated.length + scenes.length, useModel, degradations })
-            : null;
-        const told = [...scenes, ...(episode === null ? [] : [episode])];
-        const events = [...simulated, ...told];
-
-        const { written } = await eventLog.writeTick({ hourId, seed, events });
-        if (!written) {
-          // Another run has already lived this hour (7.9): what it wrote stands.
-          state = (await loadVillage(eventLog, simulating, hourId))?.state ?? state;
-          continue;
-        }
-        state = simulating.fold(result.state, told);
-        lived.push(hourId);
-        eventsWritten += events.length;
-        // One checkpoint per town day, taken when its last hour has been lived (9.3).
-        if (hourOfDay(hourId) === 23) await eventLog.saveCheckpoint({ hourId, state, stateHash: simulating.hashState(state) });
-      }
+      const run: RunOfHours = { founding, rules, now, firstMissing, resumeAt: plan.resumeAt, useModel: options?.useModel ?? true, degradations };
+      // Each hour is lived from the state the hour before it left, and its tick is written in hour order.
+      const { state, lived, eventsWritten } = await foldInOrder<HourId, Progress>(plan.hours, { state: village.state, lived: [], eventsWritten: 0 }, async (progress, hourId) => {
+        const hour = await liveHour(run, progress.state, hourId);
+        if (hour.eventsWritten === null) return { ...progress, state: hour.state };
+        return { state: hour.state, lived: [...progress.lived, hourId], eventsWritten: progress.eventsWritten + hour.eventsWritten };
+      });
       return { hours: lived, eventsWritten, timeSkipped: plan.resumeAt !== null && lived.includes(plan.resumeAt), behind: plan.behind, stateHash: lived.length === 0 ? null : simulating.hashState(state), degradations };
     },
 
@@ -226,10 +247,11 @@ function createTownManager(parts: { eventLog: EventLogAccess; rules: { load(): P
         eventsReplayed += events.length;
         reached = hourId;
       };
-      for (const checkpoint of checkpoints) {
+      // In hour order: each checkpoint is reached from the state the one before it was checked at.
+      await eachInOrder(checkpoints, async (checkpoint) => {
         await advanceTo(checkpoint.hourId);
         if (simulating.hashState(state) !== checkpoint.stateHash) mismatches.push(checkpoint.hourId);
-      }
+      });
       const latest = await eventLog.latestCompletedTick();
       if (latest !== null) await advanceTo(latest.hourId);
       return { checkpoints: checkpoints.length, mismatches, eventsReplayed, stateHash: simulating.hashState(state) };

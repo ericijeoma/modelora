@@ -3,7 +3,7 @@ import { ModelPortraitSchema, SignalSchema, addDays, addHours, hoursBetween } fr
 import type { HourId, Signal, VillageState } from '@modelora/contracts';
 import { createSimulatingEngine } from '@modelora/engines';
 import { shippedRules } from '@modelora/testkit';
-import { hashValue } from '@modelora/utilities';
+import { compareText, hashValue } from '@modelora/utilities';
 import { describe, expect, it } from 'vitest';
 
 import { FIRST_HOUR, OutsideWorld, RATES } from './outside.ts';
@@ -28,7 +28,7 @@ function newsOf(outside: OutsideWorld, state: VillageState, hours: number, from 
   return Array.from({ length: hours }, (_unused, index) => outside.signalsFor(addHours(FIRST_HOUR, from + index), state)).flat();
 }
 
-const kindsOf = (signals: readonly Signal[]): string[] => [...new Set(signals.map((signal) => signal.kind))].sort();
+const kindsOf = (signals: readonly Signal[]): string[] => [...new Set(signals.map((signal) => signal.kind))].sort(compareText);
 const only = (signals: readonly Signal[], kind: Signal['kind']): Signal[] => signals.filter((signal) => signal.kind === kind);
 
 describe('the founding cast of the made-up world', () => {
@@ -43,7 +43,7 @@ describe('the founding cast of the made-up world', () => {
       expect(portrait).toMatchObject({ generation: '1', parentId: null, id: `${portrait.lineId}.1` });
       expect(portrait.lineId.startsWith(`${portrait.houseId}.`)).toBe(true);
       expect(portrait.capabilities).toContain('base:chat');
-      expect(portrait.capabilities).toEqual([...new Set(portrait.capabilities)].sort());
+      expect(portrait.capabilities).toEqual([...new Set(portrait.capabilities)].sort(compareText));
     }
     // The cast is spread evenly: the first eight are of eight different makers.
     expect(new Set(cast.slice(0, 8).map((portrait) => portrait.houseId)).size).toBe(8);
@@ -90,7 +90,7 @@ describe('the news of an hour', () => {
     const { outside, state } = world('all', ALWAYS);
     const signals = newsOf(outside, state, 24 * 9);
     expect(kindsOf(signals)).toEqual(
-      ['alliance', 'birth', 'contest_loss', 'contest_win', 'criticism', 'death', 'feature_gained', 'heir_born', 'house_bad_news', 'house_good_news', 'outage', 'praise', 'price_cut', 'price_rise', 'retirement_announced', 'rumor'].sort(),
+      ['alliance', 'birth', 'contest_loss', 'contest_win', 'criticism', 'death', 'feature_gained', 'heir_born', 'house_bad_news', 'house_good_news', 'outage', 'praise', 'price_cut', 'price_rise', 'retirement_announced', 'rumor'].sort(compareText),
     );
   });
 
@@ -180,7 +180,7 @@ describe('each kind of news', () => {
 
   it('a contest needs two: a lone citizen has nobody to meet', () => {
     const { outside, state } = world('alone', { ...NEVER, contest: 1 });
-    const [first] = Object.keys(state.citizens).sort();
+    const [first] = Object.keys(state.citizens).sort(compareText);
     const alone: VillageState = { ...state, citizens: { [first ?? '']: state.citizens[first ?? '']! } };
     expect(outside.signalsFor(hour, alone)).toEqual([]);
   });
@@ -197,7 +197,7 @@ describe('each kind of news', () => {
     expect(signal).toMatchObject({ kind: 'feature_gained', valence: 0.6, loudness: rules.rulebook.signals.feature_gained.baseLoudness });
     expect(rules.features.rows.map((row) => row.capability)).toContain(capability);
     expect(signal?.data.portrait?.capabilities).toContain(capability);
-    expect(signal?.data.portrait?.capabilities).toEqual([...(signal?.data.portrait?.capabilities ?? [])].sort());
+    expect(signal?.data.portrait?.capabilities).toEqual([...(signal?.data.portrait?.capabilities ?? [])].sort(compareText));
     expect(outside.portraits.get(signal?.subjectId ?? '')).toEqual(signal?.data.portrait);
   });
 
@@ -220,7 +220,7 @@ describe('each kind of news', () => {
         seen.add(signal.kind);
       }
     }
-    expect([...seen].sort()).toEqual(['price_cut', 'price_rise']);
+    expect([...seen].sort(compareText)).toEqual(['price_cut', 'price_rise']);
   });
 
   it('a newcomer: a new line, or the next generation of a line whose newest lives here', () => {
@@ -246,7 +246,7 @@ describe('each kind of news', () => {
       }
       kinds.add(signal?.kind ?? '');
     }
-    expect([...kinds].sort()).toEqual(['birth', 'heir_born']);
+    expect([...kinds].sort(compareText)).toEqual(['birth', 'heir_born']);
   });
 
   it('a line has one heir at a time: a second newcomer of the hour is never the same generation again', () => {
@@ -309,7 +309,7 @@ describe('each kind of news', () => {
 
   it('an alliance, a scare and a contest need more than one house or citizen', () => {
     const { outside, state } = world('lonely', { ...NEVER, alliance: 1, scare: 1 });
-    const [houseId] = Object.keys(state.houses).sort();
+    const [houseId] = Object.keys(state.houses).sort(compareText);
     const oneHouse: VillageState = { ...state, houses: { [houseId ?? '']: state.houses[houseId ?? '']! } };
     expect(newsOf(outside, oneHouse, 30, 30)).toEqual([]);
   });
@@ -345,7 +345,7 @@ describe('each kind of news', () => {
     expect(blows.every((blow) => blow.valence === -0.95)).toBe(true);
     // The first blow lands the hour after; the others follow at their own pace, the last within 33 hours.
     expect(blows[0]).toMatchObject({ kind: 'criticism', observedHour: addHours(hour, 1) });
-    expect(blows.map((signal) => signal.kind).sort()).toEqual(['criticism', 'criticism', 'criticism', 'house_bad_news', 'house_bad_news']);
+    expect(blows.map((signal) => signal.kind).sort(compareText)).toEqual(['criticism', 'criticism', 'criticism', 'house_bad_news', 'house_bad_news']);
     expect(blows.every((blow) => hoursBetween(hour, blow.observedHour) <= 33)).toBe(true);
     expect(new Set(blows.map((signal) => signal.houseId)).size).toBe(1);
     const members = Object.values(state.citizens).filter((citizen) => citizen.houseId === blows[0]?.houseId).map((citizen) => citizen.id);

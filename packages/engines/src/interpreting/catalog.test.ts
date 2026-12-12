@@ -2,7 +2,7 @@
 import { SignalSchema } from '@modelora/contracts';
 import type { CatalogEntry, RegistryEntity, Rules, Sighting } from '@modelora/contracts';
 import { FakeModel, FakeRegistry, rulesWith, sampleCatalogEntry, shippedRules } from '@modelora/testkit';
-import { ManualClock } from '@modelora/utilities';
+import { ManualClock, compareText } from '@modelora/utilities';
 import { describe, expect, it } from 'vitest';
 
 import { diffCatalog } from './catalog.ts';
@@ -247,7 +247,7 @@ describe('changes: a field change must be seen in 3 consecutive observations (S4
   it('announces several differences together, and a plain update when nothing else names the change', () => {
     const memory = started();
     const reworked = { ...GPT, inputModalities: ['text', 'audio'], completionPrice: 1.5 };
-    expect(memory.repeat(3, [...REST, reworked]).sort()).toEqual(['feature_gained:openai.gpt.5', 'feature_lost:openai.gpt.5', 'price_cut:openai.gpt.5']);
+    expect(memory.repeat(3, [...REST, reworked]).sort(compareText)).toEqual(['feature_gained:openai.gpt.5', 'feature_lost:openai.gpt.5', 'price_cut:openai.gpt.5']);
     const longer = started();
     const stretched = { ...GPT, contextLength: 250_000 };
     const diffs = [longer.observe([...REST, stretched]), longer.observe([...REST, stretched]), longer.observe([...REST, stretched])];
@@ -405,7 +405,7 @@ describe('interpretCatalog, with the registry', () => {
     const engine = engineWith(registry);
     expect(await engine.interpretCatalog({ hourId: '2026-03-01T01', entries: BASE, rules })).toEqual({ signals: [], unclassified: [], hold: null });
     expect(await registry.latestObservation()).toEqual({ seq: 1, hourId: '2026-03-01T01', size: 40 });
-    expect((await registry.listSightings()).map((sighting) => sighting.catalogId)).toEqual(BASE.map((candidate) => candidate.id).sort());
+    expect((await registry.listSightings()).map((sighting) => sighting.catalogId)).toEqual(BASE.map((candidate) => candidate.id).sort(compareText));
     expect((await registry.listEntities()).map((entity) => entity.id)).toEqual(expect.arrayContaining(['anthropic', 'anthropic.claude-opus.4-8', 'anthropic.claude-sonnet.4-5', 'openai', 'openai.gpt.5']));
     expect((await registry.listAliases()).length).toBeGreaterThanOrEqual(80);
     const newcomer = entry('google/gemini-3.1-pro');

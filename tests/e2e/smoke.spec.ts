@@ -1,4 +1,5 @@
 // S7.34 smoke test, S7.3 no third-party request, S7.25 disclaimer and fiction mark, S7.33 first frame.
+import { eachInOrder } from '@modelora/utilities';
 import { expect, test } from '@playwright/test';
 
 import { E2E_NOW, openVillage, paintedShare, probe, watch } from './village.ts';
@@ -77,7 +78,8 @@ test('the first sentence of the disclaimer is always in sight, and the tips on h
 });
 
 test('the village keeps the room of the page, on a wide screen and on a narrow one (10.4)', async ({ page }) => {
-  for (const viewport of [{ width: 1280, height: 720 }, { width: 390, height: 844 }]) {
+  // One page, measured at one size and then the other.
+  await eachInOrder([{ width: 1280, height: 720 }, { width: 390, height: 844 }], async (viewport) => {
     await page.setViewportSize(viewport);
     await openVillage(page);
     const stage = await page.locator('#stage').boundingBox();
@@ -88,7 +90,7 @@ test('the village keeps the room of the page, on a wide screen and on a narrow o
     expect(stage.height, `canvas at ${String(viewport.width)}`).toBeGreaterThan(viewport.height * 0.35);
     // Nothing is pushed off the bottom of the page.
     expect(controls.y + controls.height).toBeLessThanOrEqual(viewport.height + 1);
-  }
+  });
 });
 
 test('the first frame is drawn within four seconds (S7.33, 10.12)', async ({ page }) => {

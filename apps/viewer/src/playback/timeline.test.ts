@@ -2,6 +2,7 @@
 import type { PublishedAction, Tile } from '@modelora/contracts/published';
 import { describe, expect, it } from 'vitest';
 
+import { compareText } from '../order.ts';
 import { MAX_TILES_PER_MINUTE, buildTrack, buildTracks, directionOf, endPositions, poseAt, positionAt, spotFinder } from './timeline.ts';
 
 function action(over: Partial<PublishedAction>): PublishedAction {
@@ -134,7 +135,7 @@ describe('the tracks of an hour (S7.12, 10.6)', () => {
   it('starts everyone where the state puts them, and leaves out the dead and the absent', () => {
     const state = { citizens: [citizen('a'), citizen('dead', { status: 'dead' as const, position: null }), citizen('away', { residence: 'outskirts' as const, position: null })] };
     const tracks = buildTracks(state, { actions: [action({ citizenId: 'a', startMinute: 0, walkMinutes: 1, path: path([5, 5], [15, 5]) })] });
-    expect([...tracks.keys()].sort()).toEqual(['a', 'away']);
+    expect([...tracks.keys()].sort(compareText)).toEqual(['a', 'away']);
     expect(poseAt(tracks.get('a') ?? buildTrack('x', null, []), 0.5)).toMatchObject({ x: 10, y: 5 });
     expect(poseAt(tracks.get('away') ?? buildTrack('x', null, []), 30)).toBeNull();
   });

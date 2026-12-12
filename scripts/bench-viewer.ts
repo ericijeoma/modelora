@@ -46,7 +46,9 @@ if (real.length === 0) throw new Error('the demo village has nobody to copy');
 const inside = (x: number, y: number): [number, number] => [Math.min(map.width - 1, Math.max(0, x)), Math.min(map.height - 1, Math.max(0, y))];
 const citizens = [...real];
 const actions: PublishedAction[] = [...hour.actions];
-for (let copy = 1; citizens.length < CITIZENS; copy += 1) {
+// Round after round of copies of every real citizen, the last one cut short at a hundred.
+const rounds = Math.ceil((CITIZENS - real.length) / real.length);
+for (let copy = 1; copy <= rounds; copy += 1) {
   for (const citizen of real) {
     if (citizens.length >= CITIZENS) break;
     const id = `${citizen.id}-copy${String(copy)}`;

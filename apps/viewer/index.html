@@ -14,7 +14,10 @@
         <h1>Modelora</h1>
         <p id="disclaimer"></p>
       </div>
-      <p id="clock" tabindex="0">&nbsp;</p>
+      <div class="clock">
+        <button id="clock" type="button" aria-expanded="false" aria-controls="clock-local">&nbsp;</button>
+        <p id="clock-local" hidden></p>
+      </div>
       <span id="badge" class="badge" role="status">&nbsp;</span>
       <span id="mood">&nbsp;</span>
     </header>
@@ -47,7 +50,7 @@
         </section>
         <section id="storylines-panel">
           <h2>Storylines</h2>
-          <ul id="storylines" tabindex="0" aria-label="Storylines"></ul>
+          <ul id="storylines" aria-label="Storylines"></ul>
         </section>
       </aside>
     </main>

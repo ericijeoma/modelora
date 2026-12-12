@@ -16,29 +16,43 @@ interface JsonObject {
 /** The keywords the provider documents for strict mode. Everything else is dropped. */
 const KEPT = new Set(['type', 'enum', 'properties', 'required', 'additionalProperties', 'items', 'anyOf', 'description']);
 
+function isJsonObject(value: Json): value is JsonObject {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+/** One keyword of a schema node in the strict subset, under the key it is written as; `undefined` when it is dropped. */
+function strictEntry(key: string, value: Json, path: string): [string, Json] | undefined {
+  if (key === 'const') return ['enum', [value]];
+  if (key === 'properties' && isJsonObject(value)) {
+    return [key, Object.fromEntries(Object.entries(value).map(([name, child]) => [name, strict(child, `${path}.${name}`)]))];
+  }
+  if (key === 'enum' || key === 'required') return [key, value];
+  if (KEPT.has(key)) return [key, strict(value, `${path}.${key}`)];
+  return undefined;
+}
+
+/** Strict mode needs every property of an object required, and no other property allowed. */
+function closeObject(node: JsonObject, path: string): void {
+  const properties = Object.keys((node.properties ?? {}) as JsonObject);
+  const required = Array.isArray(node.required) ? node.required : [];
+  const optional = properties.filter((name) => !required.includes(name));
+  if (optional.length > 0) {
+    // An optional value must be a union with null instead.
+    throw new InvariantError('a model form has an optional property, which strict mode cannot express', { path, optional: optional.join(', ') });
+  }
+  node.additionalProperties = false;
+}
+
 function strict(node: Json, path: string): Json {
   if (Array.isArray(node)) return node.map((item, index) => strict(item, `${path}[${String(index)}]`));
   if (node === null || typeof node !== 'object') return node;
 
   const result: JsonObject = {};
   for (const [key, value] of Object.entries(node)) {
-    if (key === 'const') result.enum = [value];
-    else if (key === 'properties' && value !== null && typeof value === 'object' && !Array.isArray(value)) {
-      result.properties = Object.fromEntries(Object.entries(value).map(([name, child]) => [name, strict(child, `${path}.${name}`)]));
-    } else if (key === 'enum' || key === 'required') result[key] = value;
-    else if (KEPT.has(key)) result[key] = strict(value, `${path}.${key}`);
+    const entry = strictEntry(key, value, path);
+    if (entry !== undefined) result[entry[0]] = entry[1];
   }
-
-  if (result.type === 'object') {
-    const properties = Object.keys((result.properties ?? {}) as JsonObject);
-    const required = Array.isArray(result.required) ? result.required : [];
-    const optional = properties.filter((name) => !required.includes(name));
-    if (optional.length > 0) {
-      // Strict mode needs every property required; an optional value must be a union with null.
-      throw new InvariantError('a model form has an optional property, which strict mode cannot express', { path, optional: optional.join(', ') });
-    }
-    result.additionalProperties = false;
-  }
+  if (result.type === 'object') closeObject(result, path);
   return result;
 }
 

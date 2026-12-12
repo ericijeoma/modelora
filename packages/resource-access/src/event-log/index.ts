@@ -55,6 +55,14 @@ const PAUSED = 'paused';
 
 const EVENT_COLUMNS = 'seq, id, hour_id, at, type, schema_version, rules_version, causes, payload';
 
+/**
+ * What inserting an event does when an event with its id is already stored: `fail` (a tick's events
+ * are new, and a clash is a bug that rolls the tick back) or `skip` (events outside a tick may be
+ * appended again, and only the new ones are stored).
+ */
+type OnStoredId = 'fail' | 'skip';
+const ON_STORED_ID_CLAUSE: Readonly<Record<OnStoredId, string>> = { fail: '', skip: ' ON CONFLICT (id) DO NOTHING' };
+
 function eventFromRow(row: Row): StoredEvent {
   return validated('a stored event', StoredEventSchema, {
     seq: integerColumn(row, 'seq'),
@@ -189,7 +197,7 @@ export class SqlEventLog implements EventLogAccess {
                 ON CONFLICT (hour_id) DO UPDATE SET status = 'completed', event_count = excluded.event_count, completed_at = excluded.completed_at`,
           args: [completed.hourId, completed.seed, completed.eventCount, completed.startedAt, completed.completedAt],
         },
-        ...events.map((event) => this.#insertEvent(event, false)),
+        ...events.map((event) => this.#insertEvent(event, 'fail')),
       ]);
       return { written: true, eventCount: events.length };
     });
@@ -201,7 +209,7 @@ export class SqlEventLog implements EventLogAccess {
     if (checked.length === 0) return { appended: 0 };
     return withDatabase('appending events', async () => {
       const results = await this.#database.batch(
-        checked.map((event) => this.#insertEvent(event, true)),
+        checked.map((event) => this.#insertEvent(event, 'skip')),
         'write',
       );
       return { appended: results.reduce((sum, result) => sum + result.rowsAffected, 0) };
@@ -328,10 +336,10 @@ export class SqlEventLog implements EventLogAccess {
     });
   }
 
-  #insertEvent(event: NewEvent, skipIfStored: boolean): InStatement {
+  #insertEvent(event: NewEvent, onStoredId: OnStoredId): InStatement {
     return {
       sql: `INSERT INTO ${this.#t.events} (id, hour_id, at, type, schema_version, rules_version, causes, payload)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)${skipIfStored ? ' ON CONFLICT (id) DO NOTHING' : ''}`,
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)${ON_STORED_ID_CLAUSE[onStoredId]}`,
       args: [
         event.id,
         event.hourId,

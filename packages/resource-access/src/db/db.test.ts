@@ -2,7 +2,7 @@ import { cpSync, existsSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { TemporaryFolders, repoPath } from '@modelora/testkit';
-import { ConfigError, ContractError, ExternalError } from '@modelora/utilities';
+import { compareText, ConfigError, ContractError, ExternalError } from '@modelora/utilities';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
@@ -80,7 +80,7 @@ describe('migrate (S2.17)', () => {
     expect(await schemaVersion(database)).toBe(0);
     const report = await migrate(database, MIGRATIONS, NOW);
 
-    expect(await listTables(database)).toEqual([...TABLES_OF_SECTION_9_3, 'schema_migrations'].sort());
+    expect(await listTables(database)).toEqual([...TABLES_OF_SECTION_9_3, 'schema_migrations'].sort(compareText));
     expect(report.applied[0]).toBe('0001_initial');
     expect(report.alreadyApplied).toBe(0);
     expect(report.schemaVersion).toBe(readMigrations(MIGRATIONS).length);

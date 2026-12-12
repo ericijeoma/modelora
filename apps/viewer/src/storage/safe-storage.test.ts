@@ -1,7 +1,7 @@
 // S7.29: storage that is missing, full or forbidden never breaks the page.
 import { describe, expect, it } from 'vitest';
 
-import { DEFAULT_VOLUMES, SOUND_STORAGE_KEY, VOLUME_STORAGE_KEY, gainsOf, loadSoundOn, loadVolumes, saveSoundOn, saveVolumes, volumesFrom } from '../audio/settings.ts';
+import { DEFAULT_VOLUMES, SOUND_STORAGE_KEY, VOLUME_STORAGE_KEY, gainsOf, loadSound, loadVolumes, saveSound, saveVolumes, volumesFrom } from '../audio/settings.ts';
 import { readStored, readStoredJson, writeStored, type StorageLike, type StorageSource } from './safe-storage.ts';
 
 function memory(initial: Record<string, string> = {}): { source: StorageSource; kept: Map<string, string> } {
@@ -63,8 +63,8 @@ describe('volume settings (S7.29, 10.3)', () => {
     expect(loadVolumes(source)).toEqual(DEFAULT_VOLUMES);
     expect(saveVolumes(source, { master: 0.1, music: 0.2, ambient: 0.2, effects: 0.3 })).toBe(false);
     // The sound is on by default (HG-3), and stays on when its choice cannot be kept.
-    expect(loadSoundOn(source)).toBe(true);
-    expect(saveSoundOn(source, false)).toBe(false);
+    expect(loadSound(source)).toBe('on');
+    expect(saveSound(source, 'off')).toBe(false);
   });
 
   it('makes safe whatever storage held', () => {
@@ -86,12 +86,12 @@ describe('volume settings (S7.29, 10.3)', () => {
 
   it('keeps the sound on unless the visitor has turned it off (HG-3)', () => {
     const { source, kept } = memory();
-    expect(loadSoundOn(source)).toBe(true);
-    expect(saveSoundOn(source, false)).toBe(true);
+    expect(loadSound(source)).toBe('on');
+    expect(saveSound(source, 'off')).toBe(true);
     expect(kept.get(SOUND_STORAGE_KEY)).toBe('off');
-    expect(loadSoundOn(source)).toBe(false);
-    saveSoundOn(source, true);
-    expect(loadSoundOn(source)).toBe(true);
-    expect(loadSoundOn(memory({ [SOUND_STORAGE_KEY]: 'garbage' }).source)).toBe(true);
+    expect(loadSound(source)).toBe('off');
+    saveSound(source, 'on');
+    expect(loadSound(source)).toBe('on');
+    expect(loadSound(memory({ [SOUND_STORAGE_KEY]: 'garbage' }).source)).toBe('on');
   });
 });

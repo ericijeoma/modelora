@@ -62,9 +62,9 @@ describe('the published reader (9.4)', () => {
     await expect(client({ hour: [{ body: 'h', rev: 'three' }] }).reader.hour('2026-12-22T14')).rejects.toThrow('column rev is not an integer');
     await expect(client({ hour: [{ body: 'h', rev: 1.5 }] }).reader.hour('2026-12-22T14')).rejects.toThrow(ContractError);
     await expect(client({ day: [{ body: 'd', closed: null }] }).reader.day('2026-12-22')).rejects.toThrow('column closed is not an integer');
-    for (const read of [(reader: SqlPublishedReader) => reader.state('x'), (reader: SqlPublishedReader) => reader.citizen('x'), (reader: SqlPublishedReader) => reader.recap(), (reader: SqlPublishedReader) => reader.health()]) {
-      await expect(read(client({ state: [{ body: 1 }], citizen: [{ body: 1 }], recap: [{ body: 1 }], health: [{ body: 1 }] }).reader)).rejects.toThrow(ContractError);
-    }
+    const reads = [(reader: SqlPublishedReader) => reader.state('x'), (reader: SqlPublishedReader) => reader.citizen('x'), (reader: SqlPublishedReader) => reader.recap(), (reader: SqlPublishedReader) => reader.health()];
+    // Each read has a client of its own.
+    await Promise.all(reads.map((read) => expect(read(client({ state: [{ body: 1 }], citizen: [{ body: 1 }], recap: [{ body: 1 }], health: [{ body: 1 }] }).reader)).rejects.toThrow(ContractError)));
   });
 
   it('reports a database that fails as an outside failure worth trying again', async () => {

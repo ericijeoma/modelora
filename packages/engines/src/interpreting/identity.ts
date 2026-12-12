@@ -40,50 +40,80 @@ type Token = { text: string; kind: 'word' | 'version' | 'size' | 'stamp' };
 
 /** Splits a slug into words, versions, sizes and date stamps. */
 function tokenize(slug: string): Token[] {
-  const pieces: string[] = [];
-  for (const raw of slug.toLowerCase().split(/[-_\s]+/)) {
-    const piece = trimEdges(raw.replace(/[^a-z0-9.]/g, ''), '.');
-    if (piece.length === 0) continue;
-    const prefixed = WORD_THEN_REST.exec(piece);
-    // `v3` is a version; `qwen3.5` is the word `qwen` and the version 3.5; `r7b` is `r` and the size 7b.
-    if (prefixed !== null && !VERSION.test(piece)) pieces.push(need(prefixed[1]), need(prefixed[2]));
-    else pieces.push(piece);
-  }
+  const tokens = slug.toLowerCase().split(/[-_\s]+/).flatMap(piecesOf).flatMap(tokensOf);
+  markDatesBesideYears(tokens);
+  markMonthDayRuns(tokens);
+  return tokens.filter((token) => token.text.length > 0);
+}
 
-  const tokens: Token[] = [];
-  for (const piece of pieces) {
-    const suffixed = VERSION_THEN_WORD.exec(piece);
-    if (/^\d+$/.test(piece) && (piece.length === 4 || piece.length === 6 || piece.length === 8)) tokens.push({ text: piece, kind: 'stamp' });
-    else if (SIZE.test(piece)) tokens.push({ text: piece, kind: 'size' });
-    else if (VERSION.test(piece)) tokens.push({ text: need(VERSION.exec(piece)?.[1]), kind: 'version' });
-    else if (suffixed !== null) tokens.push({ text: need(suffixed[1]), kind: 'version' }, { text: need(suffixed[2]), kind: 'word' });
-    else tokens.push({ text: piece.replace(/[^a-z0-9]/g, ''), kind: 'word' });
-  }
+/** One dash-separated part of a slug, cleaned, with a word parted from a version or size stuck to it. */
+function piecesOf(raw: string): string[] {
+  const piece = trimEdges(raw.replace(/[^a-z0-9.]/g, ''), '.');
+  if (piece.length === 0) return [];
+  const prefixed = WORD_THEN_REST.exec(piece);
+  // `v3` is a version; `qwen3.5` is the word `qwen` and the version 3.5; `r7b` is `r` and the size 7b.
+  if (prefixed !== null && !VERSION.test(piece)) return [need(prefixed[1]), need(prefixed[2])];
+  return [piece];
+}
 
-  // Two-digit numbers beside a year are the month and day of a date (2024-08-06, 08-2024). A version
-  // number before a date keeps its meaning: in `gpt-5-2026-01-01` the 5 is the version.
-  const isDatePart = (token: Token | undefined): token is Token => token?.kind === 'version' && /^\d{2}$/.test(token.text);
+/** A run of 4, 6 or 8 digits: a year, a year and month, or a whole date. */
+function isDateStamp(piece: string): boolean {
+  return /^\d+$/.test(piece) && (piece.length === 4 || piece.length === 6 || piece.length === 8);
+}
+
+/** What one piece is: a date stamp, a size, a version, a version with a word after it, or a word. */
+function tokensOf(piece: string): Token[] {
+  if (isDateStamp(piece)) return [{ text: piece, kind: 'stamp' }];
+  if (SIZE.test(piece)) return [{ text: piece, kind: 'size' }];
+  const version = VERSION.exec(piece);
+  if (version !== null) return [{ text: need(version[1]), kind: 'version' }];
+  const suffixed = VERSION_THEN_WORD.exec(piece);
+  if (suffixed !== null) return [{ text: need(suffixed[1]), kind: 'version' }, { text: need(suffixed[2]), kind: 'word' }];
+  return [{ text: piece.replace(/[^a-z0-9]/g, ''), kind: 'word' }];
+}
+
+/** A two-digit number read as a version, which may yet turn out to be the month or day of a date. */
+function isDatePart(token: Token | undefined): token is Token {
+  return token?.kind === 'version' && /^\d{2}$/.test(token.text);
+}
+
+/**
+ * Two-digit numbers beside a year are the month and day of a date (2024-08-06, 08-2024). A version
+ * number before a date keeps its meaning: in `gpt-5-2026-01-01` the 5 is the version.
+ */
+function markDatesBesideYears(tokens: Token[]): void {
   tokens.forEach((token, index) => {
     if (token.kind !== 'stamp' || !YEAR.test(token.text)) return;
-    for (const step of [1, -1]) {
-      for (let distance = 1; distance <= 2; distance += 1) {
-        const neighbour = tokens[index + step * distance];
-        if (!isDatePart(neighbour)) break;
-        neighbour.kind = 'stamp';
-      }
-    }
+    for (const step of [1, -1]) markDatePartsFrom(tokens, index, step);
   });
-  // A month and day on their own (02-15): two-digit numbers side by side, one with a leading zero.
+}
+
+/** Marks as stamps the up to two date parts next to `index`, going in the direction of `step`. */
+function markDatePartsFrom(tokens: Token[], index: number, step: number): void {
+  for (let distance = 1; distance <= 2; distance += 1) {
+    const neighbour = tokens[index + step * distance];
+    if (!isDatePart(neighbour)) return;
+    neighbour.kind = 'stamp';
+  }
+}
+
+/** A month and day on their own (02-15): two-digit numbers side by side, one with a leading zero. */
+function markMonthDayRuns(tokens: Token[]): void {
   let start = 0;
   while (start < tokens.length) {
-    let end = start;
-    while (isDatePart(tokens[end])) end += 1;
+    const end = endOfDatePartRun(tokens, start);
     const run = tokens.slice(start, end);
     if (run.length >= 2 && run.some((token) => token.text.startsWith('0'))) for (const token of run) token.kind = 'stamp';
     // The next run starts after this one; a token that began no run is passed by one.
     start = Math.max(start, end - 1) + 1;
   }
-  return tokens.filter((token) => token.text.length > 0);
+}
+
+/** The index just past the run of date parts that begins at `start` (`start` itself when none does). */
+function endOfDatePartRun(tokens: readonly Token[], start: number): number {
+  let end = start;
+  while (isDatePart(tokens[end])) end += 1;
+  return end;
 }
 
 function need(value: string | undefined): string {
@@ -262,10 +292,17 @@ function titleCase(slug: string): string {
     .join(' ');
 }
 
+/**
+ * True when a price is at or below the floor, and also when either is not a number (NaN): every
+ * comparison with NaN is false, so `<=` alone would let a NaN price through to the log scale.
+ */
+export function isAtOrBelowFloor(price: number, floor: number): boolean {
+  return Number.isNaN(price) || Number.isNaN(floor) || price <= floor;
+}
+
 /** 0 (cheapest) to 100 (dearest) from the completion price in US dollars per million tokens, on a log scale. */
 export function priceLevelOf(completionPrice: number, rules: IdentityRules['priceLevel']): number {
-  // Not `<=`: a price that is not a number (NaN) must also give 0, and every comparison with NaN is false.
-  if (!(completionPrice > rules.floorPrice)) return 0; // NOSONAR
+  if (isAtOrBelowFloor(completionPrice, rules.floorPrice)) return 0;
   const level = (100 * Math.log(completionPrice / rules.floorPrice)) / Math.log(rules.ceilingPrice / rules.floorPrice);
   return Math.round(Math.min(100, Math.max(0, level)));
 }

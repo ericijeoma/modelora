@@ -91,8 +91,17 @@ function isCommand(word: string): word is CommandName {
   return (COMMANDS as readonly string[]).includes(word);
 }
 
-function split(command: CommandName, args: readonly string[]): Parsed {
+/** The kind of the option `word` names, or a failure naming the options `command` does take. */
+function optionKind(command: CommandName, word: string): OptionKind {
   const allowed = OPTIONS[command];
+  const kind = allowed[word.slice(2)];
+  if (kind !== undefined) return kind;
+  const known = Object.keys(allowed).map((option) => `--${option}`);
+  const offered = known.length === 0 ? 'it takes no options' : `its options are: ${known.join(', ')}`;
+  return fail(word, `is not an option of \`${command}\`; ${offered}`);
+}
+
+function split(command: CommandName, args: readonly string[]): Parsed {
   const parsed: Parsed = { positionals: [], values: new Map(), flags: new Set() };
   for (let index = 0; index < args.length; index += 1) {
     const word = args[index] ?? '';
@@ -101,12 +110,7 @@ function split(command: CommandName, args: readonly string[]): Parsed {
       continue;
     }
     const name = word.slice(2);
-    const kind = allowed[name];
-    if (kind === undefined) {
-      const known = Object.keys(allowed).map((option) => `--${option}`);
-      const offered = known.length === 0 ? 'it takes no options' : `its options are: ${known.join(', ')}`;
-      fail(word, `is not an option of \`${command}\`; ${offered}`);
-    }
+    const kind = optionKind(command, word);
     if (parsed.values.has(name) || parsed.flags.has(name)) fail(word, 'is given twice');
     if (kind === 'flag') {
       parsed.flags.add(name);
@@ -157,62 +161,72 @@ function wholeNumber(parsed: Parsed, option: string, least: number): number | nu
   return value;
 }
 
+/** A command that takes only `--database`. */
+function databaseOnly<N extends 'doctor' | 'migrate' | 'pause' | 'resume'>(name: N): (parsed: Parsed) => { name: N; database: DatabaseChoice } {
+  return (parsed) => {
+    positionals(name, parsed, []);
+    return { name, database: database(parsed) };
+  };
+}
+
+/** How each command reads what follows its name, once the options are split out. */
+const READERS: { [N in CommandName]: (parsed: Parsed) => Command & { name: N } } = {
+  doctor: databaseOnly('doctor'),
+  migrate: databaseOnly('migrate'),
+  pause: databaseOnly('pause'),
+  resume: databaseOnly('resume'),
+  found: (parsed) => {
+    positionals('found', parsed, []);
+    const dryRun = parsed.flags.has('dry-run');
+    const confirm = parsed.flags.has('confirm');
+    if (dryRun === confirm) fail(dryRun ? '--confirm' : '--dry-run', 'give exactly one of --dry-run and --confirm');
+    return { name: 'found', confirm, now: instant(parsed), feeds: feeds(parsed), database: database(parsed) };
+  },
+  tick: (parsed) => {
+    positionals('tick', parsed, []);
+    const model = parsed.values.get('model') ?? 'live';
+    if (model !== 'live' && model !== 'fake') fail('--model', 'must be `live` or `fake`');
+    return { name: 'tick', now: instant(parsed), feeds: feeds(parsed), model, paused: parsed.flags.has('paused'), database: database(parsed) };
+  },
+  daily: (parsed) => {
+    positionals('daily', parsed, []);
+    return { name: 'daily', now: instant(parsed), backups: parsed.values.get('backups') ?? null, database: database(parsed) };
+  },
+  replay: (parsed) => {
+    positionals('replay', parsed, []);
+    if (!parsed.flags.has('verify')) fail('--verify', 'is missing: the only replay is `replay --verify`');
+    return { name: 'replay', database: database(parsed) };
+  },
+  scenario: (parsed) => {
+    const [scenario] = positionals('scenario', parsed, ['name']);
+    if (scenario !== 'thirty-days') fail(scenario ?? '', 'is not a scenario; the scenarios are: thirty-days');
+    return { name: 'scenario', scenario };
+  },
+  soak: (parsed) => {
+    positionals('soak', parsed, []);
+    return { name: 'soak', days: wholeNumber(parsed, 'days', 1) ?? 365, seed: parsed.values.get('seed') ?? '1' };
+  },
+  redact: (parsed) => {
+    const [eventId = ''] = positionals('redact', parsed, ['eventId']);
+    const reason = parsed.values.get('reason')?.trim() ?? '';
+    if (reason === '') fail('--reason', 'is missing: say why the text is hidden');
+    return { name: 'redact', eventId, reason, line: wholeNumber(parsed, 'line', 0), now: instant(parsed), database: database(parsed) };
+  },
+  'release-hold': (parsed) => {
+    const [holdId = ''] = positionals('release-hold', parsed, ['id']);
+    return { name: 'release-hold', holdId, now: instant(parsed), database: database(parsed) };
+  },
+  'demo-seed': (parsed) => {
+    positionals('demo-seed', parsed, []);
+    const choice = database(parsed);
+    return { name: 'demo-seed', now: instant(parsed), database: choice.kind === 'environment' ? { kind: 'local' } : choice };
+  },
+};
+
 /** Reads the words after `pnpm job`. Throws `ConfigError` naming the word that is wrong. */
 export function parseCommand(argv: readonly string[]): Command {
   const [word, ...rest] = argv;
   if (word === undefined || word === '--help' || word === '-h' || word === 'help') return { name: 'help' };
   if (!isCommand(word)) return fail(word, `is not a command; the commands are: ${COMMANDS.join(', ')}`);
-  const parsed = split(word, rest);
-
-  switch (word) {
-    case 'doctor':
-    case 'migrate':
-    case 'pause':
-    case 'resume':
-      positionals(word, parsed, []);
-      return { name: word, database: database(parsed) };
-    case 'found': {
-      positionals(word, parsed, []);
-      const dryRun = parsed.flags.has('dry-run');
-      const confirm = parsed.flags.has('confirm');
-      if (dryRun === confirm) fail(dryRun ? '--confirm' : '--dry-run', 'give exactly one of --dry-run and --confirm');
-      return { name: word, confirm, now: instant(parsed), feeds: feeds(parsed), database: database(parsed) };
-    }
-    case 'tick': {
-      positionals(word, parsed, []);
-      const model = parsed.values.get('model') ?? 'live';
-      if (model !== 'live' && model !== 'fake') fail('--model', 'must be `live` or `fake`');
-      return { name: word, now: instant(parsed), feeds: feeds(parsed), model, paused: parsed.flags.has('paused'), database: database(parsed) };
-    }
-    case 'daily':
-      positionals(word, parsed, []);
-      return { name: word, now: instant(parsed), backups: parsed.values.get('backups') ?? null, database: database(parsed) };
-    case 'replay':
-      positionals(word, parsed, []);
-      if (!parsed.flags.has('verify')) fail('--verify', 'is missing: the only replay is `replay --verify`');
-      return { name: word, database: database(parsed) };
-    case 'scenario': {
-      const [scenario] = positionals(word, parsed, ['name']);
-      if (scenario !== 'thirty-days') fail(scenario ?? '', 'is not a scenario; the scenarios are: thirty-days');
-      return { name: word, scenario };
-    }
-    case 'soak':
-      positionals(word, parsed, []);
-      return { name: word, days: wholeNumber(parsed, 'days', 1) ?? 365, seed: parsed.values.get('seed') ?? '1' };
-    case 'redact': {
-      const [eventId = ''] = positionals(word, parsed, ['eventId']);
-      const reason = parsed.values.get('reason')?.trim() ?? '';
-      if (reason === '') fail('--reason', 'is missing: say why the text is hidden');
-      return { name: word, eventId, reason, line: wholeNumber(parsed, 'line', 0), now: instant(parsed), database: database(parsed) };
-    }
-    case 'release-hold': {
-      const [holdId = ''] = positionals(word, parsed, ['id']);
-      return { name: word, holdId, now: instant(parsed), database: database(parsed) };
-    }
-    case 'demo-seed': {
-      positionals(word, parsed, []);
-      const choice = database(parsed);
-      return { name: word, now: instant(parsed), database: choice.kind === 'environment' ? { kind: 'local' } : choice };
-    }
-  }
+  return READERS[word](split(word, rest));
 }

@@ -45,6 +45,7 @@ export class TemporaryFolders {
 
   /** Removes every folder created so far. Call from `afterEach`, after closing any database. */
   async removeAll(): Promise<void> {
-    for (const folder of this.#folders.splice(0)) await removeFolder(folder);
+    // The folders are apart from one another, so they are removed at the same time.
+    await Promise.all(this.#folders.splice(0).map(removeFolder));
   }
 }

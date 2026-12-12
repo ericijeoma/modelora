@@ -6,7 +6,7 @@
  * files and a replay gives the same state after the rules have been retuned (P2).
  */
 import { BOUNDS, EMOTIONS, NEEDS, hoursBetween } from '@modelora/contracts';
-import type { Citizen, Effects, Emotions, Needs, NewEvent, NewEventOf, Relationship, Storyline, VillageState } from '@modelora/contracts';
+import type { Citizen, Effects, Emotions, EventType, Needs, NewEvent, NewEventOf, Relationship, Storyline, VillageState } from '@modelora/contracts';
 import { hashValue } from '@modelora/utilities/random';
 
 import { SimulationError, clamp, compareText, need, pairKey } from './support.ts';
@@ -18,6 +18,9 @@ const OUTSIDE_TICK = new Set<NewEvent['type']>(['signal.received', 'identity.unc
 const FAINT = 0.05;
 
 const NEW_RELATIONSHIP: Relationship = { affinity: 0, trust: 0, label: 'stranger', met: false };
+
+/** A model the village counts as a candidate for admission. */
+type Candidate = VillageState['candidates'][string];
 
 function mapCitizens(state: VillageState, change: (citizen: Citizen) => Citizen): VillageState {
   const citizens: Record<string, Citizen> = {};
@@ -148,6 +151,40 @@ function startDay(state: VillageState, event: NewEventOf<'calendar.day_started'>
   };
 }
 
+/** The portrait a signal carries of its own subject, if it carries one. */
+type PortraitOf = NonNullable<NewEventOf<'signal.received'>['payload']['signal']['data']['portrait']>;
+
+/**
+ * The candidates once a signal about a model the village already counts as a candidate has
+ * arrived: a death removes it; anything else adds to its attention, and the newer portrait is kept.
+ */
+function heardOfCandidate(state: VillageState, known: Candidate, event: NewEventOf<'signal.received'>, heard: number, portrait: PortraitOf | undefined): VillageState['candidates'] {
+  const { signal, applyAt } = event.payload;
+  if (signal.kind === 'death') return without(state.candidates, signal.subjectId);
+  const newer = portrait !== undefined && (applyAt > known.portraitHour || (applyAt === known.portraitHour && hashValue(portrait) > hashValue(known.portrait)));
+  const candidate = {
+    portrait: newer ? portrait : known.portrait,
+    portraitHour: newer ? applyAt : known.portraitHour,
+    attention: [...known.attention, { hourId: applyAt, loudness: heard }],
+  };
+  return { ...state.candidates, [signal.subjectId]: candidate };
+}
+
+/**
+ * The candidates once a signal about a model the village has not heard of has arrived. A
+ * registered model becomes a candidate when it is first spoken of: at its birth, or later for those
+ * that were in the catalog before the founding (6.2).
+ */
+function heardOfNewcomer(state: VillageState, event: NewEventOf<'signal.received'>, heard: number, portrait: PortraitOf | undefined): VillageState['candidates'] {
+  const { signal, applyAt } = event.payload;
+  if (portrait === undefined || signal.kind === 'death') return state.candidates;
+  // What already arrived about this model for the same hour, while nobody knew who it was.
+  const earlier = Object.values(state.news).filter((item) => item.subjectId === signal.subjectId && item.applyAt === applyAt && item.signalId !== signal.id && item.kind !== 'rumor');
+  if (earlier.some((item) => item.kind === 'death')) return state.candidates;
+  const attention = [...earlier.map((item) => ({ hourId: applyAt, loudness: item.heard })), { hourId: applyAt, loudness: heard }];
+  return { ...state.candidates, [signal.subjectId]: { portrait, portraitHour: applyAt, attention } };
+}
+
 /**
  * The arrival of a signal. What it does to a model's standing as a candidate depends only on which
  * signals apply in the hour, never on the order they arrived in (property P3):
@@ -179,24 +216,8 @@ function receiveSignal(state: VillageState, event: NewEventOf<'signal.received'>
   const portrait = signal.data.portrait?.id === signal.subjectId ? signal.data.portrait : undefined;
   // A rumor is only talk: it draws no attention to a model and registers nobody (6.6).
   if (signal.kind === 'rumor' || signal.subjectId in state.citizens) return { ...state, news };
-  if (known !== undefined) {
-    if (signal.kind === 'death') return { ...state, news, candidates: without(state.candidates, signal.subjectId) };
-    const newer = portrait !== undefined && (applyAt > known.portraitHour || (applyAt === known.portraitHour && hashValue(portrait) > hashValue(known.portrait)));
-    const candidate = {
-      portrait: newer ? portrait : known.portrait,
-      portraitHour: newer ? applyAt : known.portraitHour,
-      attention: [...known.attention, { hourId: applyAt, loudness: heard }],
-    };
-    return { ...state, news, candidates: { ...state.candidates, [signal.subjectId]: candidate } };
-  }
-  // A registered model the village has not heard of becomes a candidate when it is first spoken of:
-  // at its birth, or later for those that were in the catalog before the founding (6.2).
-  if (portrait === undefined || signal.kind === 'death') return { ...state, news };
-  // What already arrived about this model for the same hour, while nobody knew who it was.
-  const earlier = Object.values(state.news).filter((item) => item.subjectId === signal.subjectId && item.applyAt === applyAt && item.signalId !== signal.id && item.kind !== 'rumor');
-  if (earlier.some((item) => item.kind === 'death')) return { ...state, news };
-  const attention = [...earlier.map((item) => ({ hourId: applyAt, loudness: item.heard })), { hourId: applyAt, loudness: heard }];
-  return { ...state, news, candidates: { ...state.candidates, [signal.subjectId]: { portrait, portraitHour: applyAt, attention } } };
+  const candidates = known === undefined ? heardOfNewcomer(state, event, heard, portrait) : heardOfCandidate(state, known, event, heard, portrait);
+  return { ...state, news, candidates };
 }
 
 function performAction(state: VillageState, event: NewEventOf<'action.performed'>): VillageState {
@@ -232,235 +253,235 @@ function performAction(state: VillageState, event: NewEventOf<'action.performed'
   return applyEffects(state, event.payload.effects, true, moved);
 }
 
-function reduce(state: VillageState, event: NewEvent): VillageState {
-  switch (event.type) {
-    // ---- Intake -----------------------------------------------------------------------------
-    case 'signal.received':
-      return receiveSignal(state, event);
-    case 'registry.admitted': {
-      const { citizenId } = event.payload;
-      const admitted = { ...state, candidates: without(state.candidates, citizenId) };
-      if (!(citizenId in state.citizens)) return admitted;
-      return withCitizen(admitted, citizenId, (citizen) => ({ ...citizen, residence: 'town' }));
-    }
-    case 'registry.moved_to_outskirts':
-      return withCitizen(state, event.payload.citizenId, (citizen) => ({
-        ...citizen,
-        residence: 'outskirts',
-        job: null,
-        workplaceId: null,
-        workSpotId: null,
-        position: null,
-      }));
-    case 'feature.unmapped': {
-      const { citizenId, keyword } = event.payload;
-      if (citizenId === null) return state;
-      return withCitizen(state, citizenId, (citizen) => ({ ...citizen, unmappedCapabilities: insertSorted(citizen.unmappedCapabilities, keyword) }));
-    }
-    case 'identity.unclassified':
-      return state;
+/** How the fold applies one type of event. */
+type Reducer<T extends EventType> = (state: VillageState, event: NewEventOf<T>) => VillageState;
 
-    // ---- Citizens ---------------------------------------------------------------------------
-    case 'citizen.arrived':
-    case 'citizen.heir_born': {
-      const { citizen } = event.payload;
-      if (citizen.id in state.citizens) throw new SimulationError(`citizen "${citizen.id}" arrived twice`);
-      return { ...state, citizens: { ...state.citizens, [citizen.id]: citizen } };
-    }
-    case 'citizen.updated': {
-      const { citizenId, displayName, priceLevel, capabilities } = event.payload;
-      return withCitizen(state, citizenId, (citizen) => ({
-        ...citizen,
-        displayName,
-        priceLevel,
-        capabilities,
-        unmappedCapabilities: citizen.unmappedCapabilities.filter((capability) => capabilities.includes(capability)),
-      }));
-    }
-    case 'citizen.ability_gained': {
-      const { citizenId, faculty, level, capability } = event.payload;
-      return withCitizen(state, citizenId, (citizen) => ({
-        ...citizen,
-        abilities: { ...citizen.abilities, [faculty]: level },
-        unmappedCapabilities: citizen.unmappedCapabilities.filter((entry) => entry !== capability),
-      }));
-    }
-    case 'citizen.ability_lost': {
-      const { citizenId, faculty, level } = event.payload;
-      return withCitizen(state, citizenId, (citizen) => {
-        const abilities = Object.fromEntries(Object.entries(citizen.abilities).filter(([held]) => held !== faculty)) as Citizen['abilities'];
-        if (level > 0) abilities[faculty] = level;
-        return { ...citizen, abilities };
-      });
-    }
-    case 'citizen.standing_changed': {
-      const { citizenId, skill, wealth, fame, reason } = event.payload;
-      return withCitizen(state, citizenId, (citizen) => {
-        const won = reason === 'contest' && (fame > citizen.standing.fame || skill > citizen.standing.skill);
-        return {
-          ...citizen,
-          standing: { skill, wealth, fame },
-          tallies: won ? { ...citizen.tallies, contestsWon: citizen.tallies.contestsWon + 1 } : citizen.tallies,
-        };
-      });
-    }
-    case 'citizen.fell_ill': {
-      const { citizenId, cause, untilHour, retirementDate } = event.payload;
-      return withCitizen(state, citizenId, (citizen) => ({
-        ...citizen,
-        status: 'ill',
-        illness: { cause, sinceHour: event.hourId, untilHour, retirementDate },
-      }));
-    }
-    case 'citizen.recovered':
-      return withCitizen(state, event.payload.citizenId, (citizen) => ({ ...citizen, status: 'alive', illness: null }));
-    case 'citizen.died': {
-      const { citizenId } = event.payload;
-      const buried = withCitizen(state, citizenId, (citizen) => ({
-        ...citizen,
-        status: 'dead',
-        diedHour: event.hourId,
-        illness: null,
-        job: null,
-        workplaceId: null,
-        workSpotId: null,
-        position: null,
-      }));
-      const dead = need(buried.citizens[citizenId], `citizen "${citizenId}"`);
-      return {
-        ...buried,
-        mayorId: buried.mayorId === citizenId ? null : buried.mayorId,
-        graveyard: [
-          ...buried.graveyard,
-          { citizenId, name: dead.displayName, houseId: dead.houseId, bornHour: dead.bornHour, diedHour: event.hourId },
-        ],
-      };
-    }
-    case 'citizen.job_changed': {
-      const { citizenId, job, workplaceId, workSpotId } = event.payload;
-      return withCitizen(state, citizenId, (citizen) => ({ ...citizen, job, workplaceId, workSpotId }));
-    }
-    case 'citizen.ambition_set':
-      return withCitizen(state, event.payload.citizenId, (citizen) => ({ ...citizen, ambition: event.payload.ambition }));
+/** Events that are kept in the log but change nothing in the state. */
+const unchanged = (state: VillageState): VillageState => state;
 
-    // ---- Houses and places ------------------------------------------------------------------
-    case 'house.founded':
-      return { ...state, houses: { ...state.houses, [event.payload.house.id]: event.payload.house } };
-    case 'house.standing_changed': {
-      const { houseId, standing, wealth, relations } = event.payload;
-      const house = need(state.houses[houseId], `house "${houseId}" named by an event`);
-      const merged = { ...house.relations };
-      for (const relation of relations) merged[relation.houseId] = relation.affinity;
-      return { ...state, houses: { ...state.houses, [houseId]: { ...house, standing, wealth, relations: merged } } };
-    }
-    case 'place.construction_advanced':
-      return { ...state, places: { ...state.places, [event.payload.place.id]: event.payload.place } };
-    case 'place.state_changed': {
-      const place = need(state.places[event.payload.placeId], `place "${event.payload.placeId}" named by an event`);
-      return { ...state, places: { ...state.places, [place.id]: { ...place, state: event.payload.state } } };
-    }
+function addCitizen(state: VillageState, event: NewEventOf<'citizen.arrived' | 'citizen.heir_born'>): VillageState {
+  const { citizen } = event.payload;
+  if (citizen.id in state.citizens) throw new SimulationError(`citizen "${citizen.id}" arrived twice`);
+  return { ...state, citizens: { ...state.citizens, [citizen.id]: citizen } };
+}
 
-    // ---- Daily life -------------------------------------------------------------------------
-    case 'action.performed':
-      return performAction(state, event);
-    case 'mood.changed': {
-      const { citizenId, dominant, emotions } = event.payload;
-      return withCitizen(state, citizenId, (citizen) => ({ ...citizen, shownMood: { dominant, emotions } }));
-    }
-    case 'relationship.changed': {
-      const { fromId, toId, label } = event.payload;
-      return withCitizen(state, fromId, (citizen) => {
-        const relationship = need(citizen.relationships[toId], `relationship of "${fromId}" with "${toId}"`);
-        return { ...citizen, relationships: { ...citizen.relationships, [toId]: { ...relationship, label } } };
-      });
-    }
-    case 'memory.formed': {
-      const { citizenId, memory, effects } = event.payload;
-      const citizen = need(state.citizens[citizenId], `citizen "${citizenId}" named by an event`);
-      if (citizen.memories.length >= BOUNDS.memories) throw new SimulationError(`citizen "${citizenId}" has no room for another memory`);
-      return applyEffects(state, effects, false, { ...citizen, memories: [...citizen.memories, memory] });
-    }
-    case 'memory.merged': {
-      const { citizenId, removedIds, summary } = event.payload;
-      return withCitizen(state, citizenId, (citizen) => ({
-        ...citizen,
-        memories: [...citizen.memories.filter((memory) => !removedIds.includes(memory.id)), summary],
-      }));
-    }
-    case 'gossip.spread': {
-      let spread = state;
-      for (const listenerId of event.payload.toIds) {
-        spread = withCitizen(spread, listenerId, (citizen) => ({ ...citizen, knowledge: insertSorted(citizen.knowledge, event.payload.signalId) }));
-      }
-      return spread;
-    }
+function buryCitizen(state: VillageState, event: NewEventOf<'citizen.died'>): VillageState {
+  const { citizenId } = event.payload;
+  const buried = withCitizen(state, citizenId, (citizen) => ({
+    ...citizen,
+    status: 'dead',
+    diedHour: event.hourId,
+    illness: null,
+    job: null,
+    workplaceId: null,
+    workSpotId: null,
+    position: null,
+  }));
+  const dead = need(buried.citizens[citizenId], `citizen "${citizenId}"`);
+  return {
+    ...buried,
+    mayorId: buried.mayorId === citizenId ? null : buried.mayorId,
+    graveyard: [...buried.graveyard, { citizenId, name: dead.displayName, houseId: dead.houseId, bornHour: dead.bornHour, diedHour: event.hourId }],
+  };
+}
 
-    // ---- Story ------------------------------------------------------------------------------
-    case 'rumor.started':
-      return { ...state, rumors: { ...state.rumors, [event.payload.rumor.id]: event.payload.rumor } };
-    case 'rumor.resolved':
-      return applyEffects({ ...state, rumors: without(state.rumors, event.payload.rumorId) }, event.payload.effects, false);
-    case 'rumor.faded':
-      return { ...state, rumors: without(state.rumors, event.payload.rumorId) };
-    case 'storyline.opened':
-      return { ...state, storylines: { ...state.storylines, [event.payload.storyline.id]: event.payload.storyline } };
-    case 'storyline.advanced': {
-      const { storylineId, stage, tension, dueHour } = event.payload;
-      const storyline = need(state.storylines[storylineId], `storyline "${storylineId}" named by an event`);
-      const advanced: Storyline = {
-        ...storyline,
-        stage,
-        tension,
-        dueHour,
-        stageHour: stage === storyline.stage ? storyline.stageHour : event.hourId,
-        tensionGainHour: tension > storyline.tension ? event.hourId : storyline.tensionGainHour,
-      };
-      return { ...state, storylines: { ...state.storylines, [storylineId]: advanced } };
-    }
-    case 'storyline.closed':
-      return { ...state, storylines: without(state.storylines, event.payload.storylineId) };
-    case 'election.called': {
-      const { electionId, candidateIds, decidesAt } = event.payload;
-      return {
-        ...state,
-        election: { id: electionId, candidateIds, calledHour: event.hourId, decidesAt },
-        lastElectionDay: state.clock.day,
-      };
-    }
-    case 'election.decided':
-      return { ...state, mayorId: event.payload.winnerId, election: null };
+function formMemory(state: VillageState, event: NewEventOf<'memory.formed'>): VillageState {
+  const { citizenId, memory, effects } = event.payload;
+  const citizen = need(state.citizens[citizenId], `citizen "${citizenId}" named by an event`);
+  if (citizen.memories.length >= BOUNDS.memories) throw new SimulationError(`citizen "${citizenId}" has no room for another memory`);
+  return applyEffects(state, effects, false, { ...citizen, memories: [...citizen.memories, memory] });
+}
 
-    // ---- World ------------------------------------------------------------------------------
-    case 'calendar.day_started':
-      return startDay(state, event);
-    case 'calendar.event_started': {
-      const { eventId, kind, placeId, subjectIds, endsAt } = event.payload;
-      const started = { id: eventId, kind, placeId, subjectIds, startedHour: event.hourId, endsAt };
-      return { ...state, calendarEvents: { ...state.calendarEvents, [eventId]: started } };
-    }
-    case 'calendar.event_ended':
-      return { ...state, calendarEvents: without(state.calendarEvents, event.payload.eventId) };
-    case 'weather.changed':
-      return { ...state, weather: event.payload.weather };
-    case 'town.mood_changed':
-      return { ...state, townMood: event.payload.mood };
-    case 'world.time_skipped':
-      // Everyone is taken to be at home. The engine reads a missing position as "in bed".
-      return mapCitizens(state, (citizen) => (isInTown(citizen) ? { ...citizen, position: null } : citizen));
+function advanceStoryline(state: VillageState, event: NewEventOf<'storyline.advanced'>): VillageState {
+  const { storylineId, stage, tension, dueHour } = event.payload;
+  const storyline = need(state.storylines[storylineId], `storyline "${storylineId}" named by an event`);
+  const advanced: Storyline = {
+    ...storyline,
+    stage,
+    tension,
+    dueHour,
+    stageHour: stage === storyline.stage ? storyline.stageHour : event.hourId,
+    tensionGainHour: tension > storyline.tension ? event.hourId : storyline.tensionGainHour,
+  };
+  return { ...state, storylines: { ...state.storylines, [storylineId]: advanced } };
+}
 
-    // ---- Telling and moderation -------------------------------------------------------------
-    case 'scene.narrated': {
-      const counts = { ...state.narratedPairsToday };
-      const ids = event.payload.participantIds;
-      ids.forEach((first, index) => {
-        for (const second of ids.slice(index + 1)) counts[pairKey(first, second)] = (counts[pairKey(first, second)] ?? 0) + 1;
-      });
-      return { ...state, narratedPairsToday: counts };
-    }
-    case 'episode.closed':
-    case 'moderation.redacted':
-      return state;
+function spreadGossip(state: VillageState, event: NewEventOf<'gossip.spread'>): VillageState {
+  let spread = state;
+  for (const listenerId of event.payload.toIds) {
+    spread = withCitizen(spread, listenerId, (citizen) => ({ ...citizen, knowledge: insertSorted(citizen.knowledge, event.payload.signalId) }));
   }
+  return spread;
+}
+
+function countNarratedPairs(state: VillageState, event: NewEventOf<'scene.narrated'>): VillageState {
+  const counts = { ...state.narratedPairsToday };
+  const ids = event.payload.participantIds;
+  ids.forEach((first, index) => {
+    for (const second of ids.slice(index + 1)) counts[pairKey(first, second)] = (counts[pairKey(first, second)] ?? 0) + 1;
+  });
+  return { ...state, narratedPairsToday: counts };
+}
+
+/** How the fold applies each of the event types: exhaustive by type, so a new type cannot be forgotten. */
+const REDUCERS: { [T in EventType]: Reducer<T> } = {
+  // ---- Intake -----------------------------------------------------------------------------
+  'signal.received': receiveSignal,
+  'registry.admitted': (state, event) => {
+    const { citizenId } = event.payload;
+    const admitted = { ...state, candidates: without(state.candidates, citizenId) };
+    if (!(citizenId in state.citizens)) return admitted;
+    return withCitizen(admitted, citizenId, (citizen) => ({ ...citizen, residence: 'town' }));
+  },
+  'registry.moved_to_outskirts': (state, event) =>
+    withCitizen(state, event.payload.citizenId, (citizen) => ({
+      ...citizen,
+      residence: 'outskirts',
+      job: null,
+      workplaceId: null,
+      workSpotId: null,
+      position: null,
+    })),
+  'feature.unmapped': (state, event) => {
+    const { citizenId, keyword } = event.payload;
+    if (citizenId === null) return state;
+    return withCitizen(state, citizenId, (citizen) => ({ ...citizen, unmappedCapabilities: insertSorted(citizen.unmappedCapabilities, keyword) }));
+  },
+  'identity.unclassified': unchanged,
+
+  // ---- Citizens ---------------------------------------------------------------------------
+  'citizen.arrived': addCitizen,
+  'citizen.heir_born': addCitizen,
+  'citizen.updated': (state, event) => {
+    const { citizenId, displayName, priceLevel, capabilities } = event.payload;
+    return withCitizen(state, citizenId, (citizen) => ({
+      ...citizen,
+      displayName,
+      priceLevel,
+      capabilities,
+      unmappedCapabilities: citizen.unmappedCapabilities.filter((capability) => capabilities.includes(capability)),
+    }));
+  },
+  'citizen.ability_gained': (state, event) => {
+    const { citizenId, faculty, level, capability } = event.payload;
+    return withCitizen(state, citizenId, (citizen) => ({
+      ...citizen,
+      abilities: { ...citizen.abilities, [faculty]: level },
+      unmappedCapabilities: citizen.unmappedCapabilities.filter((entry) => entry !== capability),
+    }));
+  },
+  'citizen.ability_lost': (state, event) => {
+    const { citizenId, faculty, level } = event.payload;
+    return withCitizen(state, citizenId, (citizen) => {
+      const abilities = Object.fromEntries(Object.entries(citizen.abilities).filter(([held]) => held !== faculty)) as Citizen['abilities'];
+      if (level > 0) abilities[faculty] = level;
+      return { ...citizen, abilities };
+    });
+  },
+  'citizen.standing_changed': (state, event) => {
+    const { citizenId, skill, wealth, fame, reason } = event.payload;
+    return withCitizen(state, citizenId, (citizen) => {
+      const won = reason === 'contest' && (fame > citizen.standing.fame || skill > citizen.standing.skill);
+      return {
+        ...citizen,
+        standing: { skill, wealth, fame },
+        tallies: won ? { ...citizen.tallies, contestsWon: citizen.tallies.contestsWon + 1 } : citizen.tallies,
+      };
+    });
+  },
+  'citizen.fell_ill': (state, event) => {
+    const { citizenId, cause, untilHour, retirementDate } = event.payload;
+    return withCitizen(state, citizenId, (citizen) => ({
+      ...citizen,
+      status: 'ill',
+      illness: { cause, sinceHour: event.hourId, untilHour, retirementDate },
+    }));
+  },
+  'citizen.recovered': (state, event) => withCitizen(state, event.payload.citizenId, (citizen) => ({ ...citizen, status: 'alive', illness: null })),
+  'citizen.died': buryCitizen,
+  'citizen.job_changed': (state, event) => {
+    const { citizenId, job, workplaceId, workSpotId } = event.payload;
+    return withCitizen(state, citizenId, (citizen) => ({ ...citizen, job, workplaceId, workSpotId }));
+  },
+  'citizen.ambition_set': (state, event) => withCitizen(state, event.payload.citizenId, (citizen) => ({ ...citizen, ambition: event.payload.ambition })),
+
+  // ---- Houses and places ------------------------------------------------------------------
+  'house.founded': (state, event) => ({ ...state, houses: { ...state.houses, [event.payload.house.id]: event.payload.house } }),
+  'house.standing_changed': (state, event) => {
+    const { houseId, standing, wealth, relations } = event.payload;
+    const house = need(state.houses[houseId], `house "${houseId}" named by an event`);
+    const merged = { ...house.relations };
+    for (const relation of relations) merged[relation.houseId] = relation.affinity;
+    return { ...state, houses: { ...state.houses, [houseId]: { ...house, standing, wealth, relations: merged } } };
+  },
+  'place.construction_advanced': (state, event) => ({ ...state, places: { ...state.places, [event.payload.place.id]: event.payload.place } }),
+  'place.state_changed': (state, event) => {
+    const place = need(state.places[event.payload.placeId], `place "${event.payload.placeId}" named by an event`);
+    return { ...state, places: { ...state.places, [place.id]: { ...place, state: event.payload.state } } };
+  },
+
+  // ---- Daily life -------------------------------------------------------------------------
+  'action.performed': performAction,
+  'mood.changed': (state, event) => {
+    const { citizenId, dominant, emotions } = event.payload;
+    return withCitizen(state, citizenId, (citizen) => ({ ...citizen, shownMood: { dominant, emotions } }));
+  },
+  'relationship.changed': (state, event) => {
+    const { fromId, toId, label } = event.payload;
+    return withCitizen(state, fromId, (citizen) => {
+      const relationship = need(citizen.relationships[toId], `relationship of "${fromId}" with "${toId}"`);
+      return { ...citizen, relationships: { ...citizen.relationships, [toId]: { ...relationship, label } } };
+    });
+  },
+  'memory.formed': formMemory,
+  'memory.merged': (state, event) => {
+    const { citizenId, removedIds, summary } = event.payload;
+    return withCitizen(state, citizenId, (citizen) => ({
+      ...citizen,
+      memories: [...citizen.memories.filter((memory) => !removedIds.includes(memory.id)), summary],
+    }));
+  },
+  'gossip.spread': spreadGossip,
+
+  // ---- Story ------------------------------------------------------------------------------
+  'rumor.started': (state, event) => ({ ...state, rumors: { ...state.rumors, [event.payload.rumor.id]: event.payload.rumor } }),
+  'rumor.resolved': (state, event) => applyEffects({ ...state, rumors: without(state.rumors, event.payload.rumorId) }, event.payload.effects, false),
+  'rumor.faded': (state, event) => ({ ...state, rumors: without(state.rumors, event.payload.rumorId) }),
+  'storyline.opened': (state, event) => ({ ...state, storylines: { ...state.storylines, [event.payload.storyline.id]: event.payload.storyline } }),
+  'storyline.advanced': advanceStoryline,
+  'storyline.closed': (state, event) => ({ ...state, storylines: without(state.storylines, event.payload.storylineId) }),
+  'election.called': (state, event) => {
+    const { electionId, candidateIds, decidesAt } = event.payload;
+    return {
+      ...state,
+      election: { id: electionId, candidateIds, calledHour: event.hourId, decidesAt },
+      lastElectionDay: state.clock.day,
+    };
+  },
+  'election.decided': (state, event) => ({ ...state, mayorId: event.payload.winnerId, election: null }),
+
+  // ---- World ------------------------------------------------------------------------------
+  'calendar.day_started': startDay,
+  'calendar.event_started': (state, event) => {
+    const { eventId, kind, placeId, subjectIds, endsAt } = event.payload;
+    const started = { id: eventId, kind, placeId, subjectIds, startedHour: event.hourId, endsAt };
+    return { ...state, calendarEvents: { ...state.calendarEvents, [eventId]: started } };
+  },
+  'calendar.event_ended': (state, event) => ({ ...state, calendarEvents: without(state.calendarEvents, event.payload.eventId) }),
+  'weather.changed': (state, event) => ({ ...state, weather: event.payload.weather }),
+  'town.mood_changed': (state, event) => ({ ...state, townMood: event.payload.mood }),
+  // Everyone is taken to be at home. The engine reads a missing position as "in bed".
+  'world.time_skipped': (state) => mapCitizens(state, (citizen) => (isInTown(citizen) ? { ...citizen, position: null } : citizen)),
+
+  // ---- Telling and moderation -------------------------------------------------------------
+  'scene.narrated': countNarratedPairs,
+  'episode.closed': unchanged,
+  'moderation.redacted': unchanged,
+};
+
+function reduce<T extends EventType>(state: VillageState, event: NewEventOf<T>): VillageState {
+  const reducer: Reducer<T> = REDUCERS[event.type];
+  return reducer(state, event);
 }
 
 /** The fold: applies one event to a state. Exhaustive over the 43 event types. Never changes its input. */

@@ -16,11 +16,71 @@ export function entryScripts(html: string): string[] {
   return [...new Set(found.map((match) => match[1] ?? ''))];
 }
 
+/** The white space of a JavaScript pattern's `\s`: the same characters `trim` takes away. */
+const isSpace = (character: string): boolean => character !== '' && character.trim() === '';
+
+/** Whether a statement can begin at `at`: at the start of the code, or after `;`, `}` or white space. */
+const startsStatement = (code: string, at: number): boolean => at === 0 || code[at - 1] === ';' || code[at - 1] === '}' || isSpace(code[at - 1] ?? '');
+
+/** `import` is followed by its clause: names, braces, commas, stars and white space, all of it. */
+const IMPORT_CLAUSE = /[\w$*{},\s]*/y;
+/** `export` is followed by `*` or `{ names }`, then `from`. */
+const EXPORT_CLAUSE = /\s*(?:\*|\{[^}]*\})\s*from\s*/y;
+/** A module specifier in quotes. */
+const SPECIFIER = /["']([^"']+)["']/y;
+
+/** The text a sticky pattern matches at `at`, or null. */
+function stickyMatch(pattern: RegExp, code: string, at: number): RegExpExecArray | null {
+  pattern.lastIndex = at;
+  return pattern.exec(code);
+}
+
+/**
+ * An import clause stands before a specifier when it is only white space (`import "x"`), or when
+ * it ends with `from` and white space, with something before the `from` (`import{a}from"x"`).
+ */
+function clauseLeadsToSpecifier(clause: string): boolean {
+  const trimmed = clause.trimEnd();
+  return trimmed === '' || (trimmed.length > 'from'.length && trimmed.endsWith('from'));
+}
+
+/** Where the specifier of the statement whose keyword ends at `at` starts, or null when it is not a static import or re-export. */
+const SPECIFIER_AT: Record<'import' | 'export', (code: string, at: number) => number | null> = {
+  import: (code, at) => {
+    const clause = stickyMatch(IMPORT_CLAUSE, code, at)?.[0] ?? '';
+    return clauseLeadsToSpecifier(clause) ? at + clause.length : null;
+  },
+  export: (code, at) => {
+    const clause = stickyMatch(EXPORT_CLAUSE, code, at);
+    return clause === null ? null : at + clause[0].length;
+  },
+};
+
+/**
+ * The specifiers of every `keyword` statement, in order. The code is read from left to right; a
+ * statement found is skipped whole, and the next one must begin after it.
+ */
+function specifiersOf(code: string, keyword: 'import' | 'export'): string[] {
+  const found: string[] = [];
+  let after = 0;
+  let at = code.indexOf(keyword);
+  while (at !== -1) {
+    // The character before the keyword must not belong to the statement found last.
+    const begins = (at === 0 || at > after) && startsStatement(code, at);
+    const specifierAt = begins ? SPECIFIER_AT[keyword](code, at + keyword.length) : null;
+    const specifier = specifierAt === null ? null : stickyMatch(SPECIFIER, code, specifierAt);
+    if (specifier !== null) {
+      found.push(specifier[1] ?? '');
+      after = specifier.index + specifier[0].length;
+    }
+    at = code.indexOf(keyword, specifier === null ? at + 1 : after);
+  }
+  return found;
+}
+
 /** What a built script imports statically. A dynamic `import()` is not loaded at first, and is not followed. */
 export function staticImports(code: string): string[] {
-  // It reads the viewer's own built files, never text from outside, so backtracking cannot be forced on it.
-  const found = [...code.matchAll(/(?:^|[;}\s])import\s*(?:[\w$*{},\s]+?\s*from\s*)?["']([^"']+)["']/g), ...code.matchAll(/(?:^|[;}\s])export\s*(?:\*|\{[^}]*\})\s*from\s*["']([^"']+)["']/g)]; // NOSONAR
-  return [...new Set(found.map((match) => match[1] ?? ''))];
+  return [...new Set([...specifiersOf(code, 'import'), ...specifiersOf(code, 'export')])];
 }
 
 /** Every script loaded at first by a page, with its size compressed. */

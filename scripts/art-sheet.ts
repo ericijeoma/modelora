@@ -4,6 +4,7 @@
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
+import { eachInOrder } from '@modelora/utilities';
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
 
@@ -22,13 +23,14 @@ const port = typeof address === 'object' && address !== null ? address.port : 0;
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
-  for (const group of groups) {
+  // One sheet after another, in the one page: each is opened, drawn and photographed before the next.
+  await eachInOrder(groups, async (group) => {
     await page.goto(`http://127.0.0.1:${String(port)}/art-sheet.html?group=${group}`);
     await page.waitForSelector('body[data-done="true"]', { timeout: 60_000 });
     const path = join(OUT, `${group}.png`);
     await page.screenshot({ path, fullPage: true });
     process.stdout.write(`viewer:art: ${path}\n`);
-  }
+  });
 } finally {
   await browser.close();
   await vite.close();

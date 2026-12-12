@@ -4,7 +4,7 @@ import { foundedVillage, sampleHash, sampleSignal, receive, shippedRules } from 
 import { describe, expect, it } from 'vitest';
 
 import { buildScenes, sceneFor, sceneScore } from './scenes.ts';
-import { pairKey } from './support.ts';
+import { compareText, pairKey } from './support.ts';
 import { Tick } from './tick.ts';
 
 const rules = shippedRules();
@@ -170,7 +170,7 @@ describe('the brief of a scene (8.4)', () => {
     const loud = sceneFor(tick, { ...talk, participantIds: [BARD, PAINTER], loudness: 4, causes: ['d'.repeat(16)] });
     const level = sceneFor(tick, { ...talk, participantIds: [BUILDER, CLERK], atMinute: 30 });
     const built = buildScenes(tick);
-    expect(built.map((scene) => scene.brief.sceneKey)).toEqual([loud.sceneKey, ...[quiet.sceneKey, level.sceneKey].sort()]);
+    expect(built.map((scene) => scene.brief.sceneKey)).toEqual([loud.sceneKey, ...[quiet.sceneKey, level.sceneKey].sort(compareText)]);
     expect(built[0]).toMatchObject({ score: 12, loudness: 4, placeId: 'market', atMinute: 10, participantIds: [PAINTER, BARD], causes: ['d'.repeat(16)] });
   });
 });

@@ -2,6 +2,7 @@
 import { EMBLEMS, EMOTIONS, PLACE_STATES, PLACE_TYPES, VERBS } from '@modelora/contracts/published';
 import { describe, expect, it } from 'vitest';
 
+import { compareText } from '../order.ts';
 import { COLOURS, EYE_WHITE, HOUSE_COLOURS } from '../theme/tokens.ts';
 import { BODY_VARIANTS, EXTRA_KEYS, FURNITURE, FX_KEYS, PROP_KEYS, ROOM_TYPES, TILE_KEYS, TILE_VARIANTS, allArtKeys, buildingKey, characterKey, emblemKey, iconKey, tileKey } from './keys.ts';
 import { GENERATORS, UnknownArtKeyError, artCacheKey, resolveArt } from './manifest.ts';
@@ -117,7 +118,7 @@ describe('the art manifest (S7.9, 10.2)', () => {
 
   it('refuses a key of a family it does not know', () => {
     for (const key of ['dragon.red', '', 'Tile.grass', 'sound.bell']) expect(() => resolveArt(key)).toThrow(UnknownArtKeyError);
-    expect(Object.keys(GENERATORS).sort()).toEqual(['building', 'char', 'emblem', 'folk', 'furn', 'fx', 'icon', 'portrait', 'prop', 'tile']);
+    expect(Object.keys(GENERATORS).toSorted(compareText)).toEqual(['building', 'char', 'emblem', 'folk', 'furn', 'fx', 'icon', 'portrait', 'prop', 'tile']);
   });
 
   it('tells made pictures apart by key and by what they were drawn with', () => {

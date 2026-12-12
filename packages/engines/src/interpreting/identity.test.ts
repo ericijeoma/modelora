@@ -4,10 +4,10 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { IDENTITY_CATEGORIES, IdentityExpectationsSchema, IdentitySchema } from '@modelora/contracts';
 import type { CatalogEntry, IdentityCategory, RegistryEntity } from '@modelora/contracts';
 import { FakeModel, FakeRegistry, readRepoJson, repoPath, rulesWith, sampleCatalogEntry, sampleRegistryEntity, savedCatalog, shippedRules } from '@modelora/testkit';
-import { ManualClock } from '@modelora/utilities';
+import { ManualClock, compareText, eachInOrder } from '@modelora/utilities';
 import { describe, expect, it } from 'vitest';
 
-import { canonicalFirst, capabilitiesOf, citizenIdOf, classifyId, compareGenerations, familyOfLine, lineIdOf, parseCatalogId, portraitOf, realNameOf, priceLevelOf, slugify, viewOf } from './identity.ts';
+import { canonicalFirst, capabilitiesOf, citizenIdOf, classifyId, compareGenerations, familyOfLine, isAtOrBelowFloor, lineIdOf, parseCatalogId, portraitOf, realNameOf, priceLevelOf, slugify, viewOf } from './identity.ts';
 import { createInterpretingEngine } from './index.ts';
 
 const rules = shippedRules();
@@ -47,7 +47,7 @@ describe('the identity classifier (S4.22)', () => {
   });
 
   it('covers every category in the labelled set', () => {
-    expect([...new Set(expectations.entries.map((entry) => entry.category))].sort()).toEqual([...IDENTITY_CATEGORIES].sort());
+    expect([...new Set(expectations.entries.map((entry) => entry.category))].sort(compareText)).toEqual([...IDENTITY_CATEGORIES].sort(compareText));
   });
 });
 
@@ -209,7 +209,7 @@ describe('the situations of Section 6.2', () => {
 
   it('reads the registry into what the classifier needs', () => {
     expect([...registry.houses]).toEqual(['anthropic']);
-    expect([...registry.models].sort()).toEqual(['anthropic.claude-opus.4-5', 'anthropic.claude-opus.4-8']);
+    expect([...registry.models].sort(compareText)).toEqual(['anthropic.claude-opus.4-5', 'anthropic.claude-opus.4-8']);
     expect(registry.generationsOfLine.get('anthropic.claude-opus')).toEqual(['4.5', '4.8']);
     expect([...(registry.familiesOfHouse.get('anthropic') ?? [])]).toEqual(['claude']);
   });
@@ -291,6 +291,20 @@ describe('portraits', () => {
     expect(priceLevelOf(Math.sqrt(0.05 * 100), scale)).toBe(50);
     expect(priceLevelOf(15, scale)).toBe(75);
     expect(priceLevelOf(Number.NaN, scale)).toBe(0);
+    // A floor that is not a number gives 0 too, whatever the price.
+    expect(priceLevelOf(15, { ...scale, floorPrice: Number.NaN })).toBe(0);
+    expect(priceLevelOf(Number.NaN, { ...scale, floorPrice: Number.NaN })).toBe(0);
+  });
+
+  it('call a price at or below the floor exactly when it is not above it, NaN on either side included', () => {
+    const values = [Number.NaN, Number.NEGATIVE_INFINITY, -1, -0, 0, 0.05, 0.0500001, 1, 100, Number.POSITIVE_INFINITY];
+    for (const price of values) {
+      for (const floor of values) expect(isAtOrBelowFloor(price, floor), `${String(price)} against ${String(floor)}`).toBe(!(price > floor));
+    }
+    expect(isAtOrBelowFloor(Number.NaN, 0.05)).toBe(true);
+    expect(isAtOrBelowFloor(15, Number.NaN)).toBe(true);
+    expect(isAtOrBelowFloor(0.05, 0.05)).toBe(true);
+    expect(isAtOrBelowFloor(0.06, 0.05)).toBe(false);
   });
 
   it('normalise capability keys, with context length as a capability', () => {
@@ -372,18 +386,18 @@ describe('the backtest (S4.24)', () => {
 
     const kinds: Record<string, number> = {};
     let holds = 0;
-    for (let step = 1; step <= 26; step += 1) {
-      const entries = asOf(yearAgo + step * 14 * 24 * 60 * 60);
-      for (let repeat = 0; repeat < 4; repeat += 1) {
-        const result = await observe(entries);
-        if (result.hold !== null) {
-          holds += 1;
-          // The owner looks at the hold and releases it: the next observation is applied.
-          await registry.resolveHold(result.hold.id, 'released', result.hold.openedHour);
-        }
-        for (const signal of result.signals) kinds[signal.kind] = (kinds[signal.kind] ?? 0) + 1;
+    const fortnights = Array.from({ length: 26 }, (_, index) => asOf(yearAgo + (index + 1) * 14 * 24 * 60 * 60));
+    const looks = fortnights.flatMap((entries) => [entries, entries, entries, entries]);
+    // One after another: each observation is diffed against what the one before left in the registry.
+    await eachInOrder(looks, async (entries) => {
+      const result = await observe(entries);
+      if (result.hold !== null) {
+        holds += 1;
+        // The owner looks at the hold and releases it: the next observation is applied.
+        await registry.resolveHold(result.hold.id, 'released', result.hold.openedHour);
       }
-    }
+      for (const signal of result.signals) kinds[signal.kind] = (kinds[signal.kind] ?? 0) + 1;
+    });
     // A year of real catalog history yields births and heirs, and trips the quarantine when many arrive at once.
     expect((kinds.birth ?? 0) + (kinds.heir_born ?? 0)).toBeGreaterThan(100);
     expect(holds).toBeGreaterThan(0);

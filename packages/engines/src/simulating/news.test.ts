@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import { runCalendar } from './calendar.ts';
 import { feel, gossipToShare, makeRoomForMemory, remember, slots, subjectName, tell } from './news.ts';
+import { compareText } from './support.ts';
 import { Tick } from './tick.ts';
 
 const rules = shippedRules();
@@ -221,8 +222,8 @@ describe('tell (7.5)', () => {
   it('records who learned of a piece of news, and lets each appraise it', () => {
     const tick = tickWith((state) => withCitizen(state, HERO, friendly(50)));
     const told = tell(tick, sampleHash(0x7a), [OTHER, HERO, HERO], { id: null, placeId: 'square' });
-    expect(told).toEqual([OTHER, HERO].sort());
-    expect(payloads(tick, 'gossip.spread')).toEqual([{ signalId: sampleHash(0x7a), fromId: null, toIds: [OTHER, HERO].sort(), placeId: 'square' }]);
+    expect(told).toEqual([OTHER, HERO].sort(compareText));
+    expect(payloads(tick, 'gossip.spread')).toEqual([{ signalId: sampleHash(0x7a), fromId: null, toIds: [OTHER, HERO].sort(compareText), placeId: 'square' }]);
     const spread = tick.events.find((event) => event.type === 'gossip.spread');
     // The spread cites the arrival of the signal; each memory cites the spread.
     expect(spread?.causes).toEqual([sampleHash(0x7b)]);
@@ -271,7 +272,7 @@ describe('what a speaker passes on (7.5)', () => {
     item({ signalId: 'older', loudness: 5, applyAt: '2026-12-11T05' }),
     item({ signalId: 'slur', loudness: 1, kind: 'criticism', valence: -0.5, subjectId: OTHER, houseId: 'riverhall', applyAt: '2026-12-11T04' }),
   ];
-  const all = news.map((entry) => entry.signalId).sort();
+  const all = news.map((entry) => entry.signalId).sort(compareText);
   const shared = (tick: Tick): string[] => gossipToShare(tick, HERO, FRIEND).map((entry) => entry.signalId);
 
   it('tells up to two things the listener has not heard: the loudest, then the newest', () => {

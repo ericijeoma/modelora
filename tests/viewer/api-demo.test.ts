@@ -75,11 +75,13 @@ describe('the viewer API on the demo village (S7.4, 9.4)', () => {
 
   it('GET /hours/{hourId}: immutable under its rev, every hour of the village', async () => {
     const day = PublishedDaySchema.parse((await get('/days/2026-12-09')).body);
-    for (const entry of day.hours) {
-      const answer = await get(`/hours/${entry.hourId}?rev=${String(entry.rev)}`);
+    // The API only reads, so the hours are asked for at the same time.
+    const answers = await Promise.all(day.hours.map((entry) => get(`/hours/${entry.hourId}?rev=${String(entry.rev)}`)));
+    for (const [index, answer] of answers.entries()) {
+      const entry = day.hours[index];
       expect([answer.status, answer.cache]).toEqual([200, forever]);
       const hour = PublishedHourSchema.parse(answer.body);
-      expect([hour.hourId, hour.rev]).toEqual([entry.hourId, entry.rev]);
+      expect([hour.hourId, hour.rev]).toEqual([entry?.hourId, entry?.rev]);
     }
     expect((await get(`/hours/${manifest.latestHour ?? ''}`)).cache).toBe(cdn(60));
   });
@@ -94,10 +96,11 @@ describe('the viewer API on the demo village (S7.4, 9.4)', () => {
 
   it('GET /citizens/{id}: every citizen of the latest state', async () => {
     const state = PublishedStateSchema.parse((await get(`/states/${manifest.latestHour ?? ''}`)).body);
-    for (const citizen of state.citizens) {
-      const answer = await get(`/citizens/${encodeURIComponent(citizen.id)}`);
-      expect([answer.status, answer.cache], citizen.id).toEqual([200, cdn(300)]);
-      expect(PublishedCitizenProfileSchema.parse(answer.body).id).toBe(citizen.id);
+    const answers = await Promise.all(state.citizens.map((citizen) => get(`/citizens/${encodeURIComponent(citizen.id)}`)));
+    for (const [index, answer] of answers.entries()) {
+      const id = state.citizens[index]?.id;
+      expect([answer.status, answer.cache], id).toEqual([200, cdn(300)]);
+      expect(PublishedCitizenProfileSchema.parse(answer.body).id).toBe(id);
     }
   });
 
@@ -111,14 +114,15 @@ describe('the viewer API on the demo village (S7.4, 9.4)', () => {
   });
 
   it('answers 404 for what is not published, and 400 for what is not well formed', async () => {
-    for (const path of ['/hours/2026-12-14T00', '/states/2031-01-01T00', '/days/2026-11-01', '/citizens/nobody.at.all', '/nothing']) {
-      const answer = await get(path);
-      expect(answer.status, path).toBe(404);
+    const missing = ['/hours/2026-12-14T00', '/states/2031-01-01T00', '/days/2026-11-01', '/citizens/nobody.at.all', '/nothing'];
+    const malformed = ['/hours/2026-12-10', '/hours/2026-12-10T12?rev=x', '/states/today', '/days/10-12-2026', '/citizens/NOT%20AN%20ID'];
+    const [notFound, bad] = await Promise.all([Promise.all(missing.map((path) => get(path))), Promise.all(malformed.map((path) => get(path)))]);
+    for (const [index, answer] of notFound.entries()) {
+      expect(answer.status, missing[index]).toBe(404);
       expect(ApiErrorSchema.parse(answer.body).error.code).toBe('not_found');
     }
-    for (const path of ['/hours/2026-12-10', '/hours/2026-12-10T12?rev=x', '/states/today', '/days/10-12-2026', '/citizens/NOT%20AN%20ID']) {
-      const answer = await get(path);
-      expect(answer.status, path).toBe(400);
+    for (const [index, answer] of bad.entries()) {
+      expect(answer.status, malformed[index]).toBe(400);
       expect(ApiErrorSchema.parse(answer.body).error.code).toBe('bad_request');
       expect(answer.cache).toBe('no-store');
     }

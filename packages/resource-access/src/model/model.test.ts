@@ -1,7 +1,7 @@
 // S3.7: the model access against a local stub server, step by step through Section 8.3.
 import { EpisodeReplySchema, InterpretingReplySchema, NarratingReplySchema } from '@modelora/contracts';
 import type { BudgetsConfig, ChatMessage, EpisodeReply, ModelForm, ModelsConfig } from '@modelora/contracts';
-import { InvariantError, ManualClock, createMemoryLogger } from '@modelora/utilities';
+import { compareText, InvariantError, ManualClock, createMemoryLogger } from '@modelora/utilities';
 import { memoryDatabase, startStubServer } from '@modelora/testkit';
 import type { StubReply, StubRequest, StubServer } from '@modelora/testkit';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -208,12 +208,13 @@ describe('HttpModel.complete (S3.7)', () => {
 
   it('budget exceeded makes zero HTTP requests', async () => {
     const { model, requests, database, tablePrefix } = await harness(() => completion(GOOD));
-    for (const modelId of [SMALL, LARGE]) {
-      await database.execute({
+    await database.batch(
+      [SMALL, LARGE].map((modelId) => ({
         sql: `INSERT INTO ${tablePrefix}llm_usage (model_id, date, requests, tokens, fallbacks, last_request_at) VALUES (?, ?, 90, 1000, 0, ?)`,
         args: [modelId, TODAY, '2026-12-22T09:00:00.000Z'],
-      });
-    }
+      })),
+      'write',
+    );
     const outcome = await model.complete('episode', MESSAGES, FORM);
     expect(outcome).toEqual({
       ok: false,
@@ -354,7 +355,7 @@ describe('strictJsonSchema', () => {
       if (node.type === 'object') {
         objects += 1;
         expect(node.additionalProperties).toBe(false);
-        expect([...(node.required as string[])].sort()).toEqual(Object.keys(node.properties as object).sort());
+        expect([...(node.required as string[])].sort(compareText)).toEqual(Object.keys(node.properties as object).sort(compareText));
       }
     });
     expect(objects).toBeGreaterThan(0);
