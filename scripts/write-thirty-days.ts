@@ -10,6 +10,8 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { compareText } from '@modelora/utilities';
+
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'scenarios', 'thirty-days');
 
@@ -126,7 +128,9 @@ let stories = 0;
 /** One headline. Several of one subject in one hour, from different domains, make one louder signal (6.5). */
 function headline(day: number, hour: number, title: string, domain: string, points: number, reading: Reading): void {
   stories += 1;
-  (at(day, hour).headlines ??= []).push({ id: `hackernews:${String(9000 + stories)}`, minute: (stories * 7) % 60, title, domain, points, comments: Math.round(points / 3), reading });
+  const slot = at(day, hour);
+  slot.headlines ??= [];
+  slot.headlines.push({ id: `hackernews:${String(9000 + stories)}`, minute: (stories * 7) % 60, title, domain, points, comments: Math.round(points / 3), reading });
 }
 
 const nameOf = (citizenId: string): string => {
@@ -201,7 +205,7 @@ catalogAt(18, 0).change = [{ id: catalogIdOf('willow'), expirationDate: dateOf(2
 // The oldest model of the catalog is to go: every source carries it.
 coverage(18, 9, 10, 300, (index) => `Willow 1 will be retired next week, the maker confirms, report ${String(index)}`, about(ELDER, 'retirement_announced', -0.9, 'Willow 1 is to be retired within the week.', { effectiveDate: dateOf(24) }));
 // Day 18, 18:00: a catalog glitch. 40 percent of the entries vanish for two observations, then return.
-const listedOnDay18 = [...founders, ARRIVAL_A, ARRIVAL_B, ARRIVAL_C].map((model) => model.id).sort();
+const listedOnDay18 = [...founders, ARRIVAL_A, ARRIVAL_B, ARRIVAL_C].map((model) => model.id).sort(compareText);
 const vanished = listedOnDay18.filter((_id, index) => index % 5 < 2);
 catalogAt(18, 18).missing = vanished;
 catalogAt(18, 19).missing = vanished;

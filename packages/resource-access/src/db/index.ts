@@ -11,12 +11,13 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
-import { ConfigError, ContractError, ExternalError, ModeloraError } from '@modelora/utilities';
+import { compareText, ConfigError, ContractError, ExternalError, ModeloraError } from '@modelora/utilities';
 import { LibsqlError, createClient } from '@libsql/client';
-import type { Client, InStatement, ResultSet, Row, Transaction } from '@libsql/client';
+import type { Client, InStatement, Row, Transaction } from '@libsql/client';
 import type { z } from 'zod';
 
-export type { Client as Database, InStatement, ResultSet, Row, Transaction };
+export type { Client as Database, InStatement, Row, Transaction };
+export type { ResultSet } from '@libsql/client';
 
 /** Where the database is when `TURSO_DATABASE_URL` is unset (3.4). */
 export const LOCAL_DATABASE_URL = 'file:./.data/modelora.db';
@@ -129,7 +130,7 @@ const MIGRATION_FILE = /^(\d{4})_([a-z0-9_]+)\.sql$/;
 
 /** Line endings differ between machines; the checksum must not. */
 function checksumOf(sql: string): string {
-  return createHash('sha256').update(sql.replace(/\r\n/g, '\n')).digest('hex');
+  return createHash('sha256').update(sql.replaceAll('\r\n', '\n')).digest('hex');
 }
 
 /**
@@ -144,7 +145,7 @@ export function readMigrations(directory: string): Migration[] {
     throw new ConfigError('migrations', '(directory)', `cannot be read at ${directory}`, { cause });
   }
   const migrations: Migration[] = [];
-  for (const fileName of names.filter((name) => name.endsWith('.sql')).sort()) {
+  for (const fileName of names.filter((name) => name.endsWith('.sql')).sort(compareText)) {
     const match = MIGRATION_FILE.exec(fileName);
     if (match === null) throw new ConfigError(`migrations/${fileName}`, '(file name)', 'must look like 0001_name.sql');
     const sql = readFileSync(join(directory, fileName), 'utf8');

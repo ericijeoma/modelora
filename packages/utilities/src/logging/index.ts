@@ -165,7 +165,11 @@ export function createMemoryLogger(options: Partial<LoggerOptions> = {}): { logg
     runId: options.runId ?? 'test-run',
     component: options.component ?? 'test',
     level: options.level ?? 'debug',
-    sink: { write: (line) => void written.push(line) },
+    sink: {
+      write: (line) => {
+        written.push(line);
+      },
+    },
     ...(options.scrub === undefined ? {} : { scrub: options.scrub }),
   });
   return {

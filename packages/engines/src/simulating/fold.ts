@@ -9,7 +9,7 @@ import { BOUNDS, EMOTIONS, NEEDS, hoursBetween } from '@modelora/contracts';
 import type { Citizen, Effects, Emotions, Needs, NewEvent, NewEventOf, Relationship, Storyline, VillageState } from '@modelora/contracts';
 import { hashValue } from '@modelora/utilities/random';
 
-import { SimulationError, clamp, need, pairKey } from './support.ts';
+import { SimulationError, clamp, compareText, need, pairKey } from './support.ts';
 
 /** Events written outside a tick. They carry news into the state and never move the clock. */
 const OUTSIDE_TICK = new Set<NewEvent['type']>(['signal.received', 'identity.unclassified', 'moderation.redacted']);
@@ -35,7 +35,7 @@ function without<T>(record: Readonly<Record<string, T>>, key: string): Record<st
 }
 
 function insertSorted(list: readonly string[], value: string): string[] {
-  return list.includes(value) ? [...list] : [...list, value].sort();
+  return list.includes(value) ? [...list] : [...list, value].sort(compareText);
 }
 
 /** Whether a citizen is being simulated in detail: alive or ill, and living in town. */
@@ -47,14 +47,14 @@ export function isInTown(citizen: Citizen): boolean {
  * Lets time pass up to an hour: needs fall and emotions fade, by the laws in force.
  * Does nothing when the state is already at or past that hour.
  */
-export function advanceClock(state: VillageState, hourId: string, options: { needsDecay: boolean } = { needsDecay: true }): VillageState {
+export function advanceClock(state: VillageState, hourId: string, options?: { needsDecay: boolean }): VillageState {
   const hours = hoursBetween(state.clock.hourId, hourId);
   if (hours <= 0) return state;
   const { needDecayPerHour, emotionRetentionPerHour } = state.laws;
   const aged = mapCitizens(state, (citizen) => {
     if (!isInTown(citizen)) return citizen;
     const needs = { ...citizen.needs };
-    if (options.needsDecay) {
+    if (options?.needsDecay ?? true) {
       for (const name of NEEDS) needs[name] = clamp(needs[name] - needDecayPerHour[name] * hours, BOUNDS.need.min, BOUNDS.need.max);
     }
     const emotions = { ...citizen.emotions };

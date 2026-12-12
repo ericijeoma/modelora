@@ -7287,7 +7287,7 @@ const TEMPLATE_SLOTS = [
 	"count",
 	"name"
 ];
-const templateText = (maxChars) => string$1().min(1).max(maxChars).refine((text) => !/[<>]/.test(text) && !/https?:/i.test(text), { error: "must not contain markup or a URL" }).refine((text) => [...text.matchAll(/\{([^{}]*)\}/g)].every((match) => TEMPLATE_SLOTS.includes(match[1] ?? "")), { error: `may only use the slots ${TEMPLATE_SLOTS.map((slot) => `{${slot}}`).join(" ")}` });
+const templateText = (maxChars) => string$1().min(1).max(maxChars).refine((text) => !/[<>]/.test(text) && !/https?:/i.test(text), { error: "must not contain markup or a URL" }).refine((text) => [...text.matchAll(/\{([^{}]*)\}/g)].every((match) => TEMPLATE_SLOTS.includes(match[1] ?? "")), { error: `may only use the slots ${TEMPLATE_SLOTS.map((slot) => "{" + slot + "}").join(" ")}` });
 const TemplatesRulesSchema = strictObject({
 	lines: total(VERBS, total(TEMPLATE_MOODS, array$1(templateText(160)).min(3))),
 	captions: total(VERBS, array$1(templateText(160)).min(1)),
@@ -11440,7 +11440,7 @@ function createHandler(options) {
 				if (id === void 0) break;
 				if (!isHourId(id)) return badRequest("the hour must have the form YYYY-MM-DDTHH");
 				const asked = url.searchParams.get("rev");
-				if (asked !== null && !/^[1-9][0-9]{0,8}$/.test(asked)) return badRequest("rev must be a whole number of 1 or more");
+				if (asked !== null && !/^[1-9]\d{0,8}$/.test(asked)) return badRequest("rev must be a whole number of 1 or more");
 				const hour = await reader.hour(id);
 				if (hour === null) return notFound(`hour ${id}`);
 				const pinned = asked !== null && Number(asked) === hour.rev;

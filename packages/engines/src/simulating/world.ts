@@ -151,8 +151,9 @@ export function desiredPlaceState(place: Place, state: VillageState, rules: Rule
     const { startHour, endHour } = rules.calendar.marketHours;
     if (hour < startHour || hour >= endHour) return { state: 'closed', reason: 'hours' };
   }
-  const reason = place.state === 'shuttered' ? 'mood' : place.state === 'decorated' ? 'calendar' : 'hours';
-  return { state: 'open', reason };
+  if (place.state === 'shuttered') return { state: 'open', reason: 'mood' };
+  if (place.state === 'decorated') return { state: 'open', reason: 'calendar' };
+  return { state: 'open', reason: 'hours' };
 }
 
 /** Whether citizens can act at a place: it is finished and not closed. A home is always usable by its own. */

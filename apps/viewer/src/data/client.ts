@@ -30,6 +30,13 @@ import { clockOffsetMs } from '../clock/sync.ts';
 /** `unfounded`: the village does not exist yet, so there is no map to draw. */
 export type DataFailure = 'network' | 'not_found' | 'unavailable' | 'invalid' | 'unfounded';
 
+/** What an error status from the API means for the page. */
+function failureOf(status: number): DataFailure {
+  if (status === 404) return 'not_found';
+  if (status === 400) return 'invalid';
+  return 'unavailable';
+}
+
 export class DataError extends Error {
   override readonly name = 'DataError';
   readonly failure: DataFailure;
@@ -108,7 +115,8 @@ export class DataClient {
 
   /** An hour by its `rev`, so that a redacted hour is fetched afresh (9.4). */
   hour(hourId: HourId, rev: number | null = null): Promise<PublishedHour> {
-    const path = `/hours/${hourId}${rev === null ? '' : `?rev=${String(rev)}`}`;
+    const query = rev === null ? '' : `?rev=${String(rev)}`;
+    const path = `/hours/${hourId}${query}`;
     return this.#kept(this.#hours, path, async () => (await this.#get(path, PublishedHourSchema)).data);
   }
 
@@ -152,7 +160,7 @@ export class DataClient {
 
     if (!response.ok) {
       const told = read.status === 'fulfilled' ? ApiErrorSchema.safeParse(read.value) : null;
-      const failure: DataFailure = response.status === 404 ? 'not_found' : response.status === 400 ? 'invalid' : 'unavailable';
+      const failure = failureOf(response.status);
       throw new DataError(failure, path, told?.success === true ? told.data.error.message : `${path} answered ${String(response.status)}`);
     }
     if (read.status === 'rejected') throw new DataError('invalid', path, `${path} did not answer with JSON`, { cause: read.reason });

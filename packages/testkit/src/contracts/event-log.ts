@@ -43,6 +43,15 @@ function run(id: string, startedAt: string): RunRecord {
 
 /** Registers the suite. `make` returns a fresh, empty log and the clock it reads. */
 export function eventLogContract(name: string, make: () => Promise<EventLogHarness>): void {
+  /** A log holding three hours: two events, one, and two. */
+  async function filled(): Promise<EventLogAccess> {
+    const { log } = await make();
+    await log.writeTick({ hourId: HOUR_1, seed: 's1', events: [event(HOUR_1, 0), event(HOUR_1, 1)] });
+    await log.writeTick({ hourId: HOUR_2, seed: 's2', events: [event(HOUR_2, 0)] });
+    await log.writeTick({ hourId: HOUR_3, seed: 's3', events: [event(HOUR_3, 0), event(HOUR_3, 1)] });
+    return log;
+  }
+
   describe(`event log contract: ${name}`, () => {
     describe('ticks', () => {
       it('writes a tick whole: its events in order with rising sequence numbers, and its completed row', async () => {
@@ -160,14 +169,6 @@ export function eventLogContract(name: string, make: () => Promise<EventLogHarne
     });
 
     describe('reading', () => {
-      async function filled(): Promise<EventLogAccess> {
-        const { log } = await make();
-        await log.writeTick({ hourId: HOUR_1, seed: 's1', events: [event(HOUR_1, 0), event(HOUR_1, 1)] });
-        await log.writeTick({ hourId: HOUR_2, seed: 's2', events: [event(HOUR_2, 0)] });
-        await log.writeTick({ hourId: HOUR_3, seed: 's3', events: [event(HOUR_3, 0), event(HOUR_3, 1)] });
-        return log;
-      }
-
       it('reads by hour range, both ends included, in log order', async () => {
         const log = await filled();
         expect((await log.readByHourRange(HOUR_1, HOUR_3)).map((item) => item.hourId)).toEqual([HOUR_1, HOUR_1, HOUR_2, HOUR_3, HOUR_3]);

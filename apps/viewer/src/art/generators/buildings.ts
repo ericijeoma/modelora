@@ -121,7 +121,6 @@ function opening(painter: Painter, a: Pt, b: Pt, from: number, to: number, botto
   const low = between(a, b, from);
   const high = between(a, b, to);
   polygon(painter, [lift(low, bottom), lift(high, bottom), lift(high, top), lift(low, top)], fill, frame);
-  return;
 }
 
 /** A window: frame, glass and a cross of glazing bars. */
@@ -333,7 +332,8 @@ function landmark(painter: Painter, type: string, c: Corners, shape: Shape, colo
         for (let piece = 0; piece < 4; piece += 1) {
           const from = lift(between(a, b, piece / 4), shape.wall);
           const to = lift(between(a, b, (piece + 1) / 4), shape.wall);
-          polygon(painter, [from, to, peak], (piece + stripe) % 2 === 0 ? (shut ? COLOURS.stone : COLOURS.ember) : COLOURS.parchment, shade(COLOURS.ember, -0.4));
+          const coloured = shut ? COLOURS.stone : COLOURS.ember;
+          polygon(painter, [from, to, peak], (piece + stripe) % 2 === 0 ? coloured : COLOURS.parchment, shade(COLOURS.ember, -0.4));
         }
       }
       return;
@@ -368,7 +368,9 @@ export const buildingGenerator: Generator = (parts, options): Drawing => {
   const c = corners(width, height);
   const stage = state.startsWith('construction') ? Number(state.slice(-1)) : null;
   const room = state === 'interior' || state === 'front';
-  const top = room ? (state === 'front' ? STUB : shape.wall) : shape.wall + shape.roof + (shape.chimney ? 18 : 0);
+  const roomTop = state === 'front' ? STUB : shape.wall;
+  const chimney = shape.chimney ? 18 : 0;
+  const top = room ? roomTop : shape.wall + shape.roof + chimney;
   const roofColour = options.colour ?? DEFAULT_ROOF;
   const lit = state === 'open' || state === 'crowded' || state === 'decorated';
   const shut = state === 'closed' || state === 'shuttered';

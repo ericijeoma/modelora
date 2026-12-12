@@ -27,7 +27,7 @@ import type {
 } from '@modelora/contracts';
 import { PUBLISHED_SCHEMA_VERSION } from '@modelora/contracts/published';
 import type { Health, PublishedDay, PublishedEpisode, PublishedScene, Recap, VillageStatus } from '@modelora/contracts/published';
-import { InvariantError, hourIdOf, startOfHour } from '@modelora/utilities';
+import { compareText, hourIdOf, InvariantError, startOfHour } from '@modelora/utilities';
 
 import { Teller } from '../telling.ts';
 import type { Telling } from '../telling.ts';
@@ -169,8 +169,8 @@ function createBroadcastManager(parts: { eventLog: EventLogAccess; published: Pu
         signalsLast24h: [...byKind].sort(([a], [b]) => (a < b ? -1 : 1)).map(([kind, count]) => ({ kind, count })),
         acceptedLast24h: recent.reduce((sum, run) => sum + Object.values(run.signalsByKind).reduce((total, count) => total + count, 0), facts?.signalsAccepted ?? 0),
         rejectedLast24h: recent.reduce((sum, run) => sum + run.itemsRejected, facts?.itemsRejected ?? 0),
-        unmappedKeywords: [...new Set(living.flatMap((citizen) => citizen.unmappedCapabilities))].sort().slice(0, LIST_LIMIT),
-        unclassifiedIds: [...new Set(unclassified.map((event) => event.payload.catalogId))].sort().slice(0, LIST_LIMIT),
+        unmappedKeywords: [...new Set(living.flatMap((citizen) => citizen.unmappedCapabilities))].sort(compareText).slice(0, LIST_LIMIT),
+        unclassifiedIds: [...new Set(unclassified.map((event) => event.payload.catalogId))].sort(compareText).slice(0, LIST_LIMIT),
       },
       holds: (facts?.holds ?? []).map((hold) => ({ id: hold.id, reason: hold.reason, openedAt: startOfHour(hold.openedHour).toISOString() })),
       village: {
@@ -226,8 +226,10 @@ function createBroadcastManager(parts: { eventLog: EventLogAccess; published: Pu
       const founding = await eventLog.getFounding();
       const latest = await eventLog.latestCompletedTick();
       const latestHour = latest?.hourId ?? null;
-      const status: VillageStatus = input.paused ? 'paused' : latestHour !== null && hoursBetween(now, latestHour) >= 0 ? 'live' : 'asleep';
-      const hours = [...new Set(input.hours)].sort();
+      let status: VillageStatus = 'asleep';
+      if (input.paused) status = 'paused';
+      else if (latestHour !== null && hoursBetween(now, latestHour) >= 0) status = 'live';
+      const hours = [...new Set(input.hours)].sort(compareText);
 
       let state: VillageState | null = null;
       if (founding !== null) {

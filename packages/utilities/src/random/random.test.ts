@@ -210,7 +210,11 @@ describe('hashText', () => {
   });
 
   it('always has the right shape', () => {
-    fc.assert(fc.property(fc.string(), (text) => /^[0-9a-f]{32}$/.test(hashText(text))));
+    fc.assert(
+      fc.property(fc.string(), (text) => {
+        expect(hashText(text)).toMatch(/^[0-9a-f]{32}$/);
+      }),
+    );
   });
 });
 

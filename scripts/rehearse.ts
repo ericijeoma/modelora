@@ -72,8 +72,19 @@ async function job(root: string, words: string[]): Promise<Ran> {
   const said: string[] = [];
   const errors: string[] = [];
   const logLines: string[] = [];
-  const logger = createLogger({ runId, component: 'rehearsal', scrub: secrets.valuesToScrub(), sink: { write: (line: string) => void logLines.push(line) } });
-  const code = await runJob(words, { root, environment, secrets, clock: systemClock, startedAt, runId, logger, print: (line) => void said.push(line) }, { error: (text) => void errors.push(text), scrub: secrets.valuesToScrub() });
+  const logger = createLogger({ runId, component: 'rehearsal', scrub: secrets.valuesToScrub(), sink: {
+      write: (line: string) => {
+        logLines.push(line);
+      },
+    },
+  });
+  const print = (line: string): void => {
+    said.push(line);
+  };
+  const error = (text: string): void => {
+    errors.push(text);
+  };
+  const code = await runJob(words, { root, environment, secrets, clock: systemClock, startedAt, runId, logger, print }, { error, scrub: secrets.valuesToScrub() });
   writeFileSync(join(root, '..', `${words[0] ?? 'job'}-${String(Date.now())}.log`), [...said, ...errors, ...logLines].join('\n'));
   return { code, out: said.join('\n'), error: errors.join('\n') };
 }
@@ -89,7 +100,9 @@ async function withDb<T>(file: string, read: (database: Database) => Promise<T>)
 
 /** A database cell as text: a number or a string as it is. */
 function cell(value: unknown): string {
-  return typeof value === 'string' ? value : typeof value === 'number' || typeof value === 'bigint' ? value.toString() : JSON.stringify(value);
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' || typeof value === 'bigint') return value.toString();
+  return JSON.stringify(value);
 }
 
 async function count(file: string, sql: string, args: (string | number)[] = []): Promise<number> {
@@ -289,7 +302,8 @@ async function hoursCheck(file: string, runs: readonly HourRun[]): Promise<void>
   const over = usage.filter((row) => row.requests > budgets.requestsPerModelPerDay || row.tokens > budgets.tokensPerModelPerDay);
   const codes = runs.map((run) => run.code);
   const ok = runs.length >= HOURS && codes.every((code) => code === 0 || code === 2) && published >= HOURS && over.length === 0;
-  judge(item, ok, `${String(runs.length)} runs, exit codes ${codes.join(', ')}; ${String(published)} hours published; llm_usage ${over.length === 0 ? 'within budget' : `over budget for ${over.map((row) => row.model).join(', ')}`}`);
+  const budget = over.length === 0 ? 'within budget' : `over budget for ${over.map((row) => row.model).join(', ')}`;
+  judge(item, ok, `${String(runs.length)} runs, exit codes ${codes.join(', ')}; ${String(published)} hours published; llm_usage ${budget}`);
 }
 
 async function hours(argv: readonly string[]): Promise<void> {

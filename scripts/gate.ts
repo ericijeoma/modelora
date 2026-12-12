@@ -16,6 +16,8 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 
+import { compareText } from '@modelora/utilities';
+
 const ROOT = resolve(import.meta.dirname, '..');
 const OWNER_MACHINE = existsSync(resolve(ROOT, '.env'));
 
@@ -87,7 +89,7 @@ function read(path: string): string {
 
 /** The text of one `## N. Title` section of MODELORA.md. */
 function specSection(spec: string, number: number): string {
-  const start = spec.search(new RegExp(`^## ${String(number)}\\. `, 'm'));
+  const start = spec.search(new RegExp(String.raw`^## ${String(number)}\. `, 'm'));
   if (start < 0) return '';
   const rest = spec.slice(start + 1);
   const end = rest.search(/^## /m);
@@ -249,7 +251,7 @@ const STAGES: Check[][] = [
         try {
           const outcome = command(`node scripts/db-migrate.ts "${join(folder, 'fresh.db')}"`, (out) => {
             const listed = /^tables \(\d+\): (.*)$/m.exec(out)?.[1]?.split(', ') ?? [];
-            const expected = [...TABLES_OF_SECTION_9_3, 'schema_migrations'].sort();
+            const expected = [...TABLES_OF_SECTION_9_3, 'schema_migrations'].sort(compareText);
             return JSON.stringify(listed) === JSON.stringify(expected) ? null : `tables were: ${listed.join(', ')}`;
           })();
           return outcome;

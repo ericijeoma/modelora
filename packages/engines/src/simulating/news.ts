@@ -59,7 +59,7 @@ export function makeRoomForMemory(tick: Tick, citizenId: string, cause: string):
       MEMORY_CHARS,
     ),
     aboutId,
-    hourId: weakest.map((memory) => memory.hourId).sort().at(-1) ?? tick.hourId,
+    hourId: weakest.map((memory) => memory.hourId).sort(compareText).at(-1) ?? tick.hourId,
     strength: Math.max(...weakest.map((memory) => memory.strength)),
     signalId: null,
   };
@@ -159,12 +159,14 @@ export function tell(
   options: { minute?: number; extraFor?: (listenerId: string) => ExtraFeeling | undefined } = {},
 ): string[] {
   const item = need(tick.state.news[signalId], `news item "${signalId}"`);
-  const toIds = [...new Set(listenerIds)].filter((id) => !tick.citizen(id).knowledge.includes(signalId)).sort();
+  const toIds = [...new Set(listenerIds)].filter((id) => !tick.citizen(id).knowledge.includes(signalId)).sort(compareText);
   if (toIds.length === 0) return [];
   const timing = options.minute === undefined ? {} : { minute: options.minute };
   const spread = tick.emit('gossip.spread', { signalId, fromId: from.id, toIds, placeId: from.placeId }, { causes: [item.eventId], ...timing });
   for (const listenerId of toIds) {
-    const hearing: Hearing = from.id !== null ? 'heard' : item.subjectId === listenerId ? 'lived' : 'witnessed';
+    let hearing: Hearing = 'witnessed';
+    if (from.id !== null) hearing = 'heard';
+    else if (item.subjectId === listenerId) hearing = 'lived';
     const extra = options.extraFor?.(listenerId);
     remember(tick, listenerId, item, hearing, from.id, [spread.id, item.eventId], { ...timing, ...(extra === undefined ? {} : { extra }) });
   }

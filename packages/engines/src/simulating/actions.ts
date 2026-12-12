@@ -27,6 +27,13 @@ const ILL_VERBS: ReadonlySet<Verb> = new Set(['rest', 'talk']);
 const FESTIVE: ReadonlySet<CalendarEvent['kind']> = new Set(['festival', 'founders_festival', 'feast', 'birthday']);
 const SOLEMN: ReadonlySet<CalendarEvent['kind']> = new Set(['funeral', 'vigil']);
 
+/** The calendar events a verb is also held at: a celebration at a festival, a mourning at a funeral. */
+function occasionsOf(verb: string): ReadonlySet<CalendarEvent['kind']> | null {
+  if (verb === 'celebrate') return FESTIVE;
+  if (verb === 'mourn') return SOLEMN;
+  return null;
+}
+
 type Plan = { freeAt: number; tile: Tile; placeId: string; spotId: string; known: boolean; actions: number };
 
 type Candidate = {
@@ -391,8 +398,8 @@ function candidatesFor(tick: Tick, citizen: Citizen, schedule: Schedule, phase: 
       continue;
     }
     // A celebration or a mourning is also held where the calendar puts one.
-    const occasions = verb === 'celebrate' ? FESTIVE : verb === 'mourn' ? SOLEMN : null;
-    const eventPlaces = occasions === null ? [] : events(tick).flatMap((event) => (occasions.has(event.kind) && event.placeId !== null ? [event.placeId] : []));
+    const occasions = occasionsOf(verb);
+    const eventPlaces = events(tick).flatMap((event) => (occasions?.has(event.kind) === true && event.placeId !== null ? [event.placeId] : []));
     const usual = placesOfTypes(tick, rule.places, citizen.houseId);
     for (const placeId of eventPlaces.length === 0 ? usual : new Set([...usual, ...eventPlaces])) {
       const place = need(tick.state.places[placeId], 'place');
@@ -462,7 +469,9 @@ function perform(tick: Tick, citizen: Citizen, chosen: Candidate, schedule: Sche
     const kin = partner.houseId === citizen.houseId;
     for (const [from, to] of [[citizen, partner], [partner, citizen]] as const) {
       const known = from.relationships[to.id];
-      const welcome = known?.met === true ? { affinity: 0, trust: 0 } : { affinity: kin ? behavior.relationships.kinAffinity : 0, trust: (kin ? behavior.relationships.kinTrust : behavior.relationships.startTrust) - (known?.trust ?? 0) };
+      const firstAffinity = kin ? behavior.relationships.kinAffinity : 0;
+      const firstTrust = kin ? behavior.relationships.kinTrust : behavior.relationships.startTrust;
+      const welcome = known?.met === true ? { affinity: 0, trust: 0 } : { affinity: firstAffinity, trust: firstTrust - (known?.trust ?? 0) };
       effects.relations.push({
         fromId: from.id,
         toId: to.id,
@@ -487,13 +496,14 @@ function perform(tick: Tick, citizen: Citizen, chosen: Candidate, schedule: Sche
   const about = gathering ? events(tick).find((event) => event.placeId === chosen.placeId && (FESTIVE.has(event.kind) || SOLEMN.has(event.kind))) : undefined;
   const eventNews = about === undefined ? undefined : sortedKeys(tick.state.news).map((id) => need(tick.state.news[id], 'news item')).find((item) => about.subjectIds.includes(item.subjectId));
   const topic = loudest ?? eventNews;
+  const participantIds = partner === null ? [citizen.id] : [citizen.id, partner.id];
   const scene =
     partner !== null || gathering
       ? sceneFor(tick, {
           placeId: chosen.placeId,
           verb: chosen.verb,
           atMinute: meet,
-          participantIds: partner === null ? [citizen.id] : [citizen.id, partner.id],
+          participantIds,
           loudness: topic?.loudness ?? 0,
           signalId: topic?.signalId ?? null,
           firstMeeting,
@@ -594,7 +604,8 @@ export function runActions(tick: Tick): void {
   // Someone with less of the hour left than the shortest action takes has nothing to weigh.
   const shortest = Math.min(...VERBS.flatMap((verb) => (tick.rules.behavior.verbs[verb].selectable ? [tick.rules.behavior.verbs[verb].minMinutes] : [])));
   for (let round = 0; round < tick.rules.behavior.choice.maxActionsPerHour; round += 1) {
-    for (const id of [...schedule.plans.keys()]) {
+    // A copy of the keys, taken before the round: performing an action can add plans, and they wait for the next round.
+    for (const id of [...schedule.plans.keys()]) { // NOSONAR
       const plan = need(schedule.plans.get(id), 'plan');
       if (plan.actions > round || HOUR_MINUTES - plan.freeAt < shortest) continue;
       const citizen = tick.citizen(id);

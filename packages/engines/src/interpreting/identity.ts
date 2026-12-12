@@ -286,7 +286,8 @@ export function portraitOf(entry: CatalogEntry, parsed: ParsedId, view: Registry
   const lineId = lineIdOf(parsed);
   const older = (view.generationsOfLine.get(lineId) ?? []).filter((generation) => compareGenerations(generation, parsed.generation) < 0).sort(compareGenerations);
   const parent = older.at(-1);
-  const name = realNameOf(entry) ?? `${titleCase(parsed.lineSlug)}${parsed.generation === '0' ? '' : ` ${parsed.generation}`}`.slice(0, 80);
+  const generation = parsed.generation === '0' ? '' : ` ${parsed.generation}`;
+  const name = realNameOf(entry) ?? `${titleCase(parsed.lineSlug)}${generation}`.slice(0, 80);
   return {
     id: citizenIdOf(parsed),
     houseId: parsed.houseId,
@@ -308,5 +309,5 @@ export function portraitOf(entry: CatalogEntry, parsed: ParsedId, view: Registry
  */
 export function canonicalFirst(a: string, b: string): number {
   const rank = (id: string): number => (id.includes(':') ? 2 : 0) + (/\d{4}/.test(id.split('/').slice(1).join('/')) ? 1 : 0);
-  return rank(a) - rank(b) || a.length - b.length || (a < b ? -1 : a > b ? 1 : 0);
+  return rank(a) - rank(b) || a.length - b.length || compareText(a, b);
 }

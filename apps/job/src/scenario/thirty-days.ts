@@ -308,19 +308,25 @@ export async function checkThirtyDays(run: ThirtyDaysRun): Promise<ThirtyDaysVer
   const gained = ofType(events, 'citizen.ability_gained');
   const died = ofType(events, 'citizen.died');
   check('final living population is 39', health?.village.population === 39, `population ${String(health?.village.population ?? 'unknown')}`);
-  check('exactly 4 citizen.arrived', arrived.length === 4, `${String(arrived.length)}: ${arrived.map((event) => `${event.payload.citizen.id} on day ${String(dayOf(event.hourId))}`).join(', ')}`);
-  check('exactly 1 citizen.heir_born', heirs.length === 1, `${String(heirs.length)}: ${heirs.map((event) => `${event.payload.citizen.id} on day ${String(dayOf(event.hourId))}`).join(', ')}`);
-  check('exactly 3 citizen.ability_gained', gained.length === 3, `${String(gained.length)}: ${gained.map((event) => `${event.payload.citizenId} ${event.payload.capability} on day ${String(dayOf(event.hourId))}`).join(', ')}`);
-  check('exactly 1 citizen.died', died.length === 1, `${String(died.length)}: ${died.map((event) => `${event.payload.citizenId} (${event.payload.cause}) on day ${String(dayOf(event.hourId))}`).join(', ')}`);
+  const arrivals = arrived.map((event) => `${event.payload.citizen.id} on day ${String(dayOf(event.hourId))}`).join(', ');
+  check('exactly 4 citizen.arrived', arrived.length === 4, `${String(arrived.length)}: ${arrivals}`);
+  const births = heirs.map((event) => `${event.payload.citizen.id} on day ${String(dayOf(event.hourId))}`).join(', ');
+  check('exactly 1 citizen.heir_born', heirs.length === 1, `${String(heirs.length)}: ${births}`);
+  const gains = gained.map((event) => `${event.payload.citizenId} ${event.payload.capability} on day ${String(dayOf(event.hourId))}`).join(', ');
+  check('exactly 3 citizen.ability_gained', gained.length === 3, `${String(gained.length)}: ${gains}`);
+  const deaths = died.map((event) => `${event.payload.citizenId} (${event.payload.cause}) on day ${String(dayOf(event.hourId))}`).join(', ');
+  check('exactly 1 citizen.died', died.length === 1, `${String(died.length)}: ${deaths}`);
 
   check('the glitch produces a hold and zero deaths', run.holdsOpened >= 1 && died.every((event) => event.payload.citizenId === roles.elder), `${String(run.holdsOpened)} hold(s) opened; deaths: ${died.map((event) => event.payload.citizenId).join(', ') || 'none'}`);
 
   const unmapped = ofType(events, 'feature.unmapped').find((event) => event.payload.keyword === roles.unmappedCapability);
   const mappedLater = gained.find((event) => event.payload.capability === roles.unmappedCapability);
+  const unmappedOn = unmapped === undefined ? 'missing' : `on day ${String(dayOf(unmapped.hourId))}`;
+  const gainedOn = mappedLater === undefined ? 'missing' : `on day ${String(dayOf(mappedLater.hourId))}`;
   check(
     'the unmapped feature produces feature.unmapped, then citizen.ability_gained once the row is added',
     unmapped !== undefined && mappedLater !== undefined && unmapped.seq < mappedLater.seq && dayOf(unmapped.hourId) < fixtures.start.featureRow.day && dayOf(mappedLater.hourId) >= fixtures.start.featureRow.day,
-    `feature.unmapped ${unmapped === undefined ? 'missing' : `on day ${String(dayOf(unmapped.hourId))}`}; ability gained ${mappedLater === undefined ? 'missing' : `on day ${String(dayOf(mappedLater.hourId))}`}`,
+    `feature.unmapped ${unmappedOn}; ability gained ${gainedOn}`,
   );
 
   const volatile = moodsOn(17, 19).filter((mood) => VOLATILE.has(mood)).length;
@@ -337,10 +343,11 @@ export async function checkThirtyDays(run: ThirtyDaysRun): Promise<ThirtyDaysVer
 
   const rumoredArrival = arrived.find((event) => event.payload.rumorId !== null);
   const resolved = ofType(events, 'rumor.resolved');
+  const arrival = rumoredArrival === undefined ? 'missing' : `of ${rumoredArrival.payload.citizen.id} on day ${String(dayOf(rumoredArrival.hourId))}`;
   check(
     'the rumor resolves on the arrival day',
     rumoredArrival !== undefined && resolved.length === 1 && resolved[0]?.payload.rumorId === rumoredArrival.payload.rumorId && resolved[0].hourId === rumoredArrival.hourId,
-    `${String(resolved.length)} rumor.resolved; arrival ${rumoredArrival === undefined ? 'missing' : `of ${rumoredArrival.payload.citizen.id} on day ${String(dayOf(rumoredArrival.hourId))}`}`,
+    `${String(resolved.length)} rumor.resolved; arrival ${arrival}`,
   );
 
   const decided = ofType(events, 'election.decided');
@@ -369,11 +376,13 @@ export async function checkThirtyDays(run: ThirtyDaysRun): Promise<ThirtyDaysVer
     const ofDay = onDay(day);
     const notable = NOTABLE.flatMap((type) => {
       const number = ofDay.filter((event) => event.type === type).length;
-      return number === 0 ? [] : [`${type}${number > 1 ? ` x${String(number)}` : ''}`];
+      if (number === 0) return [];
+      return [number > 1 ? `${type} x${String(number)}` : type];
     });
     const dayMoods = [...new Set(moods.get(day) ?? [])].join('/');
+    const noted = notable.length > 0 ? `; ${notable.join(', ')}` : '';
     digest.push(
-      `day ${String(day).padStart(2)}: ${String(ofDay.length).padStart(5)} events, ${String(new Set(ofType(ofDay, 'action.performed').map((event) => event.payload.verb)).size).padStart(2)} verbs, ${String(ofType(ofDay, 'storyline.advanced').length).padStart(2)} advanced, mood ${dayMoods || 'unknown'}${notable.length > 0 ? `; ${notable.join(', ')}` : ''}`,
+      `day ${String(day).padStart(2)}: ${String(ofDay.length).padStart(5)} events, ${String(new Set(ofType(ofDay, 'action.performed').map((event) => event.payload.verb)).size).padStart(2)} verbs, ${String(ofType(ofDay, 'storyline.advanced').length).padStart(2)} advanced, mood ${dayMoods || 'unknown'}${noted}`,
     );
   }
   return { checks, passed: checks.every((entry) => entry.passed), digest };

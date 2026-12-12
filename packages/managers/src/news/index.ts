@@ -28,7 +28,7 @@ import type {
   Signal,
   VillageState,
 } from '@modelora/contracts';
-import { ExternalError, InvariantError, hourIdOf } from '@modelora/utilities';
+import { compareText, ExternalError, hourIdOf, InvariantError } from '@modelora/utilities';
 
 import { genesisHour, managerEvent } from '../village.ts';
 
@@ -52,7 +52,7 @@ export function searchTerms(state: Pick<VillageState, 'houses' | 'citizens'>): s
   const living = Object.values(state.citizens).filter((citizen) => citizen.status !== 'dead');
   const houses = new Set(living.map((citizen) => citizen.houseId));
   const terms = [...Object.values(state.houses).flatMap((house) => (houses.has(house.id) ? [house.name.toLowerCase()] : [])), ...living.map((citizen) => lineTerm(citizen.lineId))];
-  return [...new Set(terms)].sort();
+  return [...new Set(terms)].sort(compareText);
 }
 
 /**
@@ -75,6 +75,24 @@ function degraded(sourceId: string, reason: string, count = 1): Degradation {
   return { dependency: 'feeds', target: sourceId, reason: reason.slice(0, 200), count };
 }
 
+/** One poll of one source. A source that is down gives a degradation and no batch. */
+async function poll<T>(sourceId: string, fetch: () => Promise<FeedBatch<T>>, degradations: Degradation[]): Promise<FeedBatch<T> | null> {
+  try {
+    const batch = await fetch();
+    if (batch.failedQueries > 0) degradations.push(degraded(sourceId, 'some searches failed while others succeeded', batch.failedQueries));
+    return batch.polled ? batch : null;
+  } catch (error) {
+    if (!(error instanceof ExternalError)) throw error;
+    degradations.push(degraded(sourceId, error.message));
+    return null;
+  }
+}
+
+/** `identity.unclassified` for catalog ids seen for the first time that the rules cannot read (6.2). */
+function unclassifiedEvents(unclassified: readonly { catalogId: string; reason: string }[], hourId: HourId, rules: Rules): NewEvent[] {
+  return unclassified.map(({ catalogId, reason }) => managerEvent('identity.unclassified', { catalogId, reason: reason.slice(0, 200) }, { hourId, salt: catalogId, causes: [], rules }));
+}
+
 /** Use with the parts of the chain: `newsManager(config.feeds)({ feeds, interpreting, eventLog, rules })`. */
 export function newsManager(settings: NewsSettings): ReflectTheWorldChain['manager'] {
   return (parts) => createNewsManager(parts, settings);
@@ -83,24 +101,6 @@ export function newsManager(settings: NewsSettings): ReflectTheWorldChain['manag
 function createNewsManager(parts: { feeds: FeedsAccess; interpreting: InterpretingEngine; eventLog: EventLogAccess; rules: { load(): Promise<Rules> } }, settings: NewsSettings): NewsManager {
   const { feeds, interpreting, eventLog } = parts;
   const sources = settings.sources.filter((source) => source.enabled);
-
-  /** One poll of one source. A source that is down gives a degradation and no batch. */
-  async function poll<T>(sourceId: string, fetch: () => Promise<FeedBatch<T>>, degradations: Degradation[]): Promise<FeedBatch<T> | null> {
-    try {
-      const batch = await fetch();
-      if (batch.failedQueries > 0) degradations.push(degraded(sourceId, 'some searches failed while others succeeded', batch.failedQueries));
-      return batch.polled ? batch : null;
-    } catch (error) {
-      if (!(error instanceof ExternalError)) throw error;
-      degradations.push(degraded(sourceId, error.message));
-      return null;
-    }
-  }
-
-  /** `identity.unclassified` for catalog ids seen for the first time that the rules cannot read (6.2). */
-  function unclassifiedEvents(unclassified: readonly { catalogId: string; reason: string }[], hourId: HourId, rules: Rules): NewEvent[] {
-    return unclassified.map(({ catalogId, reason }) => managerEvent('identity.unclassified', { catalogId, reason: reason.slice(0, 200) }, { hourId, salt: catalogId, causes: [], rules }));
-  }
 
   return {
     async reflectTheWorld(context): Promise<NewsReport> {
@@ -178,7 +178,7 @@ function createNewsManager(parts: { feeds: FeedsAccess; interpreting: Interpreti
 
       const since = new Date(context.now.getTime() - FOUNDING_WINDOW_DAYS * 24 * HOUR_MS);
       const storiesOfLine = new Map<string, number>();
-      for (const lineId of [...new Set(models.map((model) => model.lineId))].sort()) {
+      for (const lineId of [...new Set(models.map((model) => model.lineId))].sort(compareText)) {
         storiesOfLine.set(lineId, await feeds.countStories(counting.id, { term: lineTerm(lineId), since }));
       }
       const candidates = models.map((portrait) => ({ portrait, stories: storiesOfLine.get(portrait.lineId) ?? 0 }));

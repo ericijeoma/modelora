@@ -48,7 +48,7 @@ async function pinned(): Promise<string> {
   const archivePath = join(folder, archive.file);
   writeFileSync(archivePath, bytes);
   // The tar of Windows itself reads zip files; the tar of Git Bash does not.
-  const tar = process.platform === 'win32' ? join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe') : 'tar';
+  const tar = process.platform === 'win32' ? join(process.env.SystemRoot ?? String.raw`C:\Windows`, 'System32', 'tar.exe') : 'tar';
   const unpacked = spawnSync(tar, ['-xf', archivePath, '-C', folder], { stdio: 'inherit' });
   rmSync(archivePath, { force: true });
   if (unpacked.error !== undefined || unpacked.status !== 0 || !existsSync(binary)) fail(`could not unpack ${archive.file}`);

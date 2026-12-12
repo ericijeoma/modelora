@@ -383,10 +383,13 @@ function drawPerson(painter: Painter, look: Look, shirt: string, pose: Pose, awa
   // Legs and shoes.
   const leg = (side: number, foot: Point, near: boolean): void => {
     const from: Point = [cx + side * 2 * width, hip];
+    // The near leg in full colour, the far one in shadow.
+    const legColour = near ? trouser : shade(trouser, -0.15);
+    const skinShade = near ? -0.02 : -0.15;
     if (pose.sitting) {
       const knee: Point = [cx + 6 + side * 1.2, hip + 0.5];
       const sole: Point = [knee[0] + 1, ground - 0.5];
-      const colour = look.skirt ? shade(look.skin, -0.05) : near ? trouser : shade(trouser, -0.15);
+      const colour = look.skirt ? shade(look.skin, -0.05) : legColour;
       limb(painter, from, knee, colour, 3.2 * width);
       limb(painter, knee, sole, colour, 2.8);
       painter.beginPath();
@@ -396,7 +399,7 @@ function drawPerson(painter: Painter, look: Look, shirt: string, pose: Pose, awa
       return;
     }
     const sole: Point = [cx + side * 1.6 + foot[0], feet - foot[1]];
-    const colour = look.skirt ? shade(look.skin, near ? -0.02 : -0.15) : near ? trouser : shade(trouser, -0.15);
+    const colour = look.skirt ? shade(look.skin, skinShade) : legColour;
     limb(painter, from, sole, colour, look.skirt ? 2.6 : 3.7 * width);
     painter.beginPath();
     painter.ellipse(sole[0] + 1.1, sole[1], 2.1, 1.2, 0, 0, Math.PI * 2);

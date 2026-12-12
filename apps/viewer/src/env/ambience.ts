@@ -49,6 +49,9 @@ const WEATHER_PARTICLES: Readonly<Record<Weather, ParticleKey | null>> = { clear
 export function ambienceOf(input: AmbienceInput): Ambience {
   const look = SEASON_LOOKS[input.season];
   const festive = input.mood === 'festive' || input.festival;
+  let banners: Ambience['banners'] = null;
+  if (input.mood === 'mourning') banners = 'black';
+  else if (festive) banners = 'festive';
   const particles: ParticleKey[] = [];
   const weather = WEATHER_PARTICLES[input.weather];
   if (weather !== null) particles.push(weather);
@@ -63,7 +66,7 @@ export function ambienceOf(input: AmbienceInput): Ambience {
     particles: input.reducedMotion ? [] : particles,
     desaturation: DESATURATION[input.mood],
     tint: input.mood === 'unrest' ? { colour: COLOURS.ember, opacity: UNREST_TINT_OPACITY } : null,
-    banners: input.mood === 'mourning' ? 'black' : festive ? 'festive' : null,
+    banners,
     bell: input.mood === 'mourning',
     squareCrowd: input.mood === 'unrest' ? UNREST_CROWD : 0,
   };

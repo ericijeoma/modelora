@@ -24,7 +24,7 @@ export function foundVillage(input: { cast: readonly ModelPortrait[]; rules: Rul
   const map = generateMap(rules.map);
   if (new Set(cast.map((portrait) => portrait.id)).size !== cast.length) throw new SimulationError('the founding cast names a model twice');
 
-  const houseIds = [...new Set(cast.map((portrait) => portrait.houseId))].sort();
+  const houseIds = [...new Set(cast.map((portrait) => portrait.houseId))].sort(compareText);
   if (houseIds.length > map.plots.length - EMPTY_PLOTS_AT_FOUNDING) {
     throw new SimulationError(`the founding cast has ${String(houseIds.length)} houses, but only ${String(map.plots.length - EMPTY_PLOTS_AT_FOUNDING)} plots may be taken at founding`);
   }

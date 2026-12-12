@@ -7,7 +7,7 @@
  */
 import { CatalogEntrySchema, FeedItemSchema } from '@modelora/contracts';
 import type { CatalogEntry, FeedItem } from '@modelora/contracts';
-import { ExternalError, hashText } from '@modelora/utilities';
+import { compareText, ExternalError, hashText } from '@modelora/utilities';
 import { XMLParser } from 'fast-xml-parser';
 import { z } from 'zod';
 
@@ -71,10 +71,10 @@ export function parseOpenRouterCatalog(sourceId: string, body: unknown): Catalog
       name: model.name,
       createdAt: Math.trunc(model.created),
       contextLength: Math.trunc(model.context_length ?? 0),
-      inputModalities: [...model.architecture.input_modalities].sort(),
-      outputModalities: [...model.architecture.output_modalities].sort(),
-      supportedParameters: [...model.supported_parameters].sort(),
-      endpoints: [...(model.endpoints ?? [])].sort(),
+      inputModalities: [...model.architecture.input_modalities].sort(compareText),
+      outputModalities: [...model.architecture.output_modalities].sort(compareText),
+      supportedParameters: [...model.supported_parameters].sort(compareText),
+      endpoints: [...(model.endpoints ?? [])].sort(compareText),
       promptPrice: pricePerMillion(model.pricing.prompt),
       completionPrice: pricePerMillion(model.pricing.completion),
       expirationDate: model.expiration_date ?? null,

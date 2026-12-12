@@ -15,8 +15,9 @@ export function followList(citizens: readonly PublishedCitizenSummary[], houses:
       const house = houseOf.get(citizen.houseId);
       const emblem = el('span', { class: 'emblem', attrs: { 'aria-hidden': 'true' } });
       if (house !== undefined) emblem.style.background = house.colour;
+      const job = citizen.job === null ? '' : ` · ${citizen.job}`;
       return el('li', {}, [
-        el('button', { attrs: { type: 'button', 'data-citizen': citizen.id }, on: { click: () => { onPick(citizen.id); } } }, [emblem, citizen.name, el('span', { class: 'soft', text: ` · ${house?.name ?? 'no house'}${citizen.job === null ? '' : ` · ${citizen.job}`}` })]),
+        el('button', { attrs: { type: 'button', 'data-citizen': citizen.id }, on: { click: () => { onPick(citizen.id); } } }, [emblem, citizen.name, el('span', { class: 'soft', text: ` · ${house?.name ?? 'no house'}${job}` })]),
       ]);
     }),
   );

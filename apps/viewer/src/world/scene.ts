@@ -8,6 +8,7 @@ import { BODY_VARIANTS, buildingKey, characterKey, emblemKey, furnitureKey, icon
 import type { ArtOptions } from '../art/painter.ts';
 import { shownPlaceState, type Ambience } from '../env/ambience.ts';
 import type { Point } from '../iso/projection.ts';
+import { compareText } from '../order.ts';
 import type { Pose, Track } from '../playback/timeline.ts';
 import { directionOf, poseAt } from '../playback/timeline.ts';
 import { COLOURS, mix } from '../theme/tokens.ts';
@@ -275,7 +276,7 @@ export const PERSONAL_SPACE = 0.42;
 
 /** Moves apart whoever stands too close to someone else, the same way every frame. Walkers pass freely. */
 export function spreadOut(people: { id: string; at: Point; still: boolean }[], space = PERSONAL_SPACE): void {
-  const still = people.filter((person) => person.still).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const still = people.filter((person) => person.still).sort((a, b) => compareText(a.id, b.id));
   const cells = new Map<number, typeof still>();
   // A cell of the grid as one number: rows of a million cells are more than any map holds.
   const cellKey = (cx: number, cy: number): number => cx * 1_000_003 + cy;

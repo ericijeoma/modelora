@@ -1,9 +1,10 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import { compareText, trimEdges } from './index.ts';
+import { compareText } from '../random/index.ts';
+import { trimEdges } from './index.ts';
 
-describe('compareText', () => {
+describe('compareText (random/index.ts)', () => {
   it('answers -1, 0 or 1 by UTF-16 code units', () => {
     expect(compareText('a', 'b')).toBe(-1);
     expect(compareText('b', 'a')).toBe(1);

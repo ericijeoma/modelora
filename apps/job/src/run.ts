@@ -3,7 +3,7 @@
  * broadcast them, record the run, and say whether the owner must look (12.2, 12.3).
  */
 import type { BroadcastReport, Degradation, NewsReport, RunContext, RunFacts, RunRecord, TownReport } from '@modelora/contracts';
-import { dateIdOf, hourIdOf } from '@modelora/utilities';
+import { compareText, dateIdOf, hourIdOf } from '@modelora/utilities';
 
 import { alertsOf, exitCodeOf } from './alerts.ts';
 import type { Alert } from './alerts.ts';
@@ -38,7 +38,7 @@ async function factsOf(system: TownSystem, context: RunContext, news: NewsReport
   const { budgets } = system.config;
   const usage = await system.model.usage(dateIdOf(context.now));
   const retired = new Set(await system.model.retiredModels());
-  const modelIds = [...new Set([...usage.map((row) => row.modelId), ...retired])].sort();
+  const modelIds = [...new Set([...usage.map((row) => row.modelId), ...retired])].sort(compareText);
   return {
     feeds: await system.feeds.status(context.now),
     models: modelIds.map((modelId) => {

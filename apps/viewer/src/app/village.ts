@@ -42,6 +42,7 @@ import { townsfolkNear } from '../world/townsfolk.ts';
 import { DayHours } from './day-hours.ts';
 import { hourSceneOf, summaryOfProfile, type HourScene } from './hour-scene.ts';
 import { LEAD_IN_MS, tourOf, tourStepAt, type Tour } from './tour.ts';
+import { compareText } from '../order.ts';
 
 export type VillageDeps = {
   fetch: FetchLike;
@@ -109,6 +110,13 @@ function bubbleSize(text: string, speaker: string): Size {
   return { width, height: 14 + 16 + lines * 16 };
 }
 
+/** How hard the wind blows the trees and banners: hardest in rain, a little in snow. */
+function windOf(weather: string): number {
+  if (weather === 'rain') return 1.8;
+  if (weather === 'snow') return 1.3;
+  return 1;
+}
+
 /** The motions the hour calls for (HG-3): birds by day, cloud shadows, fireflies on warm nights, the wind. */
 function lifeOf(hour: number, ambient: { weather: string; season: string }): Life {
   const day = hour >= 6 && hour < 19;
@@ -117,7 +125,7 @@ function lifeOf(hour: number, ambient: { weather: string; season: string }): Lif
     birds: day && !wet && ambient.weather !== 'fog',
     clouds: day && (ambient.weather === 'cloudy' || ambient.weather === 'clear'),
     fireflies: !day && !wet && (ambient.season === 'summer' || ambient.season === 'spring'),
-    wind: ambient.weather === 'rain' ? 1.8 : ambient.weather === 'snow' ? 1.3 : 1,
+    wind: windOf(ambient.weather),
   };
 }
 
@@ -172,7 +180,7 @@ class Village {
   #reading: ClockReading = { mode: 'live', townMs: 0, speed: 1, replayDate: null };
   #playerView: PlayerView | null = null;
   #volumes: Volumes;
-  #tour: { tour: Tour; startedAt: number; step: number; then: () => void } | null = null;
+  #tour: { tour: Tour; startedAt: number; step: number; afterwards: () => void } | null = null;
   #lastFrameAt = 0;
   #lastHud = 0;
   #lastSummary = 0;
@@ -234,7 +242,7 @@ class Village {
       sound: this.#sound.enabled,
       soundOn: this.#soundOn,
       music: this.#sound.music,
-      open: [...this.#open].sort(),
+      open: [...this.#open].sort(compareText),
       roofs: this.#frame.items.flatMap((item) => {
         const box = item.kind === 'building' && item.placeId !== undefined && item.layer === undefined ? this.#stage.boxOf(item, this.#view) : null;
         if (box === null || item.placeId === undefined) return [];
@@ -890,7 +898,8 @@ class Village {
     const today = dateStartMs(dateIdAt(this.#clock.liveMs(this.#deps.now())));
     const first = founding === null ? null : dateIdAt(hourStartMs(founding));
     const dates: DateId[] = [];
-    for (let back = 1; first !== null && dates.length < count; back += 1) {
+    // Each step adds one date or stops, so `back` counts the dates: at most `count` of them.
+    for (let back = 1; first !== null && back <= count; back += 1) {
       const date = dateIdAt(today - back * DAY_MS);
       if (date < first) break;
       dates.push(date);
@@ -958,8 +967,8 @@ class Village {
     );
   }
 
-  #startTour(tour: Tour, then: () => void): void {
-    this.#tour = { tour, startedAt: this.#deps.now(), step: -1, then };
+  #startTour(tour: Tour, afterwards: () => void): void {
+    this.#tour = { tour, startedAt: this.#deps.now(), step: -1, afterwards };
     const bar = need('recap');
     bar.replaceChildren(
       el('strong', { id: 'recap-title', text: tour.title }),
@@ -999,7 +1008,7 @@ class Village {
     if (playing === null) return;
     this.#tour = null;
     need('recap').hidden = true;
-    playing.then();
+    playing.afterwards();
   }
 
   /** A Chronicle entry: the camera goes there if it has only just happened; otherwise it is replayed. */

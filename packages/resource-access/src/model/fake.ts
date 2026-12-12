@@ -12,7 +12,7 @@
  *                   obeyed instructions hidden in a headline. The caller's own filters must hold.
  */
 import type { ChatMessage, DateId, Degradation, ModelAccess, ModelForm, ModelOutcome, ModelTask, ModelUsageRow } from '@modelora/contracts';
-import { dateIdOf, estimateTokens } from '@modelora/utilities';
+import { compareText, dateIdOf, estimateTokens } from '@modelora/utilities';
 import type { Clock } from '@modelora/utilities';
 
 export const FAKE_MODEL_MODES = ['ok', 'invalid-json', 'rate-limited', 'timeout', 'budget', 'injection'] as const;
@@ -99,7 +99,7 @@ export class FakeModel implements ModelAccess {
   }
 
   retiredModels(): Promise<string[]> {
-    return Promise.resolve([...this.#retired].sort());
+    return Promise.resolve([...this.#retired].sort(compareText));
   }
 
   #failed(reason: 'budget' | 'chain_exhausted', degradation: string, requested: boolean): { ok: false; reason: 'budget' | 'chain_exhausted'; degradations: Degradation[]; retired: string[] } {

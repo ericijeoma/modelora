@@ -149,7 +149,7 @@ test('model text is shown as text and never run (S7.31)', async ({ page }) => {
   await expect(page.locator(`#panel-body .card[data-citizen="${id}"]`)).toContainText(ATTACK);
 
   // And it is only text: no element was made from it, and nothing ran.
-  expect(await page.locator('#chronicle script, #panel script, #bubbles script, #storylines script, #panel img').count()).toBe(0);
+  await expect(page.locator('#chronicle script, #panel script, #bubbles script, #storylines script, #panel img')).toHaveCount(0);
   expect(await page.evaluate(() => document.scripts.length)).toBe(await page.evaluate(() => document.querySelectorAll('head script, body > script').length));
   expect(dialogs).toEqual([]);
 });

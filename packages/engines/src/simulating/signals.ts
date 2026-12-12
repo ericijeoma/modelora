@@ -22,6 +22,13 @@ import { desiredPlaceState, presentAt, recentLoudness, storylinesOf } from './wo
 
 type StandingReason = NewEventOf<'citizen.standing_changed'>['payload']['reason'];
 
+/** The house a signal is about when its subject is not a living citizen: the subject itself, or the house it names. */
+function houseNamedBy(signal: { subjectId: string; houseId: string | null }, houses: Readonly<Record<string, unknown>>): string | null {
+  if (signal.subjectId in houses) return signal.subjectId;
+  if (signal.houseId !== null && signal.houseId in houses) return signal.houseId;
+  return null;
+}
+
 /** Signals in the order they are applied: by rulebook priority, then subject, then id (7.1 step 2). */
 export function canonicalOrder(due: readonly DueSignal[], rules: Tick['rules']): DueSignal[] {
   return [...due].sort(
@@ -75,8 +82,8 @@ export function rescoreJob(tick: Tick, citizenId: string, causes: readonly strin
 function syncPortrait(tick: Tick, citizen: Citizen, signal: Signal, placeId: string, causes: readonly string[]): void {
   const portrait = signal.data.portrait;
   if (portrait === undefined) return;
-  const capabilities = [...portrait.capabilities].sort();
-  const same = portrait.displayName === citizen.displayName && portrait.priceLevel === citizen.priceLevel && capabilities.join('|') === [...citizen.capabilities].sort().join('|');
+  const capabilities = [...portrait.capabilities].sort(compareText);
+  const same = portrait.displayName === citizen.displayName && portrait.priceLevel === citizen.priceLevel && capabilities.join('|') === [...citizen.capabilities].sort(compareText).join('|');
   if (same) return;
   const reason = signal.kind === 'price_cut' || signal.kind === 'price_rise' ? signal.kind : 'catalog_update';
   tick.emit('citizen.updated', { citizenId: citizen.id, displayName: portrait.displayName, priceLevel: portrait.priceLevel, capabilities, placeId, reason }, { causes });
@@ -153,7 +160,7 @@ function witnesses(tick: Tick, placeId: string, subjectId: string, alsoHouse: st
     const couriers = tick.townsfolk().filter((citizen) => citizen.job === 'courier');
     for (const courier of couriers.slice(0, tick.rules.behavior.gossip.couriers)) ids.add(courier.id);
   }
-  return [...ids].sort();
+  return [...ids].sort(compareText);
 }
 
 /** A model becomes a citizen: house, sheet, arrival, storyline, welcome (6.2, 7.2). */
@@ -175,7 +182,9 @@ function admit(tick: Tick, portrait: ModelPortrait, attention: number): void {
   const citizen = createCitizen(portrait, { fame: changedValue(0, entry.subject.fame, loudness), hourId: tick.hourId, position }, tick.state, tick.rules, tick.map);
   const rumor = rumorConfirmedBy(portrait, tick.state);
 
-  const reason = rumor !== null ? 'rumor_confirmed' : parentId !== null ? 'heir' : 'attention';
+  let reason: 'rumor_confirmed' | 'heir' | 'attention' = 'attention';
+  if (rumor !== null) reason = 'rumor_confirmed';
+  else if (parentId !== null) reason = 'heir';
   const admitted = tick.emit('registry.admitted', { citizenId: citizen.id, reason, attention: round2(attention) }, { causes });
   tick.admitted.add(citizen.id);
   const arrival =
@@ -326,7 +335,7 @@ function applySignal(tick: Tick, due: DueSignal): void {
   const entry = tick.rules.rulebook.signals[signal.kind];
   const known = tick.state.citizens[signal.subjectId];
   const subject = known !== undefined && known.status !== 'dead' ? known : undefined;
-  const houseId = subject?.houseId ?? (signal.subjectId in tick.state.houses ? signal.subjectId : signal.houseId !== null && signal.houseId in tick.state.houses ? signal.houseId : null);
+  const houseId = subject?.houseId ?? houseNamedBy(signal, tick.state.houses);
   const placeId = resolvePlace(tick, entry.place, { houseId, homeId: subject?.homeId ?? null });
   let standingChanges = subject !== undefined;
   let houseChanges = houseId !== null;

@@ -26,7 +26,7 @@ import { createRandom } from '@modelora/utilities/random';
 import { isInTown } from './fold.ts';
 import { placeGeometry, quarterPlaceIds } from './map.ts';
 import type { TownMap } from './map.ts';
-import { clamp, need, round2, sortedKeys } from './support.ts';
+import { clamp, compareText, need, round2, sortedKeys } from './support.ts';
 
 const NEUTRAL_TRAIT = 0.5;
 
@@ -57,7 +57,7 @@ export function abilitiesFor(capabilities: readonly string[], features: Features
     for (const row of rows) abilities[row.faculty] = Math.max(abilities[row.faculty] ?? 0, row.level);
     if (rows.length === 0 && !isIgnoredCapability(capability, features)) unmapped.push(capability);
   }
-  return { abilities, unmapped: unmapped.sort() };
+  return { abilities, unmapped: unmapped.toSorted(compareText) };
 }
 
 function abilityLevels(abilities: Abilities): number {

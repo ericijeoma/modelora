@@ -4,7 +4,7 @@
 import { HttpModel } from '@modelora/resource-access';
 import type { ModelsConfig } from '@modelora/contracts';
 import { memoryDatabase, repoPath } from '@modelora/testkit';
-import { createMemoryLogger, dateIdOf, loadConfig, systemClock } from '@modelora/utilities';
+import { compareText, createMemoryLogger, dateIdOf, loadConfig, systemClock } from '@modelora/utilities';
 import { expect, it } from 'vitest';
 import { z } from 'zod';
 
@@ -19,7 +19,7 @@ const AnswerSchema = z.strictObject({
 
 it('both models answer a schema-constrained request, in exactly 2 requests, with usage recorded (S3.15)', async () => {
   const config = loadConfig(repoPath('config'));
-  const modelIds = [...new Set(Object.values(config.models.chains).flat())].sort();
+  const modelIds = [...new Set(Object.values(config.models.chains).flat())].sort(compareText);
   expect(modelIds).toHaveLength(2);
   const [first, second] = modelIds;
   if (first === undefined || second === undefined) throw new Error('expected two models');

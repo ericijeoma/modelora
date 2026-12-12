@@ -116,6 +116,7 @@ button[aria-pressed='true'] {
 
 /* The top bar: title, clock, badge, mood. */
 #top {
+  grid-row: 1; /* the page's rows: see main */
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -168,6 +169,7 @@ button[aria-pressed='true'] {
 }
 
 #banner {
+  grid-row: 2;
   padding: 8px 16px;
   background: var(--ink);
   color: var(--parchment);
@@ -176,26 +178,15 @@ button[aria-pressed='true'] {
 }
 
 /*
- * Each part of the page is given its row by name. Left to fall into the rows in order, the parts
- * move up a row whenever the banner is hidden, and the row that stretches goes to the wrong one.
+ * Each part of the page is given its row by name (#top 1, #banner 2, main 3, #controls 4). Left to
+ * fall into the rows in order, the parts move up a row whenever the banner is hidden, and the row
+ * that stretches goes to the wrong one.
  */
-#top {
-  grid-row: 1;
-}
-
-#banner {
-  grid-row: 2;
-}
-
 main {
   grid-row: 3;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 320px;
   min-height: 0;
-}
-
-#controls {
-  grid-row: 4;
 }
 
 /* The village. */
@@ -498,6 +489,7 @@ main {
 
 /* The bottom bar. */
 #controls {
+  grid-row: 4;
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;

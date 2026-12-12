@@ -10,7 +10,7 @@
  * `packages/contracts/src/...`.
  */
 
-const TEST_FILE = '\\.test\\.ts$';
+const TEST_FILE = String.raw`\.test\.ts$`;
 const LAYERS = {
   contracts: '^packages/contracts/',
   utilities: '^packages/utilities/',
@@ -120,7 +120,7 @@ module.exports = {
       severity: 'error',
       from: {
         path: [LAYERS.managers, LAYERS.job],
-        pathNot: [TEST_FILE, '^apps/job/src/composition\\.ts$'],
+        pathNot: [TEST_FILE, String.raw`^apps/job/src/composition\.ts$`],
       },
       to: { path: LAYERS.resourceAccess },
     },
@@ -170,7 +170,7 @@ module.exports = {
   ],
   options: {
     doNotFollow: { path: 'node_modules' },
-    exclude: { path: ['(^|/)dist/', '(^|/)coverage/', '\\.selftest-tmp'] },
+    exclude: { path: ['(^|/)dist/', '(^|/)coverage/', String.raw`\.selftest-tmp`] },
     tsPreCompilationDeps: true,
     tsConfig: { fileName: 'tsconfig.base.json' },
     enhancedResolveOptions: {

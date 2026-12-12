@@ -167,18 +167,26 @@ async function doctor(command: Extract<Command, { name: 'doctor' }>, world: JobW
     }
     failed += 1;
     // Where the problem is, by name. The message of an error may quote what it read, so it is not shown.
-    const where = result.error instanceof ConfigError ? `${result.error.file}: ${result.error.key}` : result.error instanceof Error ? result.error.name : 'unknown error';
+    let where = 'unknown error';
+    if (result.error instanceof ConfigError) where = `${result.error.file}: ${result.error.key}`;
+    else if (result.error instanceof Error) where = result.error.name;
     world.print(`FAIL  ${name} (${where})`);
     return false;
   };
 
-  await check('environment: LLM_API_KEY', () => void secrets.require('LLM_API_KEY'));
+  await check('environment: LLM_API_KEY', () => {
+    secrets.require('LLM_API_KEY');
+  });
   await check('environment: TURSO_DATABASE_URL and TURSO_AUTH_TOKEN', () => {
     if (command.database.kind !== 'environment' || !secrets.has('TURSO_DATABASE_URL')) return;
     if (!secrets.require('TURSO_DATABASE_URL').startsWith('file:')) secrets.require('TURSO_AUTH_TOKEN');
   });
-  await check('configuration: config/', () => void loadConfig(join(world.root, 'config')));
-  await check('rules data: rules/', () => void loadRules(join(world.root, 'rules')));
+  await check('configuration: config/', () => {
+    loadConfig(join(world.root, 'config'));
+  });
+  await check('rules data: rules/', () => {
+    loadRules(join(world.root, 'rules'));
+  });
 
   const store: { versions: { applied: number; expected: number } | null } = { versions: null };
   const reached = await check(`database: ${nameOf(command.database, world)} can be reached`, async () => {
@@ -190,7 +198,8 @@ async function doctor(command: Extract<Command, { name: 'doctor' }>, world: JobW
     if (found.applied !== found.expected) throw new ConfigError('database', 'schema version', 'is behind: run `pnpm job migrate`');
   });
 
-  world.print(failed === 0 ? 'doctor: everything passes' : `doctor: ${String(failed)} check${failed === 1 ? '' : 's'} failed`);
+  const checks = failed === 1 ? 'check' : 'checks';
+  world.print(failed === 0 ? 'doctor: everything passes' : `doctor: ${String(failed)} ${checks} failed`);
   return failed === 0 ? 0 : 1;
 }
 
@@ -333,7 +342,10 @@ async function daily(command: Extract<Command, { name: 'daily' }>, world: JobWor
 
     world.print(`daily: ${date}`);
     world.print(`checkpoint: ${checkpoint}`);
-    if (backup !== null) world.print(`backup: ${backup.founding === null ? 'nothing to back up' : `${String(backup.dayFiles)} day files, ${String(backup.written.length)} written now`}`);
+    if (backup !== null) {
+      const done = backup.founding === null ? 'nothing to back up' : `${String(backup.dayFiles)} day files, ${String(backup.written.length)} written now`;
+      world.print(`backup: ${done}`);
+    }
     for (const row of usage) world.print(`budget: ${row.modelId}: ${String(row.requests)} of ${String(system.config.budgets.requestsPerModelPerDay)} requests, ${String(row.tokens)} of ${String(system.config.budgets.tokensPerModelPerDay)} tokens`);
     world.logger.info('run.completed', { command: 'daily', exitCode, date, checkpoint, backupsWritten: backup?.written ?? [] });
     return exitCode;
@@ -430,7 +442,8 @@ async function scenario(world: JobWorld): Promise<number> {
   for (const check of verdict.checks) world.print(`${check.passed ? 'PASS' : 'FAIL'}  ${check.name} (${check.detail})`);
   const failed = verdict.checks.filter((check) => !check.passed).length;
   world.print('');
-  world.print(`scenario thirty-days: ${String(run.hours.length)} hours lived in ${((Date.now() - started) / 1000).toFixed(1)} s; ${failed === 0 ? 'every assertion holds' : `${String(failed)} of ${String(verdict.checks.length)} assertions FAILED`}`);
+  const outcome = failed === 0 ? 'every assertion holds' : `${String(failed)} of ${String(verdict.checks.length)} assertions FAILED`;
+  world.print(`scenario thirty-days: ${String(run.hours.length)} hours lived in ${((Date.now() - started) / 1000).toFixed(1)} s; ${outcome}`);
   return failed === 0 ? 0 : 1;
 }
 
@@ -441,17 +454,23 @@ function soakCommand(command: Extract<Command, { name: 'soak' }>, world: JobWorl
   const report = soak({ simulating: createSimulatingEngine(), rules: loadRules(join(world.root, 'rules')) }, { days: command.days, seed: command.seed });
   const share = (count: number): string => `${((count / Math.max(1, report.hours)) * 100).toFixed(1)}%`;
   print(`soak: ${String(report.days)} days, seed "${report.seed}", ${String(report.events)} events, state ${report.stateHash.slice(0, 12)}`);
-  print(`town mood: ${TOWN_MOODS.map((mood) => `${mood} ${share(report.moodHours[mood])}`).join(', ')}`);
+  const moodShares = TOWN_MOODS.map((mood) => `${mood} ${share(report.moodHours[mood])}`).join(', ');
+  print(`town mood: ${moodShares}`);
   print(`relationships: ${String(report.pairs.extreme)} of ${String(report.pairs.total)} pairs at an affinity of 90 or more (${(report.pairs.share * 100).toFixed(1)}%) in the worst month`);
-  print(`longest repeated action: ${report.longestStreak === null ? 'none' : `${report.longestStreak.verb} at ${report.longestStreak.placeId}/${report.longestStreak.spotId} for ${String(report.longestStreak.hours)} waking hours`}`);
+  const streak = report.longestStreak;
+  const longest = streak === null ? 'none' : `${streak.verb} at ${streak.placeId}/${streak.spotId} for ${String(streak.hours)} waking hours`;
+  print(`longest repeated action: ${longest}`);
   print(`busiest day: ${String(report.maxEventsPerDay)} events; fewest verbs in a week: ${String(Math.min(...report.verbsPerWeek))}`);
-  print(`verbs: ${VERBS.map((verb) => `${verb} ${String(report.verbs[verb])}`).join(', ')}`);
-  print(`most at once feeling strongly: ${EMOTIONS.map((emotion) => `${emotion} ${(report.peakShare[emotion] * 100).toFixed(0)}%`).join(', ')}`);
+  const verbCounts = VERBS.map((verb) => `${verb} ${String(report.verbs[verb])}`).join(', ');
+  print(`verbs: ${verbCounts}`);
+  const peaks = EMOTIONS.map((emotion) => `${emotion} ${(report.peakShare[emotion] * 100).toFixed(0)}%`).join(', ');
+  print(`most at once feeling strongly: ${peaks}`);
   print(`verbs used per week: ${report.verbsPerWeek.join(' ')}`);
   print(`population in town: ${String(report.population.least)} to ${String(report.population.most)}, ${String(report.population.atEnd)} at the end; ${String(report.population.arrivals)} arrivals, ${String(report.population.deaths)} deaths`);
   const failures = soakFailures(report);
   for (const failure of failures) print(`FAIL  ${failure}`);
-  print(`soak: ${((Date.now() - started) / 1000).toFixed(1)} s; ${failures.length === 0 ? 'every band holds' : `${String(failures.length)} assertion(s) FAILED`}`);
+  const bands = failures.length === 0 ? 'every band holds' : `${String(failures.length)} assertion(s) FAILED`;
+  print(`soak: ${((Date.now() - started) / 1000).toFixed(1)} s; ${bands}`);
   return failures.length === 0 ? 0 : 1;
 }
 

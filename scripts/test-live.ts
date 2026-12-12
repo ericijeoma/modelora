@@ -49,6 +49,7 @@ child.stderr.setEncoding('utf8').on('data', (text: string) => chunks.push({ stre
 child.on('close', (code) => {
   process.stdout.write(scrub(chunks.filter((chunk) => chunk.stream === 'out').map((chunk) => chunk.text).join('')));
   process.stderr.write(scrub(chunks.filter((chunk) => chunk.stream === 'error').map((chunk) => chunk.text).join('')));
-  process.stdout.write(`test:live:${check} ${code === 0 ? 'passed' : `FAILED (exit ${String(code)})`}\n`);
+  const verdict = code === 0 ? 'passed' : `FAILED (exit ${String(code)})`;
+  process.stdout.write(`test:live:${check} ${verdict}\n`);
   process.exit(code ?? 1);
 });

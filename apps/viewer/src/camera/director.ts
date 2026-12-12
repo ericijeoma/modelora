@@ -7,6 +7,7 @@
 import type { PublishedHint, Tile } from '@modelora/contracts/published';
 
 import type { Point } from '../iso/projection.ts';
+import { compareText } from '../order.ts';
 
 export const MIN_HOLD_MS = 8000;
 export const MAX_HOLD_MS = 40_000;
@@ -29,7 +30,7 @@ export function hintKey(hint: PublishedHint): string {
 export function candidates(hints: readonly PublishedHint[], minute: number): PublishedHint[] {
   return hints
     .filter((hint) => hint.fromMinute <= minute && minute < hint.toMinute && hint.score > SCORE_FLOOR)
-    .sort((a, b) => b.score - a.score || a.fromMinute - b.fromMinute || (hintKey(a) < hintKey(b) ? -1 : hintKey(a) > hintKey(b) ? 1 : 0));
+    .sort((a, b) => b.score - a.score || a.fromMinute - b.fromMinute || compareText(hintKey(a), hintKey(b)));
 }
 
 /** Smooth start and stop: 0 at 0, 1 at 1, level at both ends. */

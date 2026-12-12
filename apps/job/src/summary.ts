@@ -15,7 +15,7 @@ const number = (value: number): string => value.toLocaleString('en-US');
 
 /** A cell of a Markdown table: one line, and no bar that would end the cell early. */
 function cell(text: string): string {
-  return text.replace(/\s+/g, ' ').replaceAll('|', '\\|').trim();
+  return text.replace(/\s+/g, ' ').replaceAll('|', String.raw`\|`).trim();
 }
 
 function table(rows: readonly (readonly [string, string])[]): string[] {
@@ -29,9 +29,16 @@ function counts(record: Readonly<Record<string, number>>): string {
 
 export type TickSummary = { record: RunRecord; hours: readonly string[]; alerts: readonly Alert[]; status: string; paused: boolean };
 
+/** The hours a run lived: none, one, or the first to the last. */
+function hoursLived(hours: readonly string[]): string {
+  if (hours.length === 0) return 'none';
+  if (hours.length === 1) return `1 (${hours[0] ?? ''})`;
+  return `${String(hours.length)} (${hours[0] ?? ''} to ${hours.at(-1) ?? ''})`;
+}
+
 export function tickSummary(input: TickSummary): string {
   const { record, hours } = input;
-  const lived = hours.length === 0 ? 'none' : hours.length === 1 ? `1 (${hours[0] ?? ''})` : `${String(hours.length)} (${hours[0] ?? ''} to ${hours.at(-1) ?? ''})`;
+  const lived = hoursLived(hours);
   const usage = Object.entries(record.modelUsage).sort(([a], [b]) => (a < b ? -1 : 1));
   return [
     `## Modelora ${input.paused ? 'paused tick' : 'tick'}: exit ${String(record.exitCode)}`,
@@ -70,6 +77,14 @@ export type DailySummary = {
   budgets: BudgetsConfig;
 };
 
+/** What the daily backup did, in one line of the table. */
+function backupLine(backup: BackupReport | null): string {
+  if (backup === null) return 'not asked for (no --backups folder)';
+  if (backup.founding === null) return 'nothing to back up: the village is not founded';
+  const written = backup.written.length === 0 ? 'none, all up to date' : backup.written.join(', ');
+  return `${String(backup.dayFiles)} day files; written now: ${written}`;
+}
+
 export function dailySummary(input: DailySummary): string {
   const { backup, budgets } = input;
   const share = (used: number, budget: number): string => `${number(used)} of ${number(budget)} (${budget === 0 ? '0' : ((used / budget) * 100).toFixed(0)}%)`;
@@ -81,7 +96,7 @@ export function dailySummary(input: DailySummary): string {
       ['Run', input.runId],
       ['Day', input.date],
       ['Checkpoint', input.checkpoint],
-      ['Backup', backup === null ? 'not asked for (no --backups folder)' : backup.founding === null ? 'nothing to back up: the village is not founded' : `${String(backup.dayFiles)} day files; written now: ${backup.written.length === 0 ? 'none, all up to date' : backup.written.join(', ')}`],
+      ['Backup', backupLine(backup)],
     ]),
     '',
     `### Model budget on ${input.date}`,

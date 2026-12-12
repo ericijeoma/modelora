@@ -4,9 +4,8 @@
  * The state of the village is never stored on its own. It is the newest checkpoint with every
  * later event folded into it (MODELORA.md 9.3, D-010).
  */
-import { hoursBetween, nextHour, previousHour } from '@modelora/contracts';
 import type { EventLogAccess, EventType, Founding, HourId, NewEventOf, PayloadOf, Rules, SimulatingEngine, VillageState } from '@modelora/contracts';
-import { EVENT_SCHEMA_VERSION, townTime } from '@modelora/contracts';
+import { EVENT_SCHEMA_VERSION, hoursBetween, nextHour, previousHour, townTime } from '@modelora/contracts';
 import { InvariantError, hashValue } from '@modelora/utilities';
 
 export type Village = {

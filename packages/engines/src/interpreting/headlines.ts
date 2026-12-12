@@ -8,7 +8,7 @@
  */
 import { HeadlineRecordSchema, TEXT_SIGNAL_KINDS, UNKNOWN_SUBJECT, dateOfHour, hoursBetween } from '@modelora/contracts';
 import type { FeedItem, HeadlineInput, HeadlineRecord, RegistryEntity, Signal, SubjectInput } from '@modelora/contracts';
-import { hashValue } from '@modelora/utilities';
+import { compareText, hashValue } from '@modelora/utilities';
 import { z } from 'zod';
 
 import { loudnessOfEvidence, mergeEvidence } from './loudness.ts';
@@ -61,7 +61,9 @@ export function subjectsFor(entities: readonly RegistryEntity[], items: readonly
   const scored = models
     .map((entity) => {
       const line = (entity.lineId ?? '').split('.').slice(1).join(' ');
-      const score = mentioned(entity.name) ? 2 : mentioned(line) ? 1 : 0;
+      let score = 0;
+      if (mentioned(entity.name)) score = 2;
+      else if (mentioned(line)) score = 1;
       return { entity, line, score };
     })
     .filter((entry) => entry.score > 0)
@@ -72,14 +74,14 @@ export function subjectsFor(entities: readonly RegistryEntity[], items: readonly
   return [
     ...scored.map(({ entity, line }) => ({ id: entity.id, names: [...new Set([entity.name, line].filter((name) => name.length > 0))] })),
     ...houses.map((house) => ({ id: house.id, names: [...new Set([house.name, house.id])] })),
-  ].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  ].sort((a, b) => compareText(a.id, b.id));
 }
 
 export type Batch = { headlines: HeadlineInput[]; itemOf: Map<string, FeedItem>; dropped: FeedItem[] };
 
 /** The batch of one request: the 20 headlines with the most points, each under a short local key. */
 export function batchOf(items: readonly FeedItem[]): Batch {
-  const ranked = [...items].sort((a, b) => b.points - a.points || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const ranked = [...items].sort((a, b) => b.points - a.points || compareText(a.id, b.id));
   const chosen = ranked.slice(0, MAX_HEADLINES);
   const itemOf = new Map<string, FeedItem>();
   const headlines = chosen.map((item, index) => {
@@ -178,7 +180,8 @@ export function signalsFrom(accepted: readonly Accepted[], recentSignals: readon
     const { record } = entry;
     const entity = record.subjectId === UNKNOWN_SUBJECT ? undefined : entityById.get(record.subjectId);
     const claimedHouse = record.houseId !== null && entityById.get(record.houseId)?.kind === 'house' ? record.houseId : null;
-    const houseId = entity === undefined ? claimedHouse : entity.kind === 'house' ? entity.id : entity.houseId;
+    let houseId = claimedHouse;
+    if (entity !== undefined) houseId = entity.kind === 'house' ? entity.id : entity.houseId;
     const kind = entity === undefined ? 'rumor' : record.kind;
     const subjectId = entity === undefined ? UNKNOWN_SUBJECT : entity.id;
     const strangerName = entity === undefined ? record.unknownName : null;
@@ -191,7 +194,7 @@ export function signalsFrom(accepted: readonly Accepted[], recentSignals: readon
   const signals: Signal[] = [];
   for (const draft of [...drafts.values()].sort((a, b) => (a.subjectId + a.kind < b.subjectId + b.kind ? -1 : 1))) {
     const items = draft.entries.map((entry) => entry.item);
-    const fresh = { domains: [...new Set(items.map((item) => item.domain).filter((domain) => domain.length > 0))].sort(), points: items.reduce((sum, item) => sum + item.points, 0) };
+    const fresh = { domains: [...new Set(items.map((item) => item.domain).filter((domain) => domain.length > 0))].sort(compareText), points: items.reduce((sum, item) => sum + item.points, 0) };
     const first = draft.entries[0];
     if (first === undefined) continue;
     const earlier = recentSignals
@@ -199,7 +202,7 @@ export function signalsFrom(accepted: readonly Accepted[], recentSignals: readon
       .filter((signal) => Math.abs(hoursBetween(signal.observedHour, hourId)) <= MERGE_HOURS)
       .sort((a, b) => b.revision - a.revision || (a.observedHour < b.observedHour ? 1 : -1))[0];
     const evidence = earlier === undefined ? fresh : mergeEvidence(earlier.evidence, fresh);
-    const feedItemIds = [...new Set([...(earlier?.feedItemIds ?? []), ...items.map((item) => item.id)])].sort();
+    const feedItemIds = [...new Set([...(earlier?.feedItemIds ?? []), ...items.map((item) => item.id)])].sort(compareText);
     const weightBefore = earlier === undefined ? 0 : earlier.feedItemIds.length;
     const valence = ((earlier?.valence ?? 0) * weightBefore + draft.entries.reduce((sum, entry) => sum + entry.record.valence, 0)) / (weightBefore + draft.entries.length);
     const keyword = draft.entries.map((entry) => entry.record.featureKeyword).find((value) => value !== null) ?? earlier?.data.featureKeyword;

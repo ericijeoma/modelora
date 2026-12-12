@@ -13,7 +13,7 @@ import type {
   StoredEvent,
   TickRecord,
 } from '@modelora/contracts';
-import { ContractError, InvariantError } from '@modelora/utilities';
+import { compareText, ContractError, InvariantError } from '@modelora/utilities';
 import type { Clock } from '@modelora/utilities';
 
 import { validated } from '../db/index.ts';
@@ -55,7 +55,9 @@ function kept<T>(value: T): T {
 
 /** Runs plain code as a promise, so that a thrown error rejects the promise, as it does for the real log. */
 function attempt<T>(work: () => T): Promise<T> {
-  return new Promise((resolve) => {
+  // NOSONAR below: the work runs now, as it does in the real one, and a throw becomes a rejection.
+  // An async function would need an await to pass the lint (require-await), and would add none here.
+  return new Promise((resolve) => { // NOSONAR
     resolve(work());
   });
 }
@@ -231,7 +233,7 @@ export class FakeEventLog implements EventLogAccess {
 
   loadCheckpoint(atOrBefore: HourId): Promise<Checkpoint | null> {
     return attempt(() => {
-      const hours = [...this.#checkpoints.keys()].filter((hourId) => hourId <= atOrBefore).sort();
+      const hours = [...this.#checkpoints.keys()].filter((hourId) => hourId <= atOrBefore).sort(compareText);
       const newest = hours.at(-1);
       return newest === undefined ? null : (this.#checkpoints.get(newest)?.checkpoint ?? null);
     });

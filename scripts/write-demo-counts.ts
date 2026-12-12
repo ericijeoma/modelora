@@ -14,6 +14,7 @@ import { join, resolve } from 'node:path';
 
 import { FeedsConfigSchema, IdentityRulesSchema } from '@modelora/contracts';
 import { parseCatalogId } from '@modelora/engines';
+import { compareText } from '@modelora/utilities';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const WINDOW_DAYS = 30;
@@ -34,7 +35,7 @@ for (const entry of catalog.data) {
 const takenAt = new Date();
 const since = Math.floor(takenAt.getTime() / 1000) - WINDOW_DAYS * 86_400;
 const counts: Record<string, number> = {};
-for (const term of [...terms].sort()) {
+for (const term of [...terms].sort(compareText)) {
   const url = new URL(SEARCH);
   url.searchParams.set('tags', 'story');
   url.searchParams.set('query', term);

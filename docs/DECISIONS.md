@@ -1054,6 +1054,53 @@ failed, 11 not applicable". The failures had three causes, none of them in the v
   Each fix was verified with it under the conditions of the runner (`FORCE_COLOR=1`,
   `GITHUB_ACTIONS=true`, a summary file that stayed empty).
 
+### D-063 The owner's SonarLint report (2026-12-12)
+
+The owner's editor (SonarLint) listed 923 warnings and no errors. 643 were in `api/index.js`, the
+generated bundle (D-061), almost all of it third-party code; 2 were JSON schemas the editor could
+not download while offline. The other 278, in 92 files, were handled as follows.
+
+- **A real slowdown, fixed.** `realNameOf` stripped a trailing "(tag)" with
+  `/\s*\([^()]*\)\s*$/`, which backtracks over a run of spaces: a catalog name with 40,000 spaces
+  took 2.9 s, and the time grows with the square of the length. The catalog comes from outside, so
+  one odd entry could stall the hourly tick. It is now a plain scan (0.2 ms); the trims of `-`, `.`
+  and `/` that used similar patterns are scans too (`trimEdges` in `@modelora/utilities`). Before
+  the change, the old and new `slugify`, `parseCatalogId`, `realNameOf` and `priceLevelOf` were
+  compared on 100,000 random inputs each and on every entry of the saved catalog: identical. A test
+  now holds the time on a 200,000-space name under half a second.
+- **Sorting made explicit, not changed.** Every `sort()` of text now passes `compareText`: code-unit
+  order, exactly what `sort()` did, as a property test shows. SonarLint's own suggestion,
+  `localeCompare`, would have made the order depend on the machine's language and broken replay.
+  Typed for strings, `compareText` also proves at compile time that nothing numeric is sorted as
+  text. It lives in `utilities/random` beside `canonicalJson`, so the Simulating engine may use it
+  (R4); the engine's `support.ts` now re-exports it instead of keeping its own copy. The viewer,
+  which may not import utilities (R8), has its own in `apps/viewer/src/order.ts`.
+- **Kept on purpose, marked `NOSONAR` with the reason beside it:** `| 0` in the sfc32 generator
+  (it wraps to 32 bits; `Math.trunc` does not, and every seeded sequence would change);
+  `charCodeAt` in the two hashes (`codePointAt` would change ids and looks made from names with
+  emoji); `!(price > floor)` (true for NaN, unlike `<=`); the snapshot of keys in the action
+  rounds; the fakes' promise helper (an `async` function fails `require-await`); the viewer's entry
+  promise chain (a catch must rethrow, 12.1); one regular expression that reads only our own build.
+- **Rules turned off for this repository** in `.vscode/settings.json`, each with its reason there:
+  sorting (S2871: after the change it still asks for `localeCompare`, the one thing that must not be
+  used), awaits in loops (sequential on purpose), size metrics (cognitive complexity, parameter counts and
+  the like: splitting mutation-tested functions to meet a count risks them for nothing), PATH
+  lookups in scripts, and
+  `tabindex` on the status page's scrolling `<main>` (axe requires it). `tests/review/**`, a tool
+  that takes pictures and checks nothing, is not analysed.
+- **Everything else fixed as asked:** `String.raw` for escaped backslashes, `\d`, `replaceAll`,
+  `toSorted` and `toReversed` instead of sorting in place, `find` for `filter(...)[0]`, merged
+  imports and `push` calls, block bodies instead of `void`, helpers moved out of the functions that
+  held them, no object literals as parameter defaults, a `for` loop that tests its own counter, a
+  tour field renamed from `then` (an object with `then` looks like a promise), the duplicated CSS
+  selectors merged, an `<output>` for the status time, and assertions in two tests that had none
+  SonarLint could see. knip's schema is read from the installed package, so it works offline.
+- **Nested ternaries and template literals, fixed everywhere (S3358, S4624).** SonarLint analyses
+  only the files open in the editor, so a checker built on the TypeScript compiler found every
+  site in the repository, at least as strictly as SonarLint counts them: 75. Each became named
+  steps: a variable, an `if` chain, or a small function, with the same result (`a < b ? -1 : a > b
+  ? 1 : 0` became `compareText`). The checker now finds none, and both rules are on.
+
 ## Proposed changes
 
 ### P-001 `MODELORA.md` is git-ignored, but S0.7 and S8.1 assume it is in the repository

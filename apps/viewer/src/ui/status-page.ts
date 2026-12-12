@@ -17,7 +17,8 @@ export function renderStatus(root: { tiles: HTMLElement; asOf: HTMLElement; degr
   const tiles = tilesOf(health, nowMs);
   fill(root.tiles, tiles.map(tileElement));
   const red = tiles.filter((tile) => tile.red).length;
-  root.asOf.textContent = `Report of ${health.publishedAt.slice(0, 16).replace('T', ' ')} UTC · ${red === 0 ? 'all tiles are fine' : `${String(red)} of ${String(tiles.length)} tiles need a look`}`;
+  const verdict = red === 0 ? 'all tiles are fine' : `${String(red)} of ${String(tiles.length)} tiles need a look`;
+  root.asOf.textContent = `Report of ${health.publishedAt.slice(0, 16).replace('T', ' ')} UTC · ${verdict}`;
   root.degradationsPanel.hidden = health.degradations.length === 0;
   fill(root.degradations, health.degradations.map((entry) => el('li', { text: `${entry.dependency}: ${entry.reason} (${String(entry.count)} times, last ${entry.lastAt.slice(0, 16).replace('T', ' ')})` })));
 }

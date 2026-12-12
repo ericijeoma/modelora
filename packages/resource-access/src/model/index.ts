@@ -14,7 +14,7 @@
  * never logged, stored or put in an error.
  */
 import type { BudgetsConfig, ChatMessage, DateId, Degradation, ModelAccess, ModelForm, ModelOutcome, ModelTask, ModelUsage, ModelUsageRow, ModelsConfig } from '@modelora/contracts';
-import { BudgetGuard, ExternalError, dateIdOf, estimateTokens } from '@modelora/utilities';
+import { BudgetGuard, compareText, dateIdOf, estimateTokens, ExternalError } from '@modelora/utilities';
 import type { Clock, Logger, Reservation } from '@modelora/utilities';
 import { z } from 'zod';
 
@@ -83,6 +83,13 @@ function describeIssues(error: z.ZodError): string {
     .slice(0, 5)
     .map((issue) => `${issue.path.length > 0 ? issue.path.map(String).join('.') : '(root)'}: ${issue.message}`)
     .join('; ');
+}
+
+/** The address without the slashes it may end in, in one pass (a regular expression could backtrack). */
+function withoutTrailingSlashes(url: string): string {
+  let end = url.length;
+  while (end > 0 && url[end - 1] === '/') end -= 1;
+  return url.slice(0, end);
 }
 
 export class HttpModel implements ModelAccess {
@@ -253,7 +260,7 @@ export class HttpModel implements ModelAccess {
   async #send(modelId: string, task: ModelTask, messages: ChatMessage[], formName: string, schema: unknown): Promise<{ status: number; text: string }> {
     const { apiKey, baseUrl, budgets, models } = this.#options;
     try {
-      const response = await this.#fetch(`${baseUrl.replace(/\/+$/, '')}/chat/completions`, {
+      const response = await this.#fetch(`${withoutTrailingSlashes(baseUrl)}/chat/completions`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}` },
         body: JSON.stringify({
@@ -329,7 +336,7 @@ export class HttpModel implements ModelAccess {
   }
 
   async #markRetired(modelId: string): Promise<void> {
-    const retired = [...new Set([...(await this.retiredModels()), modelId])].sort();
+    const retired = [...new Set([...(await this.retiredModels()), modelId])].sort(compareText);
     await withDatabase('marking a model retired', () =>
       this.#options.database.execute(writeFlag(this.#t.kv, RETIRED_MODELS, JSON.stringify(retired), this.#options.clock.now())),
     );

@@ -8,7 +8,7 @@
  */
 import { dateOfHour, daysBetween } from '@modelora/contracts';
 import type { CatalogEntry, DataSignalKind, ModelPortrait, Observation, RegistryAlias, RegistryEntity, Rules, Signal, Sighting } from '@modelora/contracts';
-import { canonicalJson, hashValue } from '@modelora/utilities';
+import { canonicalJson, compareText, hashValue } from '@modelora/utilities';
 
 import { canonicalFirst, citizenIdOf, classifyId, lineIdOf, parseCatalogId, patternOf, portraitOf, slugify, viewOf } from './identity.ts';
 import type { ParsedId } from './identity.ts';
@@ -100,7 +100,7 @@ export function diffCatalog(memory: CatalogMemory, entries: readonly CatalogEntr
 
   // ---- 1. Sightings: presence and pending field changes ----------------------------------------
   const listed = new Set<string>();
-  for (const entry of [...entries].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))) {
+  for (const entry of [...entries].sort((a, b) => compareText(a.id, b.id))) {
     if (listed.has(entry.id)) continue;
     listed.add(entry.id);
     const known = before.get(entry.id);
@@ -192,8 +192,7 @@ export function diffCatalog(memory: CatalogMemory, entries: readonly CatalogEntr
   for (const [citizenId, group] of [...groups.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
     const entity = entityById.get(citizenId);
     if (entity?.portrait === null || entity === undefined || entity.status === 'retired') continue;
-    const present = group.sightings.filter((sighting) => sighting.present);
-    const canonical = present[0];
+    const canonical = group.sightings.find((sighting) => sighting.present);
 
     if (canonical === undefined) {
       const absentFor = Math.min(...group.sightings.map((sighting) => streak(sighting.sinceSeq, seq)));
@@ -242,7 +241,7 @@ export function diffCatalog(memory: CatalogMemory, entries: readonly CatalogEntr
 
   return {
     observation,
-    sightings: [...changed].sort().map((catalogId) => after.get(catalogId)).filter((sighting) => sighting !== undefined),
+    sightings: [...changed].sort(compareText).map((catalogId) => after.get(catalogId)).filter((sighting) => sighting !== undefined),
     entities: [...upserts.values()].sort((a, b) => (a.id < b.id ? -1 : 1)),
     // One alias names one entity: the first claim stands.
     aliases: aliases.filter((alias, index) => aliases.findIndex((other) => other.alias === alias.alias) === index),

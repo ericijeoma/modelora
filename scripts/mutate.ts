@@ -91,7 +91,8 @@ for (const name of scopes) {
   const scope = SCOPES[name];
   if (scope === undefined) continue;
   const status = runScope(name, scope, full, only);
-  process.stdout.write(`mutate: scope ${name} ${status === 0 ? 'passed' : `FAILED (exit ${String(status)})`}\n`);
+  const verdict = status === 0 ? 'passed' : `FAILED (exit ${String(status)})`;
+  process.stdout.write(`mutate: scope ${name} ${verdict}\n`);
   if (status !== 0) failed += 1;
 }
 process.exit(failed === 0 ? 0 : 1);

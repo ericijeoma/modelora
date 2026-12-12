@@ -3,7 +3,7 @@
  */
 import { addDays, addHours, dateOfHour, hourOfDay, hoursBetween } from '@modelora/contracts';
 import type { Citizen, DateId, HourId, ModelPortrait, Rules, Signal, SignalKind, VillageState } from '@modelora/contracts';
-import { createRandom, hashValue } from '@modelora/utilities';
+import { compareText, createRandom, hashValue } from '@modelora/utilities';
 import type { Random } from '@modelora/utilities';
 
 const MAKERS = ['amberfield', 'brookmoor', 'copperfen', 'dunmere', 'elmstead', 'foxhollow', 'greywater', 'hollin', 'ironvale', 'juniper-row'] as const;
@@ -71,7 +71,7 @@ export class OutsideWorld {
       generation,
       displayName: `${titled(line)} ${generation}`,
       parentId: parent?.id ?? null,
-      capabilities: [...new Set(capabilities)].sort(),
+      capabilities: [...new Set(capabilities)].sort(compareText),
       contextLength: random.pick([64_000, 128_000, 200_000, 1_000_000]),
       priceLevel: random.int(5, 95),
       createdAt: 1_790_000_000 + this.portraits.size,
@@ -133,7 +133,7 @@ export class OutsideWorld {
     const signals = this.due(hourId, state);
     if (living.length === 0) return signals;
     const someone = (): Citizen => random.pick(living);
-    const houses = Object.keys(state.houses).sort();
+    const houses = Object.keys(state.houses).sort(compareText);
     const say = (kind: SignalKind, citizen: Citizen, loudness: number, valence: number, words: string, data: Signal['data'] = {}): Signal =>
       this.#signal(hourId, kind, citizen, loudness, valence, `${citizen.displayName} ${words}`, { portrait: this.portraits.get(citizen.id), ...data });
 
@@ -155,8 +155,10 @@ export class OutsideWorld {
       const rivals = living.filter((citizen) => citizen.id !== first.id && citizen.job === first.job);
       const second = random.pick(rivals.length > 0 ? rivals : living.filter((citizen) => citizen.id !== first.id));
       const loudness = random.float(4, 7);
-      signals.push(say('contest_win', first, loudness, 0.7, `beat ${second.displayName} in a contest.`, { otherId: second.id }));
-      signals.push(say('contest_loss', second, loudness, -0.6, `lost a contest to ${first.displayName}.`, { otherId: first.id }));
+      signals.push(
+        say('contest_win', first, loudness, 0.7, `beat ${second.displayName} in a contest.`, { otherId: second.id }),
+        say('contest_loss', second, loudness, -0.6, `lost a contest to ${first.displayName}.`, { otherId: first.id }),
+      );
     }
     if (random.chance(this.#rates.outage)) signals.push(say('outage', someone(), random.float(3, 6), -0.5, 'is under the weather today.'));
     if (random.chance(this.#rates.feature)) {
@@ -165,7 +167,7 @@ export class OutsideWorld {
       const missing = this.#rules.features.rows.flatMap((row) => (row.capability !== null && portrait !== undefined && !portrait.capabilities.includes(row.capability) ? [row.capability] : []));
       if (portrait !== undefined && missing.length > 0) {
         const capability = random.pick(missing);
-        const updated = { ...portrait, capabilities: [...portrait.capabilities, capability].sort() };
+        const updated = { ...portrait, capabilities: [...portrait.capabilities, capability].sort(compareText) };
         this.portraits.set(citizen.id, updated);
         signals.push(this.#signal(hourId, 'feature_gained', citizen, this.#rules.rulebook.signals.feature_gained.baseLoudness ?? 2, 0.6, `${citizen.displayName} has learned something new.`, { featureKeyword: capability, portrait: updated }));
       }
@@ -245,9 +247,10 @@ export class OutsideWorld {
         this.#at(addHours(hourId, 1 + blow * random.int(3, 8)), (now, later) => {
           const members = Object.values(now.citizens).filter((citizen) => citizen.status !== 'dead' && citizen.houseId === houseId).sort((a, b) => (a.id < b.id ? -1 : 1));
           const target = members[blow % Math.max(1, members.length)];
-          return target === undefined
-            ? [this.#signal(later, 'house_bad_news', { id: houseId, houseId }, loudness, -0.9, 'Hard times for the house.')]
-            : [this.#signal(later, blow % 2 === 0 ? 'criticism' : 'house_bad_news', blow % 2 === 0 ? target : { id: houseId, houseId }, loudness, -0.95, blow % 2 === 0 ? `${target.displayName} is at the heart of a scandal.` : 'The scandal of the house grows.', blow % 2 === 0 ? { portrait: this.portraits.get(target.id) } : {})];
+          if (target === undefined) return [this.#signal(later, 'house_bad_news', { id: houseId, houseId }, loudness, -0.9, 'Hard times for the house.')];
+          // Every other blow falls on one member, the rest on the house as a whole.
+          if (blow % 2 === 0) return [this.#signal(later, 'criticism', target, loudness, -0.95, `${target.displayName} is at the heart of a scandal.`, { portrait: this.portraits.get(target.id) })];
+          return [this.#signal(later, 'house_bad_news', { id: houseId, houseId }, loudness, -0.95, 'The scandal of the house grows.', {})];
         });
       }
     }

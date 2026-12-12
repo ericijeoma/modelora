@@ -18,7 +18,8 @@ export function entryScripts(html: string): string[] {
 
 /** What a built script imports statically. A dynamic `import()` is not loaded at first, and is not followed. */
 export function staticImports(code: string): string[] {
-  const found = [...code.matchAll(/(?:^|[;}\s])import\s*(?:[\w$*{},\s]+?\s*from\s*)?["']([^"']+)["']/g), ...code.matchAll(/(?:^|[;}\s])export\s*(?:\*|\{[^}]*\})\s*from\s*["']([^"']+)["']/g)];
+  // It reads the viewer's own built files, never text from outside, so backtracking cannot be forced on it.
+  const found = [...code.matchAll(/(?:^|[;}\s])import\s*(?:[\w$*{},\s]+?\s*from\s*)?["']([^"']+)["']/g), ...code.matchAll(/(?:^|[;}\s])export\s*(?:\*|\{[^}]*\})\s*from\s*["']([^"']+)["']/g)]; // NOSONAR
   return [...new Set(found.map((match) => match[1] ?? ''))];
 }
 

@@ -142,7 +142,7 @@ function createTownManager(parts: { eventLog: EventLogAccess; rules: { load(): P
   }
 
   return {
-    async liveMissingHours(context, options = { useModel: true }): Promise<TownReport> {
+    async liveMissingHours(context, options): Promise<TownReport> {
       const village = await loadVillage(eventLog, simulating);
       if (village === null || (await eventLog.isPaused())) return NOTHING;
       const { founding } = village;
@@ -172,7 +172,7 @@ function createTownManager(parts: { eventLog: EventLogAccess; rules: { load(): P
         const result = simulating.simulateHour(simulating.fold(before, skipped), due, rules, hourId, seed);
         const simulated: NewEvent[] = [...skipped, ...result.events];
         // Hours already in the past are told from templates: nobody is watching them live. The waking hour is not told at all.
-        const useModel = options.useModel && hoursBetween(now, hourId) >= 0;
+        const useModel = (options?.useModel ?? true) && hoursBetween(now, hourId) >= 0;
         const scenes = waking ? [] : await narrate({ hourId, result, rules, seed, useModel, degradations });
         const dayStarted = result.events.find((event) => event.type === 'calendar.day_started');
         const episode =

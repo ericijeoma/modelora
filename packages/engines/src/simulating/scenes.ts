@@ -42,7 +42,7 @@ export function sceneFor(
   tick: Tick,
   scene: { placeId: string; verb: Verb; atMinute: number; participantIds: readonly string[]; loudness: number; signalId: string | null; firstMeeting: boolean; causes: readonly string[]; group?: boolean },
 ): SceneDraft {
-  const members = scene.group === true ? 'gathering' : [...scene.participantIds].sort();
+  const members = scene.group === true ? 'gathering' : [...scene.participantIds].sort(compareText);
   const sceneKey = hashValue(['scene', tick.hourId, scene.placeId, scene.verb, members, scene.group === true ? 0 : scene.atMinute]);
   const score = sceneScore(tick, scene);
   const known = tick.scenes.find((draft) => draft.sceneKey === sceneKey);
@@ -121,7 +121,7 @@ export function buildScenes(tick: Tick): SimulationResult['scenes'] {
       loudness: draft.loudness,
       placeId: draft.placeId,
       atMinute: draft.atMinute,
-      participantIds: [...draft.participantIds].sort(),
+      participantIds: [...draft.participantIds].sort(compareText),
       causes: [...draft.causes],
     }));
 }

@@ -12,6 +12,14 @@ import { compareText, need, sortedKeys } from './support.ts';
 import type { Tick } from './tick.ts';
 import { recentLoudness, seasonOf } from './world.ts';
 
+/** The state of a building at a stage of construction: open from stage 4. */
+function constructionState(stage: number): 'open' | 'construction3' | 'construction2' | 'construction1' {
+  if (stage >= 4) return 'open';
+  if (stage === 3) return 'construction3';
+  if (stage === 2) return 'construction2';
+  return 'construction1';
+}
+
 /** The constants the fold needs to let time pass, copied from the rules into the log every day (D-010). */
 export function lawsOf(rules: Rules): Laws {
   const retention = {} as Laws['emotionRetentionPerHour'];
@@ -57,12 +65,12 @@ function startDay(tick: Tick): void {
     setStanding(tick, citizen.id, { fame: drifted }, 'drift', [tick.dayCause]);
   }
 
-  // Buildings go up one stage per town day (5.4).
+  // Buildings go up one stage per town day (5.4); `constructionState` names each stage.
   for (const placeId of sortedKeys(tick.state.places)) {
     const place = need(tick.state.places[placeId], 'place');
     if (place.constructionStage >= 4) continue;
     const stage = place.constructionStage + 1;
-    const state = stage >= 4 ? 'open' : stage === 3 ? 'construction3' : stage === 2 ? 'construction2' : 'construction1';
+    const state = constructionState(stage);
     tick.emit('place.construction_advanced', { place: { ...place, constructionStage: stage, state } }, { causes: [tick.dayCause] });
   }
 }
@@ -118,7 +126,7 @@ function elections(tick: Tick): void {
       .sort((a, b) => b.standing.fame - a.standing.fame || compareText(a.id, b.id))
       .slice(0, rules.maxCandidates)
       .map((citizen) => citizen.id)
-      .sort();
+      .sort(compareText);
     const planned = hourOfDate(tick.date, rules.decidedAtHour);
     const decidesAt = hoursBetween(tick.hourId, planned) > 0 ? planned : addHours(tick.hourId, 1);
     const electionId = hashValue(['election', tick.day]);

@@ -2,6 +2,7 @@
  * Small helpers shared by the Simulating engine. Nothing here reads a clock, a file or the network
  * (R4): the engine may import only `contracts` and the seeded random helper.
  */
+import { compareText } from '@modelora/utilities/random';
 
 /** A bug inside the Simulating engine or in the data it was handed. It aborts the tick (12.1). */
 export class SimulationError extends Error {
@@ -36,13 +37,11 @@ export function totalLoudness(loudnesses: Iterable<number>): number {
 
 /** Ids in ascending order. The engine walks every collection in this order, so output never depends on insertion order (P1, P3). */
 export function sortedKeys(record: Readonly<Record<string, unknown>>): string[] {
-  return Object.keys(record).sort();
+  return Object.keys(record).sort(compareText);
 }
 
-export function compareText(a: string, b: string): number {
-  if (a < b) return -1;
-  return a > b ? 1 : 0;
-}
+/** The order of ids and names, by UTF-16 code units: one definition for the whole Town System. */
+export { compareText };
 
 /** The key of an unordered pair of ids. */
 export function pairKey(a: string, b: string): string {

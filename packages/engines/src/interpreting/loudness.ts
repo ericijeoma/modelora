@@ -5,6 +5,7 @@
  */
 import { BOUNDS } from '@modelora/contracts';
 import type { SignalEvidence } from '@modelora/contracts';
+import { compareText } from '@modelora/utilities';
 
 /** The loudness of a signal from how many distinct domains carried it and how many points its stories drew. */
 export function loudnessOf(distinctSources: number, totalPoints: number): number {
@@ -20,5 +21,5 @@ export function loudnessOfEvidence(evidence: SignalEvidence): number {
 
 /** The evidence of two sets of feed items merged into one signal: distinct domains, summed points. */
 export function mergeEvidence(a: SignalEvidence, b: SignalEvidence): SignalEvidence {
-  return { domains: [...new Set([...a.domains, ...b.domains])].sort(), points: a.points + b.points };
+  return { domains: [...new Set([...a.domains, ...b.domains])].sort(compareText), points: a.points + b.points };
 }

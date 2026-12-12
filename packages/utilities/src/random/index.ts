@@ -13,7 +13,8 @@ function mix128(text: string): [number, number, number, number] {
   let h3 = 1013904242;
   let h4 = 2773480762;
   for (let index = 0; index < text.length; index += 1) {
-    const code = text.charCodeAt(index);
+    // Code units, not code points: codePointAt would hash text with emoji differently, and change every id made from it.
+    const code = text.charCodeAt(index); // NOSONAR
     h1 = h2 ^ Math.imul(h1 ^ code, 597399067);
     h2 = h3 ^ Math.imul(h2 ^ code, 2869860233);
     h3 = h4 ^ Math.imul(h3 ^ code, 951274213);
@@ -57,7 +58,7 @@ export function canonicalJson(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map((item) => canonicalJson(item)).join(',')}]`;
   const record = value as Record<string, unknown>;
   const parts: string[] = [];
-  for (const key of Object.keys(record).sort()) {
+  for (const key of Object.keys(record).sort(compareText)) {
     const item = record[key];
     if (item !== undefined) parts.push(`${JSON.stringify(key)}:${canonicalJson(item)}`);
   }
@@ -107,12 +108,13 @@ class Sfc32 implements Random {
   }
 
   #word(): number {
-    const sum = (((this.#a + this.#b) | 0) + this.#d) | 0;
-    this.#d = (this.#d + 1) | 0;
+    // Each NOSONAR below: `| 0` wraps to 32 bits, which sfc32 needs; Math.trunc does not wrap, and every seeded sequence would change.
+    const sum = (((this.#a + this.#b) | 0) + this.#d) | 0; // NOSONAR
+    this.#d = (this.#d + 1) | 0; // NOSONAR
     this.#a = this.#b ^ (this.#b >>> 9);
-    this.#b = (this.#c + (this.#c << 3)) | 0;
+    this.#b = (this.#c + (this.#c << 3)) | 0; // NOSONAR
     this.#c = (this.#c << 21) | (this.#c >>> 11);
-    this.#c = (this.#c + sum) | 0;
+    this.#c = (this.#c + sum) | 0; // NOSONAR
     return sum >>> 0;
   }
 
@@ -183,4 +185,18 @@ class Sfc32 implements Random {
 /** A generator for a seed. The same seed always gives the same sequence. */
 export function createRandom(seed: string): Random {
   return new Sfc32(seed);
+}
+
+/**
+ * The order the village sorts names, ids, hours and keys in: negative, zero or positive as `a`
+ * sorts before, with, or after `b`, by UTF-16 code units. It is the order of `sort()` with no
+ * compare function, written out, and the same on every machine, unlike `localeCompare`, whose
+ * order follows the machine's language. Typed for strings, it also proves that no list of numbers
+ * is sorted as text. It lives here, beside `canonicalJson`, because the Simulating engine may
+ * import only this module (R4) and its results must not depend on where it runs.
+ */
+export function compareText(a: string, b: string): number {
+  if (a < b) return -1;
+  if (a > b) return 1;
+  return 0;
 }

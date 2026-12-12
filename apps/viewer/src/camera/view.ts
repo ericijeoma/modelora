@@ -63,7 +63,8 @@ export function panBy(view: View, map: MapSize, dx: number, dy: number): View {
  * The view after zooming by a factor about a point of the screen: what was under that point
  * stays under it, unless the bounds of the map forbid it.
  */
-export function zoomAbout(view: View, map: MapSize, screen: Size, factor: number, anchor: Point = { x: screen.width / 2, y: screen.height / 2 }): View {
+export function zoomAbout(view: View, map: MapSize, screen: Size, factor: number, anchorAt?: Point): View {
+  const anchor = anchorAt ?? { x: screen.width / 2, y: screen.height / 2 };
   const zoom = clampZoom(view.zoom * factor);
   const under = viewportToMap(view, screen, anchor);
   const centre = { x: under.x - (anchor.x - screen.width / 2) / zoom, y: under.y - (anchor.y - screen.height / 2) / zoom };

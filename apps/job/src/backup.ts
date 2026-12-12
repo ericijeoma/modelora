@@ -12,7 +12,7 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 
 import { DateIdSchema, HashSchema, HourIdSchema, NewEventSchema, StoredEventSchema, VillageStateSchema, addDays, dateOfHour, daysBetween, hourOfDate, hoursBetween, previousHour } from '@modelora/contracts';
 import type { Checkpoint, DateId, EventLogAccess, Founding, HourId, NewEvent, StoredEvent } from '@modelora/contracts';
-import { ConfigError, InvariantError, dateIdOf } from '@modelora/utilities';
+import { compareText, ConfigError, dateIdOf, InvariantError } from '@modelora/utilities';
 import { z } from 'zod';
 
 const FORMAT = 'modelora-log-backup';
@@ -157,7 +157,7 @@ export async function restoreBackups(eventLog: EventLogAccess, directory: string
 
   const report: RestoreReport = { founding: genesis.founding, days: 0, ticks: 0, events: 0, checkpoints: 0 };
   const daysFolder = join(directory, DAYS_FOLDER);
-  const files = existsSync(daysFolder) ? readdirSync(daysFolder).filter((name) => name.endsWith('.jsonl.gz')).sort() : [];
+  const files = existsSync(daysFolder) ? readdirSync(daysFolder).filter((name) => name.endsWith('.jsonl.gz')).sort(compareText) : [];
   let expected = dateOfHour(genesis.founding.hour);
   for (const name of files) {
     const path = join(daysFolder, name);

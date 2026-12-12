@@ -21,9 +21,23 @@ function field(name: string, label: string, content: (Node | string)[]): HTMLEle
   return el('div', { class: 'card-field', attrs: { 'data-field': name } }, [el('dt', { text: label }), el('dd', {}, content)]);
 }
 
+/** A few words on how the citizen is, after the name: died, ill, or living on the outskirts. */
+function statusOf(profile: PublishedCitizenProfile): string {
+  if (profile.status === 'dead') return ' · has died';
+  if (profile.status === 'ill') return ' · is ill';
+  if (profile.residence === 'outskirts') return ' · lives on the outskirts';
+  return '';
+}
+
+/** A tie, with its affinity signed: "Ada: friend (+40)". */
+function tieText(tie: PublishedCitizenProfile['relationships'][number]): string {
+  const sign = tie.affinity > 0 ? '+' : '';
+  return `${tie.name}: ${words(tie.label)} (${sign}${String(Math.round(tie.affinity))})`;
+}
+
 /** The citizen card. `portrait` is their picture (HG-3), when the page could paint one. */
 export function citizenCard(profile: PublishedCitizenProfile, options: { following: boolean; onFollow: () => void; portrait?: HTMLCanvasElement | null }): HTMLElement {
-  const status = profile.status === 'dead' ? ' · has died' : profile.status === 'ill' ? ' · is ill' : profile.residence === 'outskirts' ? ' · lives on the outskirts' : '';
+  const status = statusOf(profile);
   return el('article', { class: 'card', attrs: { 'data-citizen': profile.id } }, [
     el('header', { class: 'card-top' }, [options.portrait ?? null, el('h3', { class: 'card-name', text: profile.name, attrs: { 'data-field': 'name' } })]),
     el('dl', {}, [
@@ -39,7 +53,7 @@ export function citizenCard(profile: PublishedCitizenProfile, options: { followi
       field('emotion', 'Feeling', [emotionText(profile)]),
       field('ambition', 'Ambition', profile.ambition === null ? ['None'] : [`${capitalised(words(profile.ambition.kind))} `, meter(`Progress ${String(Math.round(profile.ambition.progress))} of 100`, profile.ambition.progress)]),
       field('relationships', 'Closest ties', [
-        profile.relationships.length === 0 ? 'Nobody yet' : el('ul', {}, profile.relationships.slice(0, 3).map((tie) => el('li', { text: `${tie.name}: ${words(tie.label)} (${tie.affinity > 0 ? '+' : ''}${String(Math.round(tie.affinity))})` }))),
+        profile.relationships.length === 0 ? 'Nobody yet' : el('ul', {}, profile.relationships.slice(0, 3).map((tie) => el('li', { text: tieText(tie) }))),
       ]),
       field('events', 'Lately', [
         profile.events.length === 0 ? 'Nothing of note yet' : el('ol', {}, profile.events.slice(0, CARD_EVENTS).map((event) => el('li', {}, [el('time', { class: 'soft', text: `${event.hourId.slice(5, 10)} ${event.hourId.slice(11)}:00 ` }), event.text]))),

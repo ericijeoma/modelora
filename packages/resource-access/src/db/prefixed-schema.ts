@@ -37,9 +37,11 @@ export async function dropPrefixedSchema(database: Database, prefix: string): Pr
       names.map((name) => `DROP TABLE IF EXISTS ${name}`),
       'write',
     );
+    // `_` matches any one character in LIKE, so the prefix's own underscores are escaped.
+    const escaped = prefix.replaceAll('_', String.raw`\_`);
     const left = await database.execute({
-      sql: "SELECT name FROM sqlite_master WHERE name LIKE ? ESCAPE '\\' ORDER BY name",
-      args: [`${prefix.replaceAll('_', String.raw`\_`)}%`],
+      sql: String.raw`SELECT name FROM sqlite_master WHERE name LIKE ? ESCAPE '\' ORDER BY name`,
+      args: [`${escaped}%`],
     });
     return left.rows.map((row) => textColumn(row, 'name'));
   });

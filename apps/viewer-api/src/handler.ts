@@ -86,7 +86,7 @@ export function createHandler(options: HandlerOptions): Handler {
         if (id === undefined) break;
         if (!isHourId(id)) return badRequest('the hour must have the form YYYY-MM-DDTHH');
         const asked = url.searchParams.get('rev');
-        if (asked !== null && !/^[1-9][0-9]{0,8}$/.test(asked)) return badRequest('rev must be a whole number of 1 or more');
+        if (asked !== null && !/^[1-9]\d{0,8}$/.test(asked)) return badRequest('rev must be a whole number of 1 or more');
         const hour = await reader.hour(id);
         if (hour === null) return notFound(`hour ${id}`);
         const pinned = asked !== null && Number(asked) === hour.rev;

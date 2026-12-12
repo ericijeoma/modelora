@@ -29,6 +29,8 @@ window.addEventListener('error', (event) => {
   fail(event.error);
 });
 
+// A promise chain, not top-level await: a catch must rethrow (MODELORA.md 12.1), and here the failure
+// is shown to the visitor instead.
 void startVillage({
   fetch: (input, init) => window.fetch(input, init),
   now: () => Date.now(),
@@ -36,6 +38,6 @@ void startVillage({
   reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   createAudioContext: () => new AudioContext(),
   random: () => Math.random(),
-}).then((probe) => {
+}).then((probe) => { // NOSONAR
   window.__modelora = probe;
 }, fail);

@@ -574,7 +574,7 @@ const templateText = (maxChars: number) =>
     .refine((text) => !/[<>]/.test(text) && !/https?:/i.test(text), { error: 'must not contain markup or a URL' })
     .refine(
       (text) => [...text.matchAll(/\{([^{}]*)\}/g)].every((match) => (TEMPLATE_SLOTS as readonly string[]).includes(match[1] ?? '')),
-      { error: `may only use the slots ${TEMPLATE_SLOTS.map((slot) => `{${slot}}`).join(' ')}` },
+      { error: `may only use the slots ${TEMPLATE_SLOTS.map((slot) => '{' + slot + '}').join(' ')}` },
     );
 
 /** Event types that appear on the ticker. */

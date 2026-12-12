@@ -249,6 +249,20 @@ describe('portraits', () => {
     // A brand with a colon in it loses only its first part.
     expect(realNameOf({ id: 'lab/x', name: 'Lab: Model: Turbo' })).toBe('Model: Turbo');
     expect(realNameOf({ id: 'lab/very-long', name: `Lab: ${'Long '.repeat(30)}` })).toHaveLength(80);
+    // Only a bracketed tag at the very end goes, with the spaces around it.
+    expect(realNameOf({ id: 'lab/x', name: 'Lab: Model (free)   ' })).toBe('Model');
+    expect(realNameOf({ id: 'lab/x', name: 'Lab: Model (beta) Turbo' })).toBe('Model (beta) Turbo');
+    expect(realNameOf({ id: 'lab/x', name: 'Lab: Model (a) b)' })).toBe('Model (a) b)');
+    expect(realNameOf({ id: 'lab/x', name: 'Lab: Model b)' })).toBe('Model b)');
+    // A slash in a name of several words is part of the name, not an id.
+    expect(realNameOf({ id: 'lab/x', name: 'Lab: Coder 2 / Mini' })).toBe('Coder 2 / Mini');
+  });
+
+  it('read a name from the catalog in time that grows with its length, not its square', () => {
+    // The regular expression this replaced took about 3 seconds on such a name (D-063).
+    const started = performance.now();
+    expect(realNameOf({ id: 'lab/x', name: `Lab: A${' '.repeat(200_000)}B (free)` })).toBe('A B');
+    expect(performance.now() - started).toBeLessThan(500);
   });
 
   it('make a name from the id when the catalog gives no real one', () => {

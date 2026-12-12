@@ -21,7 +21,7 @@ let counter = 0;
 const created: string[] = [];
 
 async function leftovers(): Promise<string[]> {
-  const found = await database.execute("SELECT name FROM sqlite_master WHERE name LIKE 'zt\\_%' ESCAPE '\\' ORDER BY name");
+  const found = await database.execute(String.raw`SELECT name FROM sqlite_master WHERE name LIKE 'zt\_%' ESCAPE '\' ORDER BY name`);
   return found.rows.map((row) => textColumn(row, 'name'));
 }
 

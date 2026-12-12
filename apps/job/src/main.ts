@@ -35,7 +35,8 @@ export async function runJob(argv: readonly string[], world: JobWorld, output: J
         const message = String(redact(error instanceof Error ? error.message : String(error), output.scrub));
         const problems = error instanceof ConfigError ? error.problems.map((problem) => String(redact(problem, output.scrub))) : [];
         world.logger.fatal('job.failed', { command: name, error });
-        output.error(`pnpm job ${name}: ${message}\n${problems.map((problem) => `  ${problem}\n`).join('')}`);
+        const listed = problems.map((problem) => `  ${problem}\n`).join('');
+        output.error(`pnpm job ${name}: ${message}\n${listed}`);
         if (name === 'tick' || name === 'daily') writeSummary(failureSummary({ runId: world.runId, command: name, error: message }), { stepSummaryPath: world.environment.GITHUB_STEP_SUMMARY, fallbackPath: join(world.root, '.data', 'last-run.md') });
         return EXIT_BUG;
       },

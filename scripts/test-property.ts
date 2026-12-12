@@ -30,7 +30,8 @@ const files = folders.flatMap((folder) =>
     .map((name) => relative(ROOT, join(ROOT, folder, name)).replaceAll('\\', '/')),
 );
 if (files.length === 0) {
-  process.stderr.write(`test:property FAILED: no property test files found${scope === undefined ? '' : ` for scope "${scope}"`}\n`);
+  const where = scope === undefined ? '' : ` for scope "${scope}"`;
+  process.stderr.write(`test:property FAILED: no property test files found${where}\n`);
   process.exit(1);
 }
 

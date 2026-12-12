@@ -7,7 +7,7 @@ import type { CalendarEventKind, NewEventOf, PlaceType, RuleChange, RulebookEntr
 import { hashValue } from '@modelora/utilities/random';
 
 import { hallId } from './map.ts';
-import { clamp, need, round2, sortedKeys } from './support.ts';
+import { clamp, compareText, need, round2, sortedKeys } from './support.ts';
 import type { Tick } from './tick.ts';
 
 type FollowUp = RulebookEntry['followUps'][number];
@@ -34,7 +34,7 @@ export function startCalendarEvent(
   event: { kind: CalendarEventKind; placeId: string | null; subjectIds: readonly string[]; endsAt: string },
   causes: readonly string[],
 ): NewEventOf<'calendar.event_started'> | null {
-  const subjectIds = [...event.subjectIds].sort();
+  const subjectIds = [...event.subjectIds].sort(compareText);
   const running = Object.values(tick.state.calendarEvents).some(
     (other) => other.kind === event.kind && other.placeId === event.placeId && other.subjectIds.join('|') === subjectIds.join('|'),
   );
@@ -87,8 +87,8 @@ export function openStoryline(
 ): Storyline | null {
   const open = sortedKeys(tick.state.storylines).map((id) => need(tick.state.storylines[id], 'storyline'));
   const sameType = open.filter((other) => other.type === storyline.type);
-  const subjects = [...storyline.subjectIds].sort().join('|');
-  if (sameType.some((other) => [...other.subjectIds].sort().join('|') === subjects && other.anchorId === storyline.anchorId)) return null;
+  const subjects = [...storyline.subjectIds].sort(compareText).join('|');
+  if (sameType.some((other) => [...other.subjectIds].sort(compareText).join('|') === subjects && other.anchorId === storyline.anchorId)) return null;
   if (EMERGENT.has(storyline.type) && sameType.length >= tick.rules.storylines.maxOpenPerType) return null;
   const rule = tick.rules.storylines.types[storyline.type];
   const opened: Storyline = {

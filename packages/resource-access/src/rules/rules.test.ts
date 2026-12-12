@@ -55,7 +55,9 @@ describe('FileRules (S3.4)', () => {
       versions.add((await new FileRules(directory).load()).version);
     }
     expect(versions.size).toBe(RULES_FILE_NAMES.length);
-  });
+    // About a second alone: it copies and validates every rules file once per file. On a busy machine,
+    // under coverage, that passed the default five seconds once; the time allowed is not what it checks.
+  }, 30_000);
 
   it('rejects with a ConfigError naming the file and key when a rules file is invalid', async () => {
     const directory = copyOfRules();

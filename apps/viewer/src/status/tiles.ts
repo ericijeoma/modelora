@@ -32,6 +32,11 @@ export function tilesOf(health: Health, nowMs: number): Tile[] {
   const { heartbeat, runs, feeds, models, intake, holds, village, storage, versions } = health;
   const offered = intake.acceptedLast24h + intake.rejectedLast24h;
   const rejection = share(intake.rejectedLast24h, offered);
+  const modelLines = models.map((model) => {
+    const retired = model.retired ? ' · RETIRED' : '';
+    return `${model.modelId}: ${String(model.requestsToday)} of ${String(model.requestBudget)} requests · ${String(model.tokensToday)} of ${String(model.tokenBudget)} tokens · ${String(model.fallbacksToday)} fallbacks${retired}`;
+  });
+  const signalCounts = intake.signalsLast24h.map((signal) => `${signal.kind} ${String(signal.count)}`).join(', ');
   const used = share(storage.rowsWrittenThisMonth, storage.monthlyAllowance);
 
   return [
@@ -57,20 +62,14 @@ export function tilesOf(health: Health, nowMs: number): Tile[] {
       id: 'model',
       title: 'Model',
       red: models.some((model) => model.retired || share(model.requestsToday, model.requestBudget) > BUDGET_RED_SHARE || share(model.tokensToday, model.tokenBudget) > BUDGET_RED_SHARE),
-      lines:
-        models.length === 0
-          ? ['No models']
-          : models.map(
-              (model) =>
-                `${model.modelId}: ${String(model.requestsToday)} of ${String(model.requestBudget)} requests · ${String(model.tokensToday)} of ${String(model.tokenBudget)} tokens · ${String(model.fallbacksToday)} fallbacks${model.retired ? ' · RETIRED' : ''}`,
-            ),
+      lines: models.length === 0 ? ['No models'] : modelLines,
     },
     {
       id: 'intake',
       title: 'Intake',
       red: rejection > REJECTION_RED_SHARE,
       lines: [
-        intake.signalsLast24h.length === 0 ? 'No signals in 24 h' : `Signals in 24 h: ${intake.signalsLast24h.map((signal) => `${signal.kind} ${String(signal.count)}`).join(', ')}`,
+        intake.signalsLast24h.length === 0 ? 'No signals in 24 h' : `Signals in 24 h: ${signalCounts}`,
         `Rejected: ${String(intake.rejectedLast24h)} of ${String(offered)} (${percent(rejection)})`,
         `Unmapped feature keywords: ${intake.unmappedKeywords.length === 0 ? 'none' : intake.unmappedKeywords.join(', ')}`,
         `Unclassified ids: ${intake.unclassifiedIds.length === 0 ? 'none' : intake.unclassifiedIds.join(', ')}`,

@@ -6,7 +6,7 @@
  * Only item ids and metadata are stored, for de-duplication. Article bodies are never read.
  */
 import type { CatalogEntry, FeedBatch, FeedItem, FeedSource, FeedsAccess, FeedsConfig } from '@modelora/contracts';
-import { ExternalError, InvariantError } from '@modelora/utilities';
+import { compareText, ExternalError, InvariantError } from '@modelora/utilities';
 import type { Clock, Logger } from '@modelora/utilities';
 import { z } from 'zod';
 
@@ -38,7 +38,7 @@ const NEVER_POLLED: SourceState = { lastAttemptAt: null, lastSuccessAt: null, la
  * every term comes round. Terms are de-duplicated and sorted, so the rotation is stable.
  */
 export function selectTerms(terms: readonly string[], cursor: number, max: number): { selected: string[]; nextCursor: number } {
-  const all = [...new Set(terms.map((term) => term.trim()).filter((term) => term !== ''))].sort();
+  const all = [...new Set(terms.map((term) => term.trim()).filter((term) => term !== ''))].sort(compareText);
   if (all.length <= max) return { selected: all, nextCursor: 0 };
   const start = cursor % all.length;
   const selected = Array.from({ length: max }, (_, index) => all[(start + index) % all.length] ?? '');

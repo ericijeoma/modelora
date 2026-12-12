@@ -9,6 +9,7 @@
  * above a few hundred hertz but a quiet overtone.
  */
 import { JOBS, TOWN_MOODS, type Job, type TownMood } from '@modelora/contracts/published';
+import { compareText } from '../order.ts';
 
 export type AmbientKey = 'amb.day' | 'amb.night' | 'amb.rain' | 'amb.crowd';
 export const AMBIENT_KEYS: readonly AmbientKey[] = ['amb.day', 'amb.night', 'amb.rain', 'amb.crowd'];
@@ -160,5 +161,5 @@ export function allSoundFiles(): string[] {
     if (source.kind === 'files') for (const variant of source.variants) named.add(variant.file);
     if (source.kind === 'music') named.add(source.file);
   }
-  return [...named].sort();
+  return [...named].sort(compareText);
 }

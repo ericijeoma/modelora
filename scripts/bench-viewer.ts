@@ -119,5 +119,6 @@ const average = (performance.now() - started) / FRAMES;
 const enough = drawnCitizens >= CITIZENS && drawnFolk >= MAX_TOWNSFOLK;
 const fast = average < LIMIT_MS;
 process.stdout.write(`bench:viewer: ${String(FRAMES)} frames of hour ${HOUR_ID}: up to ${String(drawnCitizens)} citizens, ${String(drawnFolk)} townsfolk and ${String(items)} things in a frame\n`);
-process.stdout.write(`bench:viewer: ${enough ? '' : `FAILED: ${String(CITIZENS)} citizens and ${String(MAX_TOWNSFOLK)} townsfolk are needed. `}average ${average.toFixed(3)} ms a frame, slowest ${slowest.toFixed(2)} ms (limit ${String(LIMIT_MS)} ms average)${fast ? '' : ' FAILED: too slow'}\n`);
+const shortOf = enough ? '' : `FAILED: ${String(CITIZENS)} citizens and ${String(MAX_TOWNSFOLK)} townsfolk are needed. `;
+process.stdout.write(`bench:viewer: ${shortOf}average ${average.toFixed(3)} ms a frame, slowest ${slowest.toFixed(2)} ms (limit ${String(LIMIT_MS)} ms average)${fast ? '' : ' FAILED: too slow'}\n`);
 process.exit(enough && fast ? 0 : 1);

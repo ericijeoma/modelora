@@ -20,7 +20,7 @@ import type {
   PublishedStoryline,
   Season,
 } from '@modelora/contracts/published';
-import { InvariantError, hashValue } from '@modelora/utilities';
+import { compareText, hashValue, InvariantError } from '@modelora/utilities';
 
 import { Teller, fillSlots } from '../telling.ts';
 import type { Telling } from '../telling.ts';
@@ -230,7 +230,7 @@ export function citizenProfile(input: { citizen: Citizen; state: VillageState; f
   const others = Object.values(state.citizens).filter((other) => other.id !== citizen.id);
   const fresh = input.tellings.filter((telling) => telling.citizenIds.includes(citizen.id)).map(({ id, hourId, kind, text }) => ({ id, hourId, kind, text }));
   const seen = new Set<string>();
-  const events = [...fresh.reverse(), ...input.earlier].filter((event) => !seen.has(event.id) && seen.add(event.id).size > 0).slice(0, PROFILE_EVENTS);
+  const events = [...fresh.toReversed(), ...input.earlier].filter((event) => !seen.has(event.id) && seen.add(event.id).size > 0).slice(0, PROFILE_EVENTS);
   return {
     id: citizen.id,
     name: citizen.displayName,
@@ -250,11 +250,11 @@ export function citizenProfile(input: { citizen: Citizen; state: VillageState; f
     ambition: citizen.ambition === null ? null : { kind: citizen.ambition.kind, progress: citizen.ambition.progress },
     family: {
       parentId: citizen.parentId,
-      heirIds: others.filter((other) => other.parentId === citizen.id).map((other) => other.id).sort(),
+      heirIds: others.filter((other) => other.parentId === citizen.id).map((other) => other.id).sort(compareText),
       siblingIds: others
         .filter((other) => other.houseId === citizen.houseId && other.lineId !== citizen.lineId && familyOf(other.lineId) === familyOf(citizen.lineId))
         .map((other) => other.id)
-        .sort(),
+        .sort(compareText),
     },
     relationships: Object.entries(citizen.relationships)
       .filter(([, relationship]) => relationship.met)

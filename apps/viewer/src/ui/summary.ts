@@ -48,7 +48,10 @@ export function sceneSummary(input: SummaryInput): string {
   const named = input.inSight.slice(0, SUMMARY_NAMES).map((citizen) => (citizen.verb === null ? `${citizen.name} is standing by` : `${citizen.name} is ${DOING[citizen.verb]}`));
   const others = input.inSight.length - named.length;
   if (named.length === 0) sentences.push('No citizen is in sight.');
-  else sentences.push(`In sight: ${listOf(named)}${others > 0 ? `, and ${String(others)} more` : ''}.`);
+  else {
+    const more = others > 0 ? `, and ${String(others)} more` : '';
+    sentences.push(`In sight: ${listOf(named)}${more}.`);
+  }
   if (input.townsfolk > 0) sentences.push(`${String(input.townsfolk)} townsfolk are about.`);
   return sentences.join(' ');
 }

@@ -104,7 +104,8 @@ function split(command: CommandName, args: readonly string[]): Parsed {
     const kind = allowed[name];
     if (kind === undefined) {
       const known = Object.keys(allowed).map((option) => `--${option}`);
-      fail(word, `is not an option of \`${command}\`; ${known.length === 0 ? 'it takes no options' : `its options are: ${known.join(', ')}`}`);
+      const offered = known.length === 0 ? 'it takes no options' : `its options are: ${known.join(', ')}`;
+      fail(word, `is not an option of \`${command}\`; ${offered}`);
     }
     if (parsed.values.has(name) || parsed.flags.has(name)) fail(word, 'is given twice');
     if (kind === 'flag') {

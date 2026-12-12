@@ -14,7 +14,9 @@ function copy<T>(value: T): T {
 
 /** Runs plain code as a promise, so that a thrown error rejects the promise, as it does for the real registry. */
 function attempt<T>(work: () => T): Promise<T> {
-  return new Promise((resolve) => {
+  // NOSONAR below: the work runs now, as it does in the real one, and a throw becomes a rejection.
+  // An async function would need an await to pass the lint (require-await), and would add none here.
+  return new Promise((resolve) => { // NOSONAR
     resolve(work());
   });
 }
