@@ -52,7 +52,10 @@ function unescaped(pathname: string): string | null {
 /** The file a request path names inside a folder. Null when the path is malformed or would leave the folder. */
 export function fileFor(staticDir: string, pathname: string): string | null {
   const path = unescaped(pathname);
-  if (path === null) return null;
+  // A backslash separates folders on Windows and is an ordinary letter elsewhere, so `..\` would
+  // climb out on one machine and not on another. No file the viewer serves has one in its name:
+  // a path holding one is refused on every machine, and the answer never depends on where it runs.
+  if (path === null || path.includes('\\')) return null;
   const root = resolve(staticDir);
   const file = resolve(root, `.${sep}${path}`);
   return file === root || file.startsWith(root + sep) ? file : null;

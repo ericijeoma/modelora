@@ -1031,6 +1031,29 @@ wording changes with them, it says so below.
   production database, it connected and was told "no such table". That is right: production is not
   migrated until S9.3.
 
+### D-062 What the first CI run found (2026-12-12)
+
+The first run of `ci.yml` on GitHub (Linux, commit a69e763) failed: "gate:8 FAILED: 59 passed, 5
+failed, 11 not applicable". The failures had three causes, none of them in the village:
+
+- **A path test that only passed on Windows (S1, S2, S3.10, S7.4).** `fileFor` in the local
+  server resolved `/..%5c..%5csecret.txt` to a file named `..\..\secret.txt` inside the folder.
+  On Linux a backslash is an ordinary letter, so nothing left the folder, but the test expects a
+  refusal and the answer differed by machine. **Fix:** the code refuses any path holding a
+  backslash, on every machine. No served file has one in its name, and the test is unchanged
+  except for two added cases (rule 0.2). This server is local only (`pnpm dev`, `pnpm serve`); the
+  Vercel function does not include it.
+- **Colour codes (S5.10).** On GitHub, Vitest colours its output, and the gate's check for
+  "Tests 1 passed" met escape codes between the words. Reproduced here with `FORCE_COLOR=1`.
+  **Fix:** the gate strips terminal control codes from every check's output before reading it.
+- **A step summary too large for GitHub.** With `GITHUB_ACTIONS` set, Vitest appends a report to
+  `GITHUB_STEP_SUMMARY` at every run; the gate runs it dozens of times, and the page reached
+  2,213 KiB against GitHub's 1 MiB limit. **Fix:** the gate runs its checks without
+  `GITHUB_STEP_SUMMARY`. Its own output in the log is the record.
+- **Also added:** `gate.ts <stage> --only <item>` repeats one check, and says it is not the gate.
+  Each fix was verified with it under the conditions of the runner (`FORCE_COLOR=1`,
+  `GITHUB_ACTIONS=true`, a summary file that stayed empty).
+
 ## Proposed changes
 
 ### P-001 `MODELORA.md` is git-ignored, but S0.7 and S8.1 assume it is in the repository

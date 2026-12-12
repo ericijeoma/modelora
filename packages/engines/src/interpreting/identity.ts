@@ -9,6 +9,7 @@
  * throws (P15). The lists it reads are data (`rules/identity.json`).
  */
 import { ENTITY_ID_PATTERN } from '@modelora/contracts';
+import { compareText, trimEdges } from '@modelora/utilities';
 import type { CatalogEntry, Identity, IdentityCategory, IdentityRules, ModelPortrait, RegistryEntity } from '@modelora/contracts';
 
 /** The parts read out of a catalog id. */
@@ -32,10 +33,7 @@ const MAX_ID_CHARS = 120;
 
 /** Lowercase letters, digits and dashes only, with no dash at either end. Empty when nothing is left. */
 export function slugify(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
+  return trimEdges(text.toLowerCase().replace(/[^a-z0-9]+/g, '-'), '-');
 }
 
 type Token = { text: string; kind: 'word' | 'version' | 'size' | 'stamp' };
@@ -44,7 +42,7 @@ type Token = { text: string; kind: 'word' | 'version' | 'size' | 'stamp' };
 function tokenize(slug: string): Token[] {
   const pieces: string[] = [];
   for (const raw of slug.toLowerCase().split(/[-_\s]+/)) {
-    const piece = raw.replace(/[^a-z0-9.]/g, '').replace(/^\.+|\.+$/g, '');
+    const piece = trimEdges(raw.replace(/[^a-z0-9.]/g, ''), '.');
     if (piece.length === 0) continue;
     const prefixed = WORD_THEN_REST.exec(piece);
     // `v3` is a version; `qwen3.5` is the word `qwen` and the version 3.5; `r7b` is `r` and the size 7b.
@@ -76,12 +74,14 @@ function tokenize(slug: string): Token[] {
     }
   });
   // A month and day on their own (02-15): two-digit numbers side by side, one with a leading zero.
-  for (let start = 0; start < tokens.length; start += 1) {
+  let start = 0;
+  while (start < tokens.length) {
     let end = start;
     while (isDatePart(tokens[end])) end += 1;
     const run = tokens.slice(start, end);
     if (run.length >= 2 && run.some((token) => token.text.startsWith('0'))) for (const token of run) token.kind = 'stamp';
-    start = Math.max(start, end - 1);
+    // The next run starts after this one; a token that began no run is passed by one.
+    start = Math.max(start, end - 1) + 1;
   }
   return tokens.filter((token) => token.text.length > 0);
 }
@@ -235,9 +235,23 @@ export function classifyId(catalogId: string, view: RegistryView, rules: Identit
  */
 export function realNameOf(entry: Pick<CatalogEntry, 'id' | 'name'>): string | null {
   const withoutMaker = entry.name.includes(': ') ? entry.name.slice(entry.name.indexOf(': ') + 2) : entry.name;
-  const name = withoutMaker.replace(/\s*\([^()]*\)\s*$/, '').replace(/\s+/g, ' ').trim();
-  if (name.length === 0 || name === entry.id || /^[^\s]*\/[^\s]*$/.test(name)) return null;
+  const name = withoutTrailingTag(withoutMaker).replace(/\s+/g, ' ').trim();
+  // A name that is one word holding a slash is only the catalog id again (`openai/gpt-4o`).
+  if (name.length === 0 || name === entry.id || (name.includes('/') && !/\s/.test(name))) return null;
   return name.slice(0, 80);
+}
+
+/**
+ * The name without a bracketed tag at its end, and the spaces around it: "Llama 3 (free) " becomes
+ * "Llama 3". Written without a regular expression, which could backtrack over a long run of
+ * spaces in a name from the catalog.
+ */
+function withoutTrailingTag(name: string): string {
+  const trimmed = name.trimEnd();
+  if (!trimmed.endsWith(')')) return name;
+  const open = trimmed.lastIndexOf('(');
+  if (open === -1 || trimmed.slice(open + 1, -1).includes(')')) return name;
+  return trimmed.slice(0, open).trimEnd();
 }
 
 function titleCase(slug: string): string {
@@ -250,7 +264,8 @@ function titleCase(slug: string): string {
 
 /** 0 (cheapest) to 100 (dearest) from the completion price in US dollars per million tokens, on a log scale. */
 export function priceLevelOf(completionPrice: number, rules: IdentityRules['priceLevel']): number {
-  if (!(completionPrice > rules.floorPrice)) return 0;
+  // Not `<=`: a price that is not a number (NaN) must also give 0, and every comparison with NaN is false.
+  if (!(completionPrice > rules.floorPrice)) return 0; // NOSONAR
   const level = (100 * Math.log(completionPrice / rules.floorPrice)) / Math.log(rules.ceilingPrice / rules.floorPrice);
   return Math.round(Math.min(100, Math.max(0, level)));
 }
@@ -263,7 +278,7 @@ export function capabilitiesOf(entry: CatalogEntry, rules: IdentityRules): strin
   for (const modality of entry.outputModalities) keys.add(key('out', modality));
   for (const parameter of entry.supportedParameters) keys.add(key('param', parameter));
   for (const capability of rules.contextCapabilities) if (entry.contextLength >= capability.minTokens) keys.add(capability.key);
-  return [...keys].filter((value) => value.length > 0).sort();
+  return [...keys].filter((value) => value.length > 0).sort(compareText);
 }
 
 /** The portrait of the model a catalog entry stands for. `parentId` is the newest registered older generation of its line. */

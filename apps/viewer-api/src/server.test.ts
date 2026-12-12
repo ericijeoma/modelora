@@ -109,6 +109,9 @@ describe('the local server (S7.6, 14.3)', () => {
     expect(fileFor(root, '/../secret.txt')).toBeNull();
     expect(fileFor(root, '/%2e%2e/secret.txt')).toBeNull();
     expect(fileFor(root, '/..%5c..%5csecret.txt')).toBeNull();
+    // A backslash is refused on every machine, even where it would not climb out of the folder.
+    expect(fileFor(root, '/a%5cb.txt')).toBeNull();
+    expect(fileFor(root, '/a\\b.txt')).toBeNull();
     expect(fileFor(root, '/a%00b')).toBeNull();
     // Escapes that are not UTF-8.
     expect(fileFor(root, '/%E0%A4')).toBeNull();

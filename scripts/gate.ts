@@ -14,6 +14,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { stripVTControlCharacters } from 'node:util';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const OWNER_MACHINE = existsSync(resolve(ROOT, '.env'));
@@ -38,15 +39,26 @@ function tail(text: string, lines = 40): string {
 }
 
 /** Runs a fixed command line in the repository root. The command must exit 0. */
+/**
+ * What the checks run with: this process's environment without `GITHUB_STEP_SUMMARY`. On GitHub
+ * Vitest adds a report to the step's summary page at every run, and the gate runs it dozens of
+ * times (mutation testing far more): the first CI run reached 2,213 KiB, and GitHub refuses a
+ * summary past 1 MiB. The gate's own output is the record; nothing a check runs writes there.
+ */
+const CHILD_ENVIRONMENT: NodeJS.ProcessEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => name !== 'GITHUB_STEP_SUMMARY'));
+
 function command(line: string, expect?: (stdout: string) => string | null): () => Outcome {
   return () => {
     // `line` is always a literal from this file, so running it through the shell is safe, and it
     // is the only way to start `pnpm` (a .cmd file on Windows) the same way on every platform.
-    const result = spawnSync(line, { cwd: ROOT, shell: true, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-    const output = `${result.stdout}${result.stderr}`;
+    const result = spawnSync(line, { cwd: ROOT, shell: true, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, env: CHILD_ENVIRONMENT });
+    // On GitHub the tools colour their output, and colour codes sit inside the words a check looks
+    // for ("Tests 1 passed"); they are taken out before anything is read.
+    const stdout = stripVTControlCharacters(result.stdout);
+    const output = `${stdout}${stripVTControlCharacters(result.stderr)}`;
     if (result.error !== undefined) return fail(`\`${line}\` could not start: ${result.error.message}`);
     if (result.status !== 0) return fail(`\`${line}\` exited ${String(result.status)}\n${tail(output)}`);
-    const problem = expect?.(result.stdout) ?? null;
+    const problem = expect?.(stdout) ?? null;
     return problem === null ? pass(`\`${line}\` exited 0`) : fail(`\`${line}\`: ${problem}\n${tail(output)}`);
   };
 }
@@ -430,13 +442,20 @@ const STAGES: Check[][] = [
 
 function main(argv: string[]): number {
   const stage = Number(argv[0]);
-  if (!Number.isInteger(stage) || stage < 0 || stage >= STAGES.length) {
-    process.stderr.write(`usage: gate.ts <stage 0 to ${String(STAGES.length - 1)}>\n`);
+  // `--only S5.10` runs just the checks that carry that item, to repeat one check after a fix. Such
+  // a run is labelled as partial, and is never the passing of a gate.
+  const onlyAt = argv.indexOf('--only');
+  const only = onlyAt === -1 ? null : (argv[onlyAt + 1] ?? '');
+  const chosen = (check: Check): boolean => only === null || check.items.includes(only);
+  if (!Number.isInteger(stage) || stage < 0 || stage >= STAGES.length || only === '' || (only !== null && !STAGES.slice(0, stage + 1).flat().some(chosen))) {
+    process.stderr.write(`usage: gate.ts <stage 0 to ${String(STAGES.length - 1)}> [--only <an item of that stage or an earlier one, such as S5.10>]\n`);
     return 1;
   }
   let failed = 0;
   let skipped = 0;
-  for (const [index, checks] of STAGES.slice(0, stage + 1).entries()) {
+  for (const [index, all] of STAGES.slice(0, stage + 1).entries()) {
+    const checks = all.filter(chosen);
+    if (checks.length === 0) continue;
     process.stdout.write(`\nStage ${String(index)}\n`);
     for (const check of checks) {
       const label = `${check.items.join(' ')}  ${check.title}`;
@@ -456,10 +475,9 @@ function main(argv: string[]): number {
       }
     }
   }
-  const total = STAGES.slice(0, stage + 1).reduce((sum, checks) => sum + checks.length, 0);
-  process.stdout.write(
-    `\ngate:${String(stage)} ${failed === 0 ? 'PASSED' : 'FAILED'}: ${String(total - failed - skipped)} passed, ${String(failed)} failed, ${String(skipped)} not applicable\n`,
-  );
+  const total = STAGES.slice(0, stage + 1).reduce((sum, checks) => sum + checks.filter(chosen).length, 0);
+  const name = only === null ? `gate:${String(stage)}` : `gate:${String(stage)} --only ${only} (one check, not the gate)`;
+  process.stdout.write(`\n${name} ${failed === 0 ? 'PASSED' : 'FAILED'}: ${String(total - failed - skipped)} passed, ${String(failed)} failed, ${String(skipped)} not applicable\n`);
   return failed === 0 ? 0 : 1;
 }
 

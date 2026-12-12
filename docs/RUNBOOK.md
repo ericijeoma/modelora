@@ -124,6 +124,7 @@ pnpm viewer:art                                         # every picture the vill
 | A line that must come down | `pnpm job redact <eventId> --reason "..."` |
 | The scheduled runs stopped altogether | GitHub disables schedules after 60 days without activity. Re-enable them in the Actions tab; the daily run normally prevents it |
 | The state looks wrong | `pnpm job replay --verify` (against production, read-only) |
+| A failed CI run | Its log names the check (`FAIL  S…`). After a fix, repeat that check alone: `node scripts/gate.ts <stage> --only <item>`, for example `node scripts/gate.ts 5 --only S5.10`; then the whole gate |
 
 ## Restoring from a backup
 

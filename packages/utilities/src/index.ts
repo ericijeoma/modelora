@@ -11,3 +11,4 @@ export * from './invariant/index.ts';
 export * from './logging/index.ts';
 export * from './random/index.ts';
 export * from './secrets/index.ts';
+export * from './text/index.ts';
