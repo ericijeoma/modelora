@@ -624,14 +624,17 @@ given `--database file:` under `.data/rehearsal/`, and the job is handed an envi
 model key and nothing else, so nothing in the rehearsal can reach the production database.
 Decisions of this stage are in `DECISIONS.md` D-059.
 
-- [ ] **S8.1** A clean clone builds and passes: `pnpm rehearse clone` (git clone of the last
-  commit, `pnpm install --frozen-lockfile`, `pnpm gate:7`). Waits for the Stage 8 work to be
-  committed: a clone holds only what is committed.
+- [x] **S8.1** `pnpm rehearse clone` on commit b953cd7 → "gate:7 PASSED: 62 passed, 0 failed, 8
+  not applicable" in a fresh clone, after `pnpm install --frozen-lockfile`; "PASS S8.1". The 8 not
+  applicable are the owner-machine checks: a clone has no `.env` (P-001). Its first try found that
+  the script ran `git clone` through a shell, which split the path at the space in "Eric Ijeoma";
+  fixed (git without a shell; spaced arguments quoted for pnpm).
 - [x] **S8.2** `pnpm rehearse demo` → "PASS S8.2 ... badge LIVE; 57 Chronicle entries; 12 citizens
   in sight, 24 indoors; 0 console errors". demo-seed into a local file, `pnpm dev` on it
   (`startDev`), the page opened in headless Chromium; the recap a first visit plays is skipped.
-- [ ] **S8.3** Six consecutive real hourly ticks with live feeds and the live model: `pnpm rehearse
-  hours`, started 2026-12-11, a run at seven past each hour, as `tick.yml` will run.
+- [x] **S8.3** `pnpm rehearse hours`, 2026-12-11 18:52 to 2026-12-11 23:07 UTC, a run at seven past
+  each hour as `tick.yml` will run, on a village founded from the live catalog in a local file →
+  "PASS S8.3 ... 6 runs, exit codes 0, 0, 0, 0, 0, 0; 8 hours published; llm_usage within budget".
 - [x] **S8.4** `pnpm rehearse drills` → "PASS S8.4 a feed is unreachable: the run exited 2; its
   degradations name the source; the status page's Feeds tile is red and names it". The source is
   an address under `.invalid`, which never resolves (RFC 2606).
@@ -652,4 +655,9 @@ Decisions of this stage are in `DECISIONS.md` D-059.
   heading for each of the 13 commands of 14.1 (checked against `COMMANDS` in
   `apps/job/src/cli.ts`); `docs/WHERE_TO_FIX.md` holds the 25 rows of Section 17 word for word
   (compared with MODELORA.md where it is present), and ten more for what HG-3 added.
+
+**Gate 8:** passed 2026-12-12. `pnpm gate:8` (00:08 to 04:32) → "gate:8 PASSED: 75 passed, 0
+failed, 0 not applicable", exit 0. In it S8.1 cloned and passed `gate:7` again (12,270 s); S8.3
+checked the record of the six hourly runs above (`pnpm rehearse hours --check`); the drills ran
+again, all five passing.
 

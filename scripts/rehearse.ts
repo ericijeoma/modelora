@@ -341,7 +341,11 @@ function clone(): void {
   rmSync(folder, { recursive: true, force: true });
   const step = (words: string[], cwd: string): number => {
     process.stdout.write(`rehearse: ${words.join(' ')}\n`);
-    return spawnSync(words[0] ?? '', words.slice(1), { cwd, stdio: 'inherit', shell: process.platform === 'win32' }).status ?? 1;
+    // pnpm is a script on Windows and needs a shell there; git does not. Through a shell, a path
+    // with a space in it (C:\Users\Eric Ijeoma\...) must be quoted, or it splits in two.
+    const shell = process.platform === 'win32' && words[0] === 'pnpm';
+    const args = words.slice(1).map((word) => (shell && /\s/.test(word) ? `"${word}"` : word));
+    return spawnSync(words[0] ?? '', args, { cwd, stdio: 'inherit', shell }).status ?? 1;
   };
   if (step(['git', 'clone', '--quiet', ROOT, folder], ROOT) !== 0) {
     judge(item, false, 'git clone failed');

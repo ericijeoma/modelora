@@ -991,6 +991,16 @@ wording changes with them, it says so below.
 - **S8.1 clones the last commit.** A clone holds only what is committed, so S8.1 is run after the
   Stage 8 work is committed. Committing is the owner's to allow (D-005).
 
+### D-060 HG-4 asks for a fourth Actions secret (2026-12-12)
+
+- **Found while writing HG-4:** the table of 16.0 lists three Actions secrets (`LLM_API_KEY`,
+  `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`), but `daily.yml` and `nightly.yml` only read, so
+  they were built (Stage 6) to hand the job `secrets.TURSO_READONLY_TOKEN` as its token. Without
+  that secret both would run with no token and fail.
+- **Decision:** HG-4 asks the owner for `TURSO_READONLY_TOKEN` as a fourth Actions secret. This
+  adds to the gate and takes nothing away; the write token stays with `tick.yml` alone, and
+  `TURSO_AUTH_TOKEN` still never goes to Vercel (S9.9).
+
 ## Proposed changes
 
 ### P-001 `MODELORA.md` is git-ignored, but S0.7 and S8.1 assume it is in the repository
