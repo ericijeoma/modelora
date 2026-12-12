@@ -55,6 +55,7 @@ and why a version was chosen.
 | `globals` | ESLint global sets | 17.15.0 | 2026-12-01 | yes |
 | `@eslint/js` | ESLint base config | 10.0.1 | 2026-02-06 | yes |
 | actionlint (binary) | Workflow linter (S6.9) | 1.7.12 | 2026-03-30 | yes |
+| `rolldown` | Bundles the viewer API into the one Vercel function, `api/index.js` (D-061) | 1.5.0 (1.4.0 installed) | 2026-12-02 (1.4.0) | yes |
 
 Packages are added to this table when a later stage first installs them.
 
@@ -132,3 +133,9 @@ S3.13 (`pnpm test:live:feeds`) fetches every enabled source and checks its shape
 | Tool | Version | Source |
 |---|---|---|
 | `fast-xml-parser` | 5.12.1 (MIT), for RSS and Atom feeds | https://www.npmjs.com/package/fast-xml-parser |
+
+## Added in Stage 9 (checked 2026-12-12)
+
+| Tool | Version | Source |
+|---|---|---|
+| `rolldown` | 1.4.0 (MIT), pinned to the version `vite` 8.4.2 already installs, so the workspace holds one copy; 1.5.0 is the newest | https://www.npmjs.com/package/rolldown |

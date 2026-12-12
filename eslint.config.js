@@ -33,7 +33,7 @@ const IMPURE_GLOBALS = [
 ].map((name) => ({ name, message: 'The Simulating engine is pure (R4): no clock, no input or output, no process.' }));
 
 export default defineConfig([
-  globalIgnores(['**/node_modules/', '**/dist/', 'coverage/', 'reports/', '.stryker-tmp/', '.selftest-tmp/', '.data/', '.vercel/']),
+  globalIgnores(['**/node_modules/', 'api/index.js', '**/dist/', 'coverage/', 'reports/', '.stryker-tmp/', '.selftest-tmp/', '.data/', '.vercel/']),
   js.configs.recommended,
   tseslint.configs.strictTypeChecked,
   tseslint.configs.stylisticTypeChecked,

@@ -16,15 +16,13 @@
         "vitest.utilities.config.ts",
         "tests/live/*.live.ts",
         "vitest.viewer.config.ts",
-        "api/*.ts",
         "tests/e2e/*.spec.ts",
         "tests/review/*.spec.ts"
       ],
       "project": [
         "scripts/**/*.ts",
         "tests/**/*.ts",
-        "*.ts",
-        "api/**/*.ts"
+        "*.ts"
       ]
     },
     "packages/*": {
@@ -58,7 +56,8 @@
     },
     "apps/viewer-api": {
       "entry": [
-        "src/**/*.test.ts"
+        "src/**/*.test.ts",
+        "src/vercel.ts"
       ],
       "project": [
         "src/**/*.ts"

@@ -141,6 +141,18 @@ pnpm job replay --verify --database file:.data/restored.db
 Names only; the values live in `.env` on the owner's machine, in GitHub Actions secrets, and on
 Vercel (`docs/HUMAN_INPUTS.md`). `TURSO_AUTH_TOKEN` (write) goes to GitHub only, never to
 Vercel; the site reads with `TURSO_READONLY_TOKEN`. `pnpm env:check` shows which are set.
+GitHub holds four secrets: `LLM_API_KEY`, `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` (for the
+hourly tick) and `TURSO_READONLY_TOKEN` (for the daily and nightly runs, which only read; D-060).
+
+## The Vercel function
+
+The viewer API runs on Vercel as one generated file, `api/index.js`: `apps/viewer-api` bundled
+with everything it needs (D-061). After changing anything under `apps/viewer-api`,
+`packages/contracts` or `packages/utilities`, run `pnpm build:api` and commit `api/index.js` with
+the change. The unit tests fail while the file is out of date (`tests/deploy/vercel-function.test.ts`).
+A 500 page saying `FUNCTION_INVOCATION_FAILED` means the function did not start: read the error
+in Vercel → the project → Logs. A 503 with "the village records cannot be read just now" means it
+started but could not read the database; the cause is in the same log.
 
 ## Weekly, monthly
 

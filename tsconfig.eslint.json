@@ -18,7 +18,6 @@
   "include": [
     "packages/*/src/**/*.ts",
     "apps/*/src/**/*.ts",
-    "api/**/*.ts",
     "tests/**/*.ts",
     "scripts/**/*.ts",
     "vitest.config.ts",

@@ -63,7 +63,8 @@
     "bench:viewer": "node scripts/bench-viewer.ts",
     "test:e2e": "playwright test",
     "gate:7": "node scripts/gate.ts 7",
-    "gate:8": "node scripts/gate.ts 8"
+    "gate:8": "node scripts/gate.ts 8",
+    "build:api": "node scripts/build-api.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
@@ -84,6 +85,7 @@
     "fast-check": "4.11.0",
     "happy-dom": "21.0.4",
     "knip": "6.55.0",
+    "rolldown": "1.4.0",
     "typescript": "6.0.3",
     "typescript-eslint": "8.75.0",
     "vite": "8.4.2",

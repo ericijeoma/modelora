@@ -65,6 +65,9 @@ importers:
       node:
         specifier: runtime:^26.15.0
         version: runtime:26.15.0
+      rolldown:
+        specifier: 1.4.0
+        version: 1.4.0
       typescript:
         specifier: 6.0.3
         version: 6.0.3
