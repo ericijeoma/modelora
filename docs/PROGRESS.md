@@ -877,3 +877,16 @@ of `scenarios/thirty-days`.
     the chronicle.
   - The line was a harmless one ("The rain's rhythm matches my thoughts tonight."). The original
     stays in the append-only log (P-003).
+- [x] **S10.3** Pause, in production. 2026-12-13.
+  - Before: 1,050 events, latest hour 2026-12-13T22, status live. The owner set
+    `MODELORA_PAUSED=true`.
+  - The scheduled run at 21:07 UTC (49163916182) failed in "Tick, paused": the job asked for
+    `LLM_API_KEY`, which tick.yml rightly withholds from a paused run. Nothing was written.
+  - Fixed in c6ba2ab: a paused tick composes its model as `usage-only`. A process test runs it as
+    tick.yml does, with no key, and fails without the fix.
+  - Paused run 49165363119 (21:20 UTC, c6ba2ab): success. Events still 1,050; the manifest
+    `paused`. The live page shows the PAUSED badge and the banner "Modelora is paused. The
+    village rests until its keeper returns."
+  - The owner set `MODELORA_PAUSED=false` and started run 49165779680 (21:24 UTC): success. It
+    caught up 2026-12-13T23, and events rose to 1,087.
+  - After the 60 s cache: manifest `live`, latest hour 2026-12-13T23, badge LIVE, banner hidden.
