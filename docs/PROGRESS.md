@@ -702,3 +702,12 @@ about (GPT-6.3 Astra, Qwen4 35B A3B, Amazon Ergo, MiniMax M4, Nano Banana 3). Af
 typecheck 0 errors; lint exit 0; arch clean; knip clean; bundle up to date; secrets clean;
 `pnpm test:coverage` 124 files, 2051 tests passed, lines 99.26 %, branches 94.59 %; `pnpm test:e2e`
 31 passed.
+
+**P16's frame window, 2026-12-13.** CI's mutation run for the viewer stopped in its first test run:
+property P16 found, with seed 1537720390, a teleport at minute 32 that it took for a forbidden
+jump. Replayed against the timeline code before and after D-064, the track is identical, and
+correct; the test judged it wrong because it recomputed the earlier frame's time as `minute -
+frame`, which rounds to just after 32 when the frame was drawn just before it. The test now compares
+with the time the earlier frame was drawn at, and keeps CI's counterexample as a fixed example: with
+the old window it fails, with the new one it passes, as do five runs of new random inputs.
+`pnpm mutate --scope viewer` → 88.49 (minimum 70). The other mutation scores passed on CI.

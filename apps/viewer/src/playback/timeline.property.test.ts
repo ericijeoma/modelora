@@ -37,6 +37,10 @@ const action: fc.Arbitrary<PublishedAction> = fc.record({
   caption: fc.constant('Something happens.'),
 });
 
+/** The counterexample CI found (seed 1537720390): a teleport at minute 32, and an action with no path. */
+const teleportAt32: PublishedAction = { id: 'a'.repeat(16), citizenId: 'oak.ember.1', verb: 'walk', placeId: 'square', spotId: 'gather-1', startMinute: 32, walkMinutes: 0, durationMinutes: 10, path: [[0, 0]], partnerId: null, teleport: true, caption: 'Something happens.' };
+const standingAt0: PublishedAction = { ...teleportAt32, startMinute: 0, path: [], teleport: false };
+
 const start = fc.option(fc.record({ x: fc.integer({ min: 0, max: 63 }), y: fc.integer({ min: 0, max: 63 }) }), { nil: null });
 
 describe('P16 playback continuity (11.3, S7.12)', () => {
@@ -50,17 +54,23 @@ describe('P16 playback continuity (11.3, S7.12)', () => {
         const frames = Math.min(Math.ceil(60 / frame), 6000);
         const begin = phase * Math.max(0, 60 - frames * frame);
         let before = positionAt(track.steps, begin);
+        let previous = begin;
         for (let index = 1; index <= frames; index += 1) {
           const minute = begin + index * frame;
           const now = positionAt(track.steps, minute);
           if (before !== null && now !== null) {
             const moved = Math.hypot(now.x - before.x, now.y - before.y);
-            const jumped = actions.some((candidate) => candidate.teleport && candidate.startMinute > minute - frame && candidate.startMinute <= minute);
+            // Between the two frames as they were drawn: `minute - frame` can round to just past a
+            // teleport at the very minute the earlier frame was drawn before.
+            const jumped = actions.some((candidate) => candidate.teleport && candidate.startMinute > previous && candidate.startMinute <= minute);
             if (!jumped) expect(moved).toBeLessThanOrEqual(1);
           }
           before = now;
+          previous = minute;
         }
       }),
+      // Found on CI: a teleport at minute 32, between two frames whose times round either side of it.
+      { examples: [[null, [teleportAt32, standingAt0], 16, 1]] },
     );
   }, 180_000);
 
