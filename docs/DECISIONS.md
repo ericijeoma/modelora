@@ -1212,6 +1212,35 @@ for two weeks.
   version raised by hand, so a machine that had built it once kept reading the old village after
   its inputs changed, which hid the failure above from the local run.
 
+### D-066 The weather keeps people indoors; twice the told conversations (2026-12-13)
+
+Asked for by the owner after watching the live village: citizens stood in the square through the
+rain, and too little of what they said could be read. "The goal is to make the village ENGAGING.
+One should read and see what the models are saying."
+
+- **The weather now counts in every choice.** `behavior.choice.weatherOutdoorCost` is taken off the
+  utility of an option in a place open to the sky (`form: ground` in `rules/map.json`: gate, main
+  street, square, market, graveyard, fields): clear 0, cloudy 0, fog 0.12, rain 0.55, snow 0.7.
+  Places under a roof, homes included, cost nothing. It changes only scores, never the number or
+  order of random draws. Measured on the test village over 1,000 hours: activity outdoors was 31 to
+  40 % in every weather before; now 35 % on clear days, 37 % cloudy, 24 % fog, 13 % rain, 11 %
+  snow. Some still go out in the rain, as a shift at the fields or the market asks. A test runs 480
+  hours and holds rain and snow under 0.6 of a clear day's share; with the cost at zero it fails.
+- **The model hears the setting.** A scene brief now carries the hour, the weather, and whether the
+  place is outdoors, and the narrating instruction asks that they colour what is said. This adds
+  three fields to Section 8.4's list; briefs are not stored, so no stored data changes.
+- **Twice the told scenes.** `scene.scenesByDay` 4 → 8, `scenesByNight` 1 → 2, with
+  `maxCompletionTokens.narrating` 2,000 → 3,000. Still one request an hour. Measured: a request
+  with eight scenes estimates at most 1,985 tokens of prompt (median 1,210 over 17 hours), so at most
+  about 5,000 with the reply, under the 6,000 cap of D-006; production used about 1,700 tokens a
+  request with four. About 60,000 tokens a day against 150,000.
+- **Tests that read tuned numbers now set their own.** The tests of how scenes are chosen, and of
+  what the mood alone does, gave their verdict from the shipped values; they now fix the values they
+  test, and the shipped values have tests of their own.
+- **The demo village changes with the rules** (D-065's input hash rebuilds it). The speech test now
+  takes the demo hour's earliest spoken scene instead of the one at minute 38; the reference
+  pictures still match within their 1 %.
+
 ## Proposed changes
 
 ### P-001 `MODELORA.md` is git-ignored, but S0.7 and S8.1 assume it is in the repository

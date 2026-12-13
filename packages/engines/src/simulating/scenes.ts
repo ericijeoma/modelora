@@ -110,6 +110,9 @@ function brief(tick: Tick, draft: SceneDraft): SceneBrief {
     verb: draft.verb,
     speakers: speakerIds.map((id) => speaker(tick, id, speakerIds.find((other) => other !== id), draft.signalId)),
     cause: truncate(cause, CAUSE_CHARS),
+    hour: tick.hour,
+    weather: tick.state.weather,
+    outdoors: tick.geometry(draft.placeId).form === 'ground',
   };
 }
 

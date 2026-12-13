@@ -19,6 +19,8 @@ const RIVAL = 'windmere.flint.1'; // the other builder
 const OTHER = 'riverhall.ember.1';
 const CALM = { joy: 0, pride: 0, envy: 0, fear: 0, sadness: 0, anger: 0, shame: 0, grief: 0 };
 const SATED = { energy: 100, income: 100, company: 100, respect: 100, purpose: 100 };
+/** No weather keeps anyone in or out: for tests of something else, whatever weather the seed draws. */
+const NO_WEATHER = { clear: 0, cloudy: 0, fog: 0, rain: 0, snow: 0 };
 
 type Action = PayloadOf<'action.performed'>;
 
@@ -220,7 +222,7 @@ describe('mood bias (S4.8): each emotion changes the chosen verb', () => {
   // Needs are met and every bonus is off, so only the mood speaks. A stroll is the default.
   const moody = sure((changed) => {
     for (const verb of VERBS) changed.behavior.verbs[verb].base = verb === 'walk' ? 0.1 : 0;
-    Object.assign(changed.behavior.choice, { ambitionBonus: 0, jobScheduleBonus: 0, calendarBonus: 0, storylineBonus: 0, festiveCelebrateBonus: 0, walkingCostPerTile: 0, repetitionPenalty: 0 });
+    Object.assign(changed.behavior.choice, { ambitionBonus: 0, jobScheduleBonus: 0, calendarBonus: 0, storylineBonus: 0, festiveCelebrateBonus: 0, walkingCostPerTile: 0, repetitionPenalty: 0, weatherOutdoorCost: NO_WEATHER });
     for (const need of Object.keys(changed.behavior.needs.weight) as (keyof typeof SATED)[]) changed.behavior.needs.weight[need] = 0;
   });
   const first = (emotions: Partial<typeof CALM>, more: (state: VillageState) => VillageState = (state) => state): Verb | undefined =>
@@ -269,9 +271,12 @@ describe('mood bias (S4.8): each emotion changes the chosen verb', () => {
 describe('utility (7.4)', () => {
   const needs = { energy: 50, income: 40, company: 60, respect: 60, purpose: 50 };
   const work = { verb: 'work' as const, placeId: 'workshop-row', spotId: 'work-1', partnerId: null, steps: 0 };
+  const dry = rulesWith((changed) => {
+    changed.behavior.choice.weatherOutdoorCost = NO_WEATHER;
+  });
 
   it('sums need weight * deficit * satisfaction, plus the job bonus in working hours', () => {
-    const tick = stage({ change: (state) => everyone(state, { emotions: CALM }) });
+    const tick = stage({ using: dry, change: (state) => everyone(state, { emotions: CALM }) });
     const hero: Citizen = { ...tick.citizen(HERO), needs, ambition: null };
     // income 1 * 0.6 * 1.2 + purpose 0.8 * 0.5 * 0.8 + energy 1.2 * 0.5 * -0.4 = 0.72 + 0.32 - 0.24 = 0.8; job bonus 0.45.
     expect(utilityOf(tick, hero, work)).toBeCloseTo(1.25, 10);
@@ -281,6 +286,22 @@ describe('utility (7.4)', () => {
     expect(utilityOf(tick, hero, { verb: 'argue', placeId: 'square', spotId: 'seat-1', partnerId: OTHER, steps: 0 })).toBeCloseTo(-0.446, 10);
     // Needs fully met leave only the bonus.
     expect(utilityOf(tick, { ...hero, needs: SATED }, work)).toBeCloseTo(0.45, 10);
+  });
+
+  it('takes the cost of the weather off an option open to the sky, and nothing off one under a roof (D-066)', () => {
+    // A different cost for every weather, so the check holds whatever weather the seed draws for the hour.
+    const costs = { clear: 0.01, cloudy: 0.02, fog: 0.03, rain: 0.04, snow: 0.05 };
+    const priced = rulesWith((changed) => {
+      changed.behavior.choice.weatherOutdoorCost = costs;
+    });
+    const calm = (state: VillageState): VillageState => everyone(state, { emotions: CALM });
+    const [withCost, without] = [stage({ using: priced, change: calm }), stage({ using: dry, change: calm })];
+    const hero: Citizen = { ...without.citizen(HERO), needs, ambition: null };
+    const square = { verb: 'talk' as const, placeId: 'square', spotId: 'seat-1', partnerId: OTHER, steps: 0 };
+    expect(withCost.geometry('square').form).toBe('ground');
+    expect(withCost.geometry('workshop-row').form).toBe('building');
+    expect(utilityOf(withCost, hero, square) - utilityOf(without, hero, square)).toBeCloseTo(-costs[withCost.state.weather], 10);
+    expect(utilityOf(withCost, hero, work)).toBeCloseTo(utilityOf(without, hero, work), 10);
   });
 
   it('subtracts the cost of walking and the penalty for repeating', () => {

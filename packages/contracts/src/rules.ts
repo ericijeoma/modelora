@@ -274,6 +274,8 @@ export const BehaviorRulesSchema = z.strictObject({
     calendarBonus: z.number().min(0),
     storylineBonus: z.number().min(0),
     festiveCelebrateBonus: z.number().min(0),
+    /** Taken off an option in a place open to the sky, by the weather of the hour (D-066): people keep out of the rain. */
+    weatherOutdoorCost: total(WEATHERS, z.number().min(0)),
   }),
   ambitions: total(AMBITIONS, AmbitionRuleSchema),
   /** Progress is announced when it has moved by at least this much. */

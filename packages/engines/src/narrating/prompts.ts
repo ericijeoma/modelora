@@ -12,6 +12,7 @@ export const NARRATING_SYSTEM = [
   'Do not state invented facts about real companies, products, or people. No real people\'s names.',
   'No URLs or markup. Two to four lines per scene, each at most 160 characters.',
   'Show the emotion through what is said. Do not name the emotion.',
+  'Each scene gives the hour, the weather, and whether they are outdoors. Let these colour what is said when it fits: rain, snow, cold, the dark.',
 ].join('\n');
 
 export const EPISODE_SYSTEM = [
@@ -34,6 +35,9 @@ export function narratingMessages(briefs: readonly SceneBrief[], safety: SafetyR
     place: brief.place,
     verb: brief.verb,
     cause: brief.cause,
+    hour: brief.hour,
+    weather: brief.weather,
+    outdoors: brief.outdoors,
     speakers: brief.speakers.map((speaker) => ({
       speakerId: speaker.id,
       name: speaker.name,

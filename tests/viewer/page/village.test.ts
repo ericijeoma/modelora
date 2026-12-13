@@ -797,18 +797,21 @@ function scenesSaying(scenes: PublishedHour['scenes'], sceneId: string, text: st
 }
 
 describe('what the citizens say (S7.13, S7.31)', () => {
+  // The earliest scene of the demo hour that somebody speaks, whatever the demo village holds.
   const scene = (): PublishedHour['scenes'][number] => {
-    const found = hour12.scenes.find((told) => told.atMinute === 38);
-    if (found === undefined) throw new Error('the demo hour has no scene at minute 38');
+    const found = hour12.scenes.filter((told) => told.participantIds.length > 0).toSorted((a, b) => a.atMinute - b.atMinute)[0];
+    if (found === undefined) throw new Error('nobody speaks in the demo hour');
     return found;
   };
+  /** Five seconds into the minute a scene begins. */
+  const startOf = (told: PublishedHour['scenes'][number]): string => `2026-12-10T12:${String(told.atMinute).padStart(2, '0')}:05Z`;
 
   it('shows a scene as speech over the speakers, as text and never as markup', async () => {
     const told = scene();
     const [speaker] = told.participantIds;
     const markup = '<img src=x onerror="document.title=1"> said <b>plainly</b>';
     const opened = await village({
-      at: '2026-12-10T12:38:05Z',
+      at: startOf(told),
       reducedMotion: true,
       patch: (path, body) => (path.startsWith('/hours/2026-12-10T12') ? { ...body, scenes: scenesSaying(body.scenes as PublishedHour['scenes'], told.id, markup) } : undefined),
     });

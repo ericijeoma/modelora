@@ -265,10 +265,10 @@ describe('the forms exchanged with the model', () => {
       accept: [[['name'], text(80)], [['name'], 'x'], [['house'], text(80)], [['house'], 'x'], [['job'], null], [['emotion'], null], [['emotionStrength'], 0], [['emotionStrength'], 100], [['relationship'], null], [['memory'], null], [['memory'], text(200)], [['memory'], '']],
       reject: [[['name'], ''], [['name'], text(81)], [['house'], ''], [['house'], text(81)], [['job'], 'wizard'], [['emotion'], 'boredom'], [['emotionStrength'], -0.1], [['emotionStrength'], 100.1], [['relationship'], 'nemesis'], [['memory'], text(201)], [['id'], 'Bad Id']],
     });
-    const brief = { sceneKey: sampleHash(0x81), place: 'the square', verb: 'talk', speakers: [speaker], cause: 'Something happened.' };
+    const brief = { sceneKey: sampleHash(0x81), place: 'the square', verb: 'talk', speakers: [speaker], cause: 'Something happened.', hour: 14, weather: 'rain', outdoors: true };
     limits(SceneBriefSchema, brief, {
-      accept: [[['place'], text(80)], [['place'], 'x'], [['speakers'], [speaker, speaker, speaker, speaker]], [['cause'], text(300)], [['cause'], 'x']],
-      reject: [[['sceneKey'], 'short'], [['place'], ''], [['place'], text(81)], [['verb'], 'dance'], [['speakers'], []], [['speakers'], [speaker, speaker, speaker, speaker, speaker]], [['cause'], ''], [['cause'], text(301)]],
+      accept: [[['place'], text(80)], [['place'], 'x'], [['speakers'], [speaker, speaker, speaker, speaker]], [['cause'], text(300)], [['cause'], 'x'], [['hour'], 0], [['hour'], 23], [['weather'], 'snow'], [['outdoors'], false]],
+      reject: [[['sceneKey'], 'short'], [['place'], ''], [['place'], text(81)], [['verb'], 'dance'], [['speakers'], []], [['speakers'], [speaker, speaker, speaker, speaker, speaker]], [['cause'], ''], [['cause'], text(301)], [['hour'], -1], [['hour'], 24], [['hour'], 1.5], [['weather'], 'hail'], [['outdoors'], 'yes']],
     });
   });
 

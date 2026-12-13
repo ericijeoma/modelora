@@ -9,7 +9,7 @@ import { z } from 'zod';
 
 import { CitizenIdSchema, DateIdSchema, HashSchema, SubjectIdSchema, ValenceSchema } from './primitives.ts';
 import { TextSignalKindSchema } from './signal.ts';
-import { BOUNDS, EmotionSchema, JobSchema, RelationshipLabelSchema, VerbSchema } from './vocab.ts';
+import { BOUNDS, EmotionSchema, JobSchema, RelationshipLabelSchema, VerbSchema, WeatherSchema } from './vocab.ts';
 
 const noUrl = (value: string): boolean => !/https?:\/\/|www\./i.test(value);
 
@@ -79,6 +79,10 @@ export const SceneBriefSchema = z.strictObject({
   speakers: z.array(SceneSpeakerSchema).min(1).max(4),
   /** The cause in one neutral sentence, written by rules from the signal summary. */
   cause: z.string().min(1).max(300),
+  /** The setting, so the lines can fit it (D-066): the hour of the day, the weather, and whether the place is open to the sky. */
+  hour: z.number().int().min(0).max(23),
+  weather: WeatherSchema,
+  outdoors: z.boolean(),
 });
 export type SceneBrief = z.infer<typeof SceneBriefSchema>;
 

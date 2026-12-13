@@ -311,6 +311,10 @@ describe('scene candidates and briefs', () => {
       ],
       // The cause is the rules' sentence for praise, built from the interpreter's summary.
       cause: 'The town is full of praise for Ember 1. Word is that Ember 1 mended the mill wheel.',
+      // The setting (D-066): the hour, its weather, and that the square is open to the sky.
+      hour: tick.hour,
+      weather: tick.state.weather,
+      outdoors: true,
     });
   });
 

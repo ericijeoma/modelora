@@ -502,7 +502,14 @@
     "jobScheduleBonus": 0.45,
     "calendarBonus": 0.5,
     "storylineBonus": 0.3,
-    "festiveCelebrateBonus": 0.4
+    "festiveCelebrateBonus": 0.4,
+    "weatherOutdoorCost": {
+      "clear": 0,
+      "cloudy": 0,
+      "fog": 0.12,
+      "rain": 0.55,
+      "snow": 0.7
+    }
   },
   "ambitions": {
     "become_mayor": {
@@ -644,8 +651,8 @@
     "firstMeeting": 5,
     "stageChange": 8,
     "repeatPenalty": 4,
-    "scenesByDay": 4,
-    "scenesByNight": 1,
+    "scenesByDay": 8,
+    "scenesByNight": 2,
     "alwaysAtLoudness": 7
   },
   "townMood": {

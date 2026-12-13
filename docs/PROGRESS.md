@@ -747,3 +747,9 @@ the old window it fails, with the new one it passes, as do five runs of new rand
 - [ ] **S9.10** The schedule works unaided. Waiting: three consecutive scheduled tick runs must
   succeed without a manual start. Before the founding GitHub ran the hourly schedule once
   (05:55 UTC, success); the first run after the founding is due at 14:07 UTC.
+
+**Weather and more told scenes (D-066), 2026-12-13.** Outdoor activity in rain 13 % and in snow
+11 %, against 35 % on clear days (1,000 test hours; 31 to 40 % in every weather before). Scenes
+told per hour 8 by day and 2 at night. Afterwards: typecheck 0; lint 0; SonarJS clean on every
+changed file; arch, knip clean; `pnpm build:api` rebuilt for the changed contracts; rules and
+config validate; `pnpm test` 125 files, 2059 tests passed; `pnpm test:e2e` 31 passed.

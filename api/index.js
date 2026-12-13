@@ -6813,7 +6813,10 @@ strictObject({
 	place: string$1().min(1).max(80),
 	verb: VerbSchema,
 	speakers: array$1(SceneSpeakerSchema).min(1).max(4),
-	cause: string$1().min(1).max(300)
+	cause: string$1().min(1).max(300),
+	hour: number$1().int().min(0).max(23),
+	weather: WeatherSchema,
+	outdoors: boolean$1()
 });
 strictObject({ scenes: array$1(strictObject({
 	sceneKey: HashSchema,
@@ -7081,7 +7084,8 @@ const BehaviorRulesSchema = strictObject({
 		jobScheduleBonus: number$1().min(0),
 		calendarBonus: number$1().min(0),
 		storylineBonus: number$1().min(0),
-		festiveCelebrateBonus: number$1().min(0)
+		festiveCelebrateBonus: number$1().min(0),
+		weatherOutdoorCost: total(WEATHERS, number$1().min(0))
 	}),
 	ambitions: total(AMBITIONS, AmbitionRuleSchema),
 	ambitionProgressStep: number$1().min(1).max(100),

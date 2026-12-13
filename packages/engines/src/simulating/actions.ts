@@ -257,6 +257,7 @@ export function utilityOf(tick: Tick, citizen: Citizen, option: { verb: Verb; pl
   if (fitsCalendar(tick, citizen, option.verb, option.placeId, option.partnerId)) utility += choice.calendarBonus;
   if (option.partnerId !== null && sharesStoryline(tick, citizen.id, option.partnerId)) utility += choice.storylineBonus;
   if (option.verb === 'celebrate' && tick.state.townMood === 'festive') utility += choice.festiveCelebrateBonus;
+  if (tick.geometry(option.placeId).form === 'ground') utility -= choice.weatherOutdoorCost[tick.state.weather];
   utility -= choice.walkingCostPerTile * option.steps;
   utility -= choice.repetitionPenalty * runningStreak(citizen, option.verb, option.placeId, option.spotId);
   return utility;

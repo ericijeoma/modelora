@@ -79,6 +79,9 @@ describe('required property of the Narrating engine (11.3)', () => {
       verb: 'talk',
       speakers: speakers.map((id, index) => ({ id, name: index === 0 ? 'Ember 2' : 'Flint 1', house: 'Oakhouse', job: 'builder', emotion: null, emotionStrength: 0, relationship: 'kin', memory: null })),
       cause: 'Ember 2 and Flint 1 met at the square.',
+      hour: 14,
+      weather: 'clear',
+      outdoors: true,
     };
     const written = fc.array(fc.record({ speakerId: fc.constantFrom(...speakers, 'oakhouse.intruder.1'), text: fc.oneof(line, spaced) }), { maxLength: 6 });
     await fc.assert(

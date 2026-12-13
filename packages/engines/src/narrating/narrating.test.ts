@@ -23,6 +23,9 @@ const brief = (overrides: Partial<SceneBrief> = {}): SceneBrief => ({
   verb: 'talk',
   speakers: [speaker(EMBER, 'Ember 2', { emotion: 'joy', emotionStrength: 62.4, memory: 'Heard from Flint 1: a good harvest is expected.' }), speaker(FLINT, 'Flint 1')],
   cause: 'The town is full of praise for Ember 2. Word is that Ember 2 mended the mill wheel.',
+  hour: 14,
+  weather: 'rain',
+  outdoors: true,
   ...overrides,
 });
 const model = (reply: () => unknown, mode: 'ok' | 'timeout' | 'rate-limited' | 'invalid-json' = 'ok') => new FakeModel({ clock: new ManualClock('2026-12-22T14:07:00.000Z'), reply, mode });
@@ -117,14 +120,15 @@ describe('the scene prompt (S4.31)', () => {
         'They are ordinary villagers. They never mention AI, models, prompts, or the real world.\n' +
         "Do not state invented facts about real companies, products, or people. No real people's names.\n" +
         'No URLs or markup. Two to four lines per scene, each at most 160 characters.\n' +
-        'Show the emotion through what is said. Do not name the emotion.',
+        'Show the emotion through what is said. Do not name the emotion.\n' +
+        'Each scene gives the hour, the weather, and whether they are outdoors. Let these colour what is said when it fits: rain, snow, cold, the dark.',
     );
     const [system] = narratingMessages([brief()], safety);
     expect(system).toEqual({ role: 'system', content: [NARRATING_SYSTEM, ...safety.narrationRules].join('\n') });
     expect(safety.narrationRules).toHaveLength(4);
   });
 
-  it('sends each scene with exactly the fields of Section 8.4', () => {
+  it('sends each scene with exactly the fields of Section 8.4 and its setting (D-066)', () => {
     const [, user] = narratingMessages([brief()], safety);
     expect(user?.role).toBe('user');
     expect(JSON.parse(user?.content ?? '')).toEqual([
@@ -133,6 +137,9 @@ describe('the scene prompt (S4.31)', () => {
         place: 'the square',
         verb: 'talk',
         cause: 'The town is full of praise for Ember 2. Word is that Ember 2 mended the mill wheel.',
+        hour: 14,
+        weather: 'rain',
+        outdoors: true,
         speakers: [
           { speakerId: EMBER, name: 'Ember 2', house: 'Oakhouse', job: 'builder', emotion: 'joy', emotionStrength: 62, relationship: 'kin', memory: 'Heard from Flint 1: a good harvest is expected.' },
           { speakerId: FLINT, name: 'Flint 1', house: 'Oakhouse', job: 'builder', emotion: null, emotionStrength: 0, relationship: 'kin', memory: null },
