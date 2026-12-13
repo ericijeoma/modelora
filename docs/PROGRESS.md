@@ -752,15 +752,15 @@ the old window it fails, with the new one it passes, as do five runs of new rand
     on schema 2) and 20:07 (b5a1b1a) UTC.
   - The run at 17:25 was the cron-job.org test run, started by the owner, and is not counted.
 
-**Gate 9:** waiting for CI. S9.1 to S9.10 are ticked. `scripts/gate.ts` now has stages 9 to 11.
-- On this machine every Stage 9 check passed one by one (`node scripts/gate.ts 9 --only S9.n`,
-  2026-12-13 20:20 UTC), the live ones included:
+**Gate 9:** passed 2026-12-13.
+- CI ran `pnpm gate:9` on e68c59e and passed (run 49160763819, finished 20:51 UTC). That covers
+  stages 0 to 8 and the recorded Stage 9 items.
+- The owner-machine checks of Stage 9 passed here at 20:20 UTC (`node scripts/gate.ts 9 --only
+  S9.n`):
   - `pnpm job doctor` passes the schema version (S9.3);
   - `check-production founded` (S9.5);
-  - `pnpm check:live smoke` and `headers` against the site (S9.7, S9.8).
-- CI now runs `pnpm gate:9`. That covers stages 0 to 8 and the recorded Stage 9 items; the live
-  checks are owner-machine checks, so CI reports them as not applicable.
-- Gate 9 is passed when that CI run is green.
+  - `pnpm check:live smoke` and `headers` against https://modelora-umber.vercel.app (S9.7, S9.8).
+- `scripts/gate.ts` now has stages 9 to 11, and CI runs `gate:9`.
 
 **Weather and more told scenes (D-066), 2026-12-13.** Outdoor activity in rain 13 % and in snow
 11 %, against 35 % on clear days (1,000 test hours; 31 to 40 % in every weather before). Scenes

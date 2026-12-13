@@ -280,7 +280,9 @@ async function pingHealthcheck(world: JobWorld): Promise<void> {
 async function tick(command: Extract<Command, { name: 'tick' }>, world: JobWorld): Promise<number> {
   const context = contextOf(command, world);
   const gitCommit = gitCommitOf(world);
-  const exitCode = await withSystem(command, { feeds: command.feeds, model: command.model }, world, async (system) => {
+  // A paused run asks no model, and tick.yml gives it no model key (15.4): it must not need one.
+  const model = command.paused ? 'usage-only' : command.model;
+  const exitCode = await withSystem(command, { feeds: command.feeds, model }, world, async (system) => {
     const started = Date.now();
     const run = await attempt(() => hourlyRun(system, context, { paused: command.paused, gitCommit }));
     if (!run.ok) {

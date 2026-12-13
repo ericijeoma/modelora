@@ -116,4 +116,14 @@ describe('the exit codes of Section 12.3 (S6.4)', () => {
     expect(second.stdout).toMatch(/tick: live; 1 hour\(s\) simulated, \d+ events written; exit 2/);
     expect(readFileSync(summaryPath, 'utf8')).toContain('## Modelora tick: exit 2');
   }, SLOW);
+
+  it('pauses as tick.yml runs it, with no model key and no feed named, writing nothing (S10.3)', () => {
+    // tick.yml gives `pnpm job tick --paused` the database and nothing else: the 21:07 UTC run of
+    // 2026-12-13 failed here with "LLM_API_KEY: is not set" (exit 1) before it could pause.
+    const paused = job(folder, ['tick', '--paused', '--now', '2026-12-10T14:07:00Z', '--database', database]);
+    expect(paused.all).not.toContain('LLM_API_KEY');
+    // The hold of the test before still waits: a paused village says so too, with exit 2.
+    expect(paused.status, paused.all).toBe(2);
+    expect(paused.stdout).toContain('tick: paused; 0 hour(s) simulated, 0 events written; exit 2');
+  }, SLOW);
 });
