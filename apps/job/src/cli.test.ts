@@ -30,6 +30,7 @@ describe('the commands (S6.2)', () => {
 
   it('help is what no words, --help, -h and help ask for', () => {
     for (const words of [[], ['--help'], ['-h'], ['help']]) expect(parseCommand(words)).toEqual({ name: 'help' });
+    for (const words of [['--version'], ['-V']]) expect(parseCommand(words)).toEqual({ name: 'version' });
   });
 
   it('a word that is not a command is refused with the list of those that are', () => {

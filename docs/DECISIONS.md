@@ -1329,6 +1329,38 @@ scene comes a few times an hour; between them the village was silent.
 - **Who it reaches:** visitors who never moved a slider, because their browser has kept no
   volumes. A visitor who has saved their own volumes keeps them.
 
+### D-071 Production readiness: security headers, an eval-free viewer, search and sharing (2026-12-13)
+
+- **Asked by the owner:** fix the SonarQube HTML findings; add a sitemap, a favicon and SEO; write a
+  README; add a picture for shared links (LinkedIn); and implement what applies of
+  `PRODUCTION_READINESS.md`. The report is `docs/PRODUCTION_READINESS_REPORT.md`.
+- **Headers.** `vercel.json` sends a Content-Security-Policy on every answer (`script-src 'self'`,
+  no `unsafe-inline`, no `unsafe-eval`, `frame-ancestors 'none'`), plus `nosniff`,
+  `X-Frame-Options`, a referrer policy and a permissions policy. Hashed files are cached a year.
+  The local server reads the same file (`scripts/lib/vercel-headers.ts`), so every browser test
+  runs under the production policy.
+- **No eval in the viewer.**
+  - PixiJS 8 throws when `eval` is refused, unless `pixi.js/unsafe-eval` supplies its eval-free
+    code paths; `render/stage.ts` imports it.
+  - zod probes `new Function` once, which is itself a violation; the viewer sets `jitless` in a
+    module each page imports first. That module needs `zod` as a direct dependency of the viewer,
+    at the same version as `contracts`. R8 limits imports of the project's own packages only.
+  - Rejected: allowing `unsafe-eval`.
+- **The canonical link.** It is written in full (`https://modelora-umber.vercel.app/`) because
+  search engines need it so. A relative one would make every preview deployment its own canonical.
+  The source test of S7.3, "no script, style or font from another site", now lets through exactly
+  that one line, which loads nothing. The browser test of real requests (S7.3, e2e) is unchanged.
+- **The canvas has no role.** It takes focus, drags and keys, so a non-interactive role on it
+  breaks SonarQube Web:S6843. That includes `img`, and `application` too: in ARIA `application` is
+  a structure role, not a widget. A first fix used it, and SonarLint flagged it again. No widget
+  role describes a picture to look around in. Its name ("The village of Modelora: drag or use the
+  arrow keys to look around") and the scene summary it points to remain its text alternative
+  (10.12). The e2e check of S7.32 pins: no role, focusable, the name, the description.
+- **Pictures from the theme.** The icons and the 1200 × 630 card are made by scripts from the
+  colour tokens and the live page (`pnpm viewer:icons`, `pnpm viewer:social-card`), so no colour
+  is written outside `tokens.ts` (S7.2). A test fails if the committed icons drift from what the
+  script draws.
+
 ## Proposed changes
 
 ### P-001 `MODELORA.md` is git-ignored, but S0.7 and S8.1 assume it is in the repository

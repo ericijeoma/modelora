@@ -41,6 +41,28 @@ afterAll(async () => {
   await folders.removeAll();
 });
 
+describe('the headers the host adds (vercel.json)', () => {
+  it('adds them to pages, files, missing files and API answers, and lets an API answer keep its own', async () => {
+    const extra = { 'content-security-policy': "default-src 'self'", 'cache-control': 'from-the-host' };
+    const started = await startServer({ handler, staticDir: site, port: 0, headersFor: (pathname) => (pathname.startsWith('/assets/') ? extra : { 'content-security-policy': extra['content-security-policy'] }) });
+    try {
+      const page = await fetch(`${started.url}/`);
+      expect(page.headers.get('content-security-policy')).toBe("default-src 'self'");
+      expect(page.headers.get('cache-control')).toBe('no-cache');
+      const file = await fetch(`${started.url}/assets/app.js`);
+      expect(file.headers.get('cache-control')).toBe('from-the-host');
+      const missing = await fetch(`${started.url}/nowhere`);
+      expect(missing.status).toBe(404);
+      expect(missing.headers.get('content-security-policy')).toBe("default-src 'self'");
+      const api = await fetch(`${started.url}/api/v1/manifest`);
+      expect(api.headers.get('content-security-policy')).toBe("default-src 'self'");
+      expect(api.headers.get('cache-control')).toBe('public, max-age=0, s-maxage=60');
+    } finally {
+      await started.close();
+    }
+  });
+});
+
 describe('the local server (S7.6, 14.3)', () => {
   it('listens on this machine only, on the port it is given or a free one', () => {
     expect(url).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);

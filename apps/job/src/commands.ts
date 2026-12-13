@@ -15,7 +15,7 @@ import type { Clock, Logger, Secrets } from '@modelora/utilities';
 import { exportBackups } from './backup.ts';
 import type { Command, DatabaseChoice, FeedsOption } from './cli.ts';
 import { HELP } from './cli.ts';
-import { HeldRules, cannedReply, composeStored, fileRules, migrateStore, openStore, storeVersions } from './composition.ts';
+import { HeldRules, cannedReply, composeStored, fileRules, migrateStore, neededSchemaVersion, openStore, storeVersions } from './composition.ts';
 import type { Database, FeedsChoice, ModelChoice, StoreTarget, TownSystem } from './composition.ts';
 import { hourlyRun, runIdOf } from './run.ts';
 import { DEMO_SEED, demoFeeds, templateNarrator } from './scenario/demo.ts';
@@ -482,6 +482,12 @@ export async function runCommand(command: Command, world: JobWorld): Promise<num
     case 'help':
       world.print(HELP.trimEnd());
       return 0;
+    case 'version': {
+      // What a run would record as its commit (13.2), and the schema it would refuse to run without.
+      const schema = neededSchemaVersion(join(world.root, 'migrations'));
+      world.print(`modelora job: commit ${gitCommitOf(world) ?? 'not recorded (GITHUB_SHA is not set)'}, schema version ${String(schema)}`);
+      return 0;
+    }
     case 'doctor':
       return doctor(command, world);
     case 'migrate':

@@ -9,6 +9,9 @@
  * shadows of clouds drift over the ground and fireflies come out on warm nights. All of it is
  * worked out from the time alone (env/life.ts), and none of it runs under reduced motion.
  */
+// The site forbids eval (vercel.json): this swaps PixiJS's generated shader and uniform code for
+// versions that need none, and removes its check, which would otherwise throw under the policy.
+import 'pixi.js/unsafe-eval';
 import { Application, Assets, ColorMatrixFilter, Container, Graphics, Sprite, Texture } from 'pixi.js';
 
 import { chimneyTop } from '../art/generators/buildings.ts';

@@ -26,7 +26,17 @@ export interface DatabaseOptions {
   url: string;
   /** Needed for a remote database. Never logged. */
   authToken?: string | undefined;
+  /** How long one request to a remote database may take. Default `DATABASE_REQUEST_TIMEOUT_MS`. */
+  requestTimeoutMs?: number;
 }
+
+/**
+ * The longest one request to a remote database may take. A round trip to Turso takes about a
+ * third of a second and the largest batch a few seconds: a request still open after this is hung,
+ * and is ended as an outside failure (retryable) rather than holding a run until the job's own
+ * timeout.
+ */
+export const DATABASE_REQUEST_TIMEOUT_MS = 30_000;
 
 /** Opens a database. For a `file:` URL the parent folder is created when missing. */
 export function openDatabase(options: DatabaseOptions): Client {
@@ -35,9 +45,12 @@ export function openDatabase(options: DatabaseOptions): Client {
     if (path !== ':memory:' && path.length > 0) mkdirSync(dirname(resolve(path)), { recursive: true });
   }
   try {
+    const timeoutMs = options.requestTimeoutMs ?? DATABASE_REQUEST_TIMEOUT_MS;
     return createClient({
       url: options.url,
       intMode: 'number',
+      // Every request to a remote database ends by the timeout (a local file makes no requests).
+      fetch: (request: Request) => fetch(request, { signal: AbortSignal.timeout(timeoutMs) }),
       ...(options.authToken === undefined ? {} : { authToken: options.authToken }),
     });
   } catch (cause) {

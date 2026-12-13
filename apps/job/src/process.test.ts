@@ -45,6 +45,16 @@ describe('pnpm job --help (S6.2)', () => {
   }, SLOW);
 });
 
+describe('pnpm job --version (C-02)', () => {
+  it('prints the commit a run would record and the schema version it needs, and exits 0', () => {
+    const plain = job(folders.create('job-version-'), ['--version']);
+    expect(plain.status).toBe(0);
+    expect(plain.stdout.trim()).toBe('modelora job: commit not recorded (GITHUB_SHA is not set), schema version 2');
+    const onGitHub = job(folders.create('job-version-'), ['--version'], { GITHUB_SHA: '5a7821d0123456789abcdef0123456789abcdef0' });
+    expect(onGitHub.stdout.trim()).toBe('modelora job: commit 5a7821d0123456789abcdef0123456789abcdef0, schema version 2');
+  }, SLOW);
+});
+
 describe('pnpm job doctor (S6.3)', () => {
   it('reports names and pass or fail, and never a value', () => {
     const folder = folders.create('job-doctor-');

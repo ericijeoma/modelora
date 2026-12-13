@@ -13,6 +13,8 @@ import { environmentHandler, startServer } from '@modelora/viewer-api';
 
 import { demoDatabase } from '../tests/setup/demo-db.ts';
 
+import { headersFor, repositoryHeaderRules } from './lib/vercel-headers.ts';
+
 const ROOT = resolve(import.meta.dirname, '..');
 const DIST = join(ROOT, 'apps', 'viewer', 'dist');
 
@@ -31,5 +33,13 @@ const stated = flag('--now');
 const now = stated === null ? null : new Date(stated);
 if (now !== null && Number.isNaN(now.getTime())) throw new Error('--now must be an instant such as 2026-12-10T12:20:00Z');
 
-const served = await startServer({ handler: environmentHandler({ TURSO_DATABASE_URL: database }), staticDir: DIST, port, ...(now === null ? {} : { now: () => now }) });
+// The headers of vercel.json, the Content-Security-Policy among them, so the page is tried under them.
+const rules = repositoryHeaderRules(ROOT);
+const served = await startServer({
+  handler: environmentHandler({ TURSO_DATABASE_URL: database }),
+  staticDir: DIST,
+  port,
+  headersFor: (pathname) => headersFor(rules, pathname),
+  ...(now === null ? {} : { now: () => now }),
+});
 process.stdout.write(`serve: the built village is at ${served.url}, reading ${database.slice('file:'.length)}\n`);

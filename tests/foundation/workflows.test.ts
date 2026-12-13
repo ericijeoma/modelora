@@ -30,8 +30,9 @@ describe('.github/workflows/ci.yml (S2.21)', () => {
   });
 });
 
-// S6.9 and MODELORA.md 14.2: the four workflow files, as the table of 14.2 describes them.
-const WORKFLOWS = ['ci.yml', 'tick.yml', 'daily.yml', 'nightly.yml'] as const;
+// S6.9 and MODELORA.md 14.2: the four workflow files, as the table of 14.2 describes them, and the
+// check of the live site after each deployment (PRODUCTION_READINESS O-02).
+const WORKFLOWS = ['ci.yml', 'tick.yml', 'daily.yml', 'nightly.yml', 'post-deploy.yml'] as const;
 const workflow = (name: string): string => readRepoText(`.github/workflows/${name}`);
 
 /** The top-level block of a key, for example everything under `permissions:`. */
@@ -40,7 +41,7 @@ function block(text: string, key: string): string {
   return match?.[1] ?? '';
 }
 
-describe('the four workflows (S6.9)', () => {
+describe('the workflows (S6.9)', () => {
   it.each(WORKFLOWS)('%s exists', (name) => {
     expect(repoFileExists(`.github/workflows/${name}`)).toBe(true);
   });
@@ -68,6 +69,7 @@ describe('the four workflows (S6.9)', () => {
     expect(block(workflow('tick.yml'), 'permissions')).toBe('  contents: read\n\n');
     expect(block(workflow('daily.yml'), 'permissions')).toBe('  contents: write\n  actions: write\n\n');
     expect(block(workflow('nightly.yml'), 'permissions')).toBe('  contents: read\n  issues: write\n\n');
+    expect(block(workflow('post-deploy.yml'), 'permissions')).toBe('  contents: read\n\n');
   });
 });
 
@@ -152,5 +154,21 @@ describe('nightly.yml (14.2)', () => {
   it('opens an issue with the failing output when a part fails', () => {
     expect(text).toMatch(/if: \$\{\{ failure\(\) \}\}/);
     expect(text).toContain('gh issue create');
+  });
+});
+
+describe('post-deploy.yml (O-02)', () => {
+  const text = workflow('post-deploy.yml');
+
+  it('runs after a successful production deployment, and by hand, never on a pull request', () => {
+    expect(block(text, 'on')).toBe('  deployment_status:\n  workflow_dispatch:\n\n');
+    expect(text).toContain("github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production'");
+  });
+
+  it('checks the live site from outside, with no secret: smoke, then headers and caching', () => {
+    expect(text).not.toContain('secrets.');
+    expect(text).toMatch(/run: pnpm check:live smoke "\$SITE"/);
+    expect(text).toMatch(/run: pnpm check:live headers "\$SITE"/);
+    expect(text).not.toMatch(/continue-on-error|\|\| true/);
   });
 });

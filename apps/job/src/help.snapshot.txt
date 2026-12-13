@@ -29,6 +29,10 @@ Options of every command that uses the database
   (not given)                    The database of TURSO_DATABASE_URL when it is set, otherwise the
                                  local file. demo-seed never uses a remote database.
 
+Other
+  --help                         This text.
+  --version                      The commit this job was built from, and the schema version it needs.
+
 Exit codes
   0  done, nothing needs attention
   1  a bug or a configuration error; nothing was written for the failing hour

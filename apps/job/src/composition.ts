@@ -162,9 +162,13 @@ export function migrateStore(database: Database, migrationsDirectory: string, no
 }
 
 /** The schema version the database is at, and the one this code expects. */
+/** The schema version this code needs: the number of its newest migration. */
+export function neededSchemaVersion(migrationsDirectory: string): number {
+  return Math.max(0, ...readMigrations(migrationsDirectory).map((migration) => migration.version));
+}
+
 export async function storeVersions(database: Database, migrationsDirectory: string): Promise<{ applied: number; expected: number }> {
-  const expected = Math.max(0, ...readMigrations(migrationsDirectory).map((migration) => migration.version));
-  return { applied: await schemaVersion(database), expected };
+  return { applied: await schemaVersion(database), expected: neededSchemaVersion(migrationsDirectory) };
 }
 
 /** The rules as they are in a directory right now, read again by every run (R10). */

@@ -60,6 +60,8 @@
     "viewer:size": "node scripts/bundle-size.ts",
     "viewer:shots": "playwright test --config playwright.review.config.ts",
     "viewer:art": "node scripts/art-sheet.ts",
+    "viewer:icons": "node scripts/make-icons.ts",
+    "viewer:social-card": "node scripts/make-social-card.ts",
     "bench:viewer": "node scripts/bench-viewer.ts",
     "test:e2e": "playwright test",
     "gate:7": "node scripts/gate.ts 7",

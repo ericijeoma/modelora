@@ -16,7 +16,7 @@ import type { Database } from './index.ts';
 export function prefixSql(sql: string, prefix: string): string {
   tables(prefix);
   const names = [...TABLE_NAMES].sort((a, b) => b.length - a.length).join('|');
-  const identifier = new RegExp(String.raw`(?<![A-Za-z0-9_])(${names})((?:_by_|_reject_|_count_)[a-z_]+)?(?![A-Za-z0-9_])`, 'g');
+  const identifier = new RegExp(`(?<![A-Za-z0-9_])(${names})((?:_by_|_reject_|_count_)[a-z_]+)?(?![A-Za-z0-9_])`, 'g');
   return sql
     .split('\n')
     .map((line) => (line.trimStart().startsWith('--') ? line : line.replace(identifier, (match) => `${prefix}${match}`)))

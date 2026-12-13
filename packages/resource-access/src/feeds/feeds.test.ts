@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { Database } from '../db/index.ts';
 
 import { FakeFeeds } from './fake.ts';
+import { backoffMs } from './http.ts';
 import { HttpFeeds, selectTerms } from './index.ts';
 
 const NOW = new Date('2026-12-22T14:07:00.000Z');
@@ -107,8 +108,23 @@ describe('HttpFeeds.fetchCatalog (S3.6)', () => {
     expect(failure.retryable).toBe(true);
     expect(failure.context).toMatchObject({ sourceId: 'openrouter', reason: 'http_500' });
     expect(requests).toHaveLength(3);
-    // 0.5 s, then 1 s, taken from the clock rather than really waited.
-    expect(clock.now().getTime() - NOW.getTime()).toBe(1500);
+    // Up to 0.5 s, then up to 1 s, each at least half of that: taken from the clock rather than really waited.
+    const url = `${server?.url ?? ''}${requests[0]?.path ?? ''}`;
+    expect(clock.now().getTime() - NOW.getTime()).toBe(backoffMs(url, 0) + backoffMs(url, 1));
+  });
+
+  it('spreads the waits: half fixed, half drawn for each URL and retry, the same on every run', () => {
+    for (const retriesDone of [0, 1, 2]) {
+      const step = 500 * 2 ** retriesDone;
+      for (const url of ['https://a.example/x', 'https://b.example/y']) {
+        expect(backoffMs(url, retriesDone)).toBeGreaterThanOrEqual(step / 2);
+        expect(backoffMs(url, retriesDone)).toBeLessThanOrEqual(step);
+        expect(backoffMs(url, retriesDone)).toBe(backoffMs(url, retriesDone));
+      }
+    }
+    // Two sources failing together do not retry in step.
+    const waits = new Set(['https://a.example/x', 'https://b.example/y', 'https://c.example/z'].map((url) => backoffMs(url, 1)));
+    expect(waits.size).toBeGreaterThan(1);
   });
 
   it('recovers when a retry succeeds', async () => {

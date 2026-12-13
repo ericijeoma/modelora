@@ -1,0 +1,56 @@
+# Checks the live site after every production deployment (PRODUCTION_READINESS O-02): the page
+# loads, draws and logs no error; every endpoint validates and is cached as 9.4 says; and every
+# page and file carries the headers of vercel.json (the Content-Security-Policy among them). A
+# failure fails this run, so GitHub emails the owner like any failed run.
+#
+# Vercel reports each deployment to GitHub as a deployment status. The check reads the production
+# address, which points at the new deployment once it is ready; a deployment can take a moment to
+# take the address over, so a failed first check is tried once more after a minute.
+name: Post-deploy check
+
+on:
+  deployment_status:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: post-deploy
+  cancel-in-progress: true
+
+env:
+  SITE: https://modelora-umber.vercel.app
+
+jobs:
+  check:
+    name: Live site
+    if: github.event_name == 'workflow_dispatch' || (github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install the browser for the smoke test
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Smoke test of the live site
+        run: pnpm check:live smoke "$SITE" || { sleep 60; pnpm check:live smoke "$SITE"; }
+
+      - name: Headers and caching of the live site
+        run: pnpm check:live headers "$SITE" || { sleep 60; pnpm check:live headers "$SITE"; }

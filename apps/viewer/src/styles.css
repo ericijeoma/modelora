@@ -546,9 +546,14 @@ main {
   border-top: 1px solid var(--border);
 }
 
+/* Each group of controls is a fieldset (its legend is read, not shown), without a fieldset's frame. */
 #controls .group {
   display: flex;
   gap: 6px;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 /* The panel that opens over the page: Episodes, About, Sound, a citizen's card, the notice board. */

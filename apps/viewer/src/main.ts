@@ -1,4 +1,5 @@
 /** The village page. */
+import './no-eval.ts';
 import './styles.css';
 
 import { startVillage, type VillageProbe } from './app/village.ts';

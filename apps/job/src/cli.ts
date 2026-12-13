@@ -14,6 +14,7 @@ export type FeedsOption = { kind: 'live' } | { kind: 'fixture'; directory: strin
 
 export type Command =
   | { name: 'help' }
+  | { name: 'version' }
   | { name: 'doctor'; database: DatabaseChoice }
   | { name: 'migrate'; database: DatabaseChoice }
   | { name: 'found'; confirm: boolean; now: Date | null; feeds: FeedsOption; database: DatabaseChoice }
@@ -57,6 +58,10 @@ Options of every command that uses the database
   --database file:<path>         Another local file.
   (not given)                    The database of TURSO_DATABASE_URL when it is set, otherwise the
                                  local file. demo-seed never uses a remote database.
+
+Other
+  --help                         This text.
+  --version                      The commit this job was built from, and the schema version it needs.
 
 Exit codes
   0  done, nothing needs attention
@@ -227,6 +232,7 @@ const READERS: { [N in CommandName]: (parsed: Parsed) => Command & { name: N } }
 export function parseCommand(argv: readonly string[]): Command {
   const [word, ...rest] = argv;
   if (word === undefined || word === '--help' || word === '-h' || word === 'help') return { name: 'help' };
+  if (word === '--version' || word === '-V') return { name: 'version' };
   if (!isCommand(word)) return fail(word, `is not a command; the commands are: ${COMMANDS.join(', ')}`);
   return READERS[word](split(word, rest));
 }

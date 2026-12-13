@@ -1,0 +1,6 @@
+# Modelora: every page may be read. The page draws its words from /api/, so that stays open too
+# (a crawler that renders the page needs it). The status page carries its own noindex.
+User-agent: *
+Allow: /
+
+Sitemap: https://modelora-umber.vercel.app/sitemap.xml

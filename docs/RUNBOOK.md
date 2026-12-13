@@ -187,6 +187,31 @@ pnpm db:restore <backup folder> .data/restored.db        # a new local file only
 pnpm job replay --verify --database file:.data/restored.db
 ```
 
+## Targets: recovery, service levels, performance
+
+| Target | Value | How it is met, and checked |
+|---|---|---|
+| RPO (most data that may be lost) | 24 hours of the log | The daily export to the `backups` branch at 03:23 UTC. Turso's free plan also keeps one day of point-in-time restore, so within a day nothing is lost |
+| RTO (longest the village may stay down) | 4 hours | A failed run alerts at once (GitHub email); no completed run for 3 hours alerts (healthchecks.io). A restore takes minutes (above), and a run then catches up by itself |
+| Freshness SLO | A completed hourly run at least every 3 hours, over any 7 days | `pnpm check:production uptime` (S11.1). Error budget: a gap over 3 hours is a breach. After one, the next change to the job waits until its cause is written in `docs/PROGRESS.md` |
+| Site availability | The page and `/api/v1/manifest` answer 200 | `pnpm check:live smoke` after every production deployment (`post-deploy.yml`) |
+| API latency (origin, without the CDN) | p95 under 300 ms at 50 requests in flight; errors under 1 % | Load test of the built API on 2026-12-13: p95 29 ms at 25 in flight, 50 ms at 50, no errors (`docs/PRODUCTION_READINESS_REPORT.md`, S-30) |
+| Page | LCP under 2.5 s, CLS under 0.1, INP under 200 ms; first frame under 4 s; initial JavaScript at most 500 KB compressed | Lab measurement (report, F-10); `pnpm viewer:size` and the first-frame test in CI (S7.33) |
+| Model use | At most 90 requests and 150,000 tokens per model per day | The budget guard (`config/budgets.json`); the Model tile turns red at 80 % |
+| Storage | Row writes under 80 % of the free 10 million a month; reads under 500 million | `pnpm check:production storage` (S11.3); D-069 keeps reads flat |
+
+## Rolling back
+
+| What | How |
+|---|---|
+| The site (page and API) | In Vercel, open the project, then **Deployments**, then the last good deployment, then **Instant Rollback**. The site serves it within seconds; the database is not touched. Then revert the bad commit on `main`, so the next push does not bring it back |
+| The hourly job | Revert the bad commit on `main` (`git revert <commit>` and push). Every run checks out `main`, so the next run uses the reverted code |
+| A migration | Migrations are forward only. Write the next numbered migration to undo it (D-069 gives the one for `0002`), apply it with `pnpm job migrate`, then deploy the code that matches |
+| A published line | `pnpm job redact <eventId> --reason <text> [--line <n>]` |
+
+After any rollback, run `pnpm check:live smoke https://modelora-umber.vercel.app`, and check that
+the next hourly run is green.
+
 ## Secrets
 
 Names only; the values live in `.env` on the owner's machine, in GitHub Actions secrets, and on

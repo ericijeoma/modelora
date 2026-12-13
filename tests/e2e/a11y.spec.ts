@@ -114,7 +114,12 @@ test('the keyboard alone reaches and works every control (S7.32)', async ({ page
 test('the canvas has a text alternative, and the Chronicle is a live region (S7.32)', async ({ page }) => {
   await openVillage(page);
   const stage = page.locator('#stage');
-  await expect(stage).toHaveAttribute('role', 'img');
+  // The canvas takes focus, drags and keys, so it carries no non-interactive role such as `img` or
+  // `application` (SonarQube Web:S6843), and no ARIA widget role describes a picture to look
+  // around in. Its name and the scene summary are its text alternative (10.12).
+  await expect(stage).not.toHaveAttribute('role');
+  await expect(stage).toHaveAttribute('tabindex', '0');
+  await expect(stage).toHaveAccessibleName(/^The village of Modelora/);
   await expect(stage).toHaveAttribute('aria-describedby', 'scene-summary');
   const summary = await page.locator('#scene-summary').textContent();
   expect((summary ?? '').length).toBeGreaterThan(20);

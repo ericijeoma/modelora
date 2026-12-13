@@ -84,6 +84,11 @@ describe('text from the village is put on the page as text (S7.31, 15.1)', () =>
     const pages = ['index.html', 'status/index.html', ...files('src', ['.css'])];
     // An attribute, a CSS url() or an @import that points at another site.
     const elsewhere = [/(?:src|href)\s*=\s*["']?(?:https?:)?\/\//, /url\(\s*["']?(?:https?:)?\/\//, /@import\s+(?:url\()?["']https?:/];
-    expect(pages.flatMap((file) => elsewhere.flatMap((pattern) => hits(file, pattern)))).toEqual([]);
+    // One link loads nothing: the canonical address of the village itself, which search engines
+    // need written out in full (D-071). Only that exact line is let through.
+    const canonical = '<link rel="canonical" href="https://modelora-umber.vercel.app/" />';
+    const found = pages.flatMap((file) => elsewhere.flatMap((pattern) => hits(file, pattern)));
+    expect(found.filter((hit) => !hit.endsWith(`: ${canonical}`))).toEqual([]);
+    expect(found.filter((hit) => hit.endsWith(`: ${canonical}`))).toEqual([`index.html:8: ${canonical}`]);
   });
 });

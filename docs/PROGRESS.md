@@ -890,3 +890,26 @@ of `scenarios/thirty-days`.
   - The owner set `MODELORA_PAUSED=false` and started run 49165779680 (21:24 UTC): success. It
     caught up 2026-12-13T23, and events rose to 1,087.
   - After the 60 s cache: manifest `live`, latest hour 2026-12-13T23, badge LIVE, banner hidden.
+
+**Production readiness (D-071), 2026-12-13.**
+- The playbook was run against every section that applies (U, S, F, C, P, A, X, O). Verdict: NOT
+  VERIFIED, because 2 blockers wait on events: the first production backup restore (S-18, with
+  S10.1) and an owner's Vercel rollback drill (O-03). After those: READY WITH RISKS. Counts: 93
+  PASS, 4 FAIL (all major), 4 UNKNOWN. Details: `docs/PRODUCTION_READINESS_REPORT.md`; ledger:
+  `docs/PRODUCTION_READINESS_STATUS.md`.
+- Fixed:
+  - SonarQube Web:S6819 and S6843 on `index.html`;
+  - CSP and security headers, with 0 violations (e2e), after making the viewer eval-free;
+  - immutable caching of hashed files;
+  - a 30 s timeout on database requests;
+  - jitter in feed retries;
+  - `pnpm job --version`;
+  - `post-deploy.yml` (smoke and headers after every production deployment);
+  - RPO, RTO, SLOs and performance targets, and the rollback procedure (RUNBOOK);
+  - README, CHANGELOG and SECURITY;
+  - icons, `robots.txt`, `sitemap.xml`, canonical address, JSON-LD and the link-preview picture.
+- Measured:
+  - Load test of the built API: p95 29 ms at 25 requests in flight, 50 ms at 50; 0 errors.
+  - Page vitals with a GPU: LCP 0.9 to 2.0 s, CLS at most 0.016, slowest interaction at most
+    144 ms.
+

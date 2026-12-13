@@ -1,4 +1,5 @@
 import { cpSync, existsSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { join } from 'node:path';
 
 import { TemporaryFolders, repoPath } from '@modelora/testkit';
@@ -6,6 +7,7 @@ import { compareText, ConfigError, ContractError, ExternalError } from '@modelor
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
+  DATABASE_REQUEST_TIMEOUT_MS,
   databaseError,
   integerColumn,
   listTables,
@@ -299,6 +301,32 @@ describe('the events counted by month in kv, kept by the database (D-069)', () =
     expect(await countsByMonth(database)).toEqual({ '2026-12': 2, '2027-01': 1 });
     await insertAt(database, 'd', '2027-01-02T09:00:00.000Z');
     expect(await countsByMonth(database)).toEqual({ '2026-12': 2, '2027-01': 2 });
+  });
+});
+
+describe('a remote database that does not answer (S-21)', () => {
+  it('ends a request by the timeout, as a retryable outside failure', async () => {
+    // A server that takes requests and never answers them.
+    const silent = createServer(() => undefined);
+    await new Promise<void>((listening) => silent.listen(0, '127.0.0.1', listening));
+    const address = silent.address();
+    const port = typeof address === 'object' && address !== null ? address.port : 0;
+    const database = openDatabase({ url: `http://127.0.0.1:${String(port)}`, requestTimeoutMs: 300 });
+    databases.push(database);
+    const started = Date.now();
+    try {
+      const failure = withDatabase('probing', () => database.execute('SELECT 1'));
+      await expect(failure).rejects.toBeInstanceOf(ExternalError);
+      await expect(failure).rejects.toMatchObject({ dependency: 'database', retryable: true });
+      expect(Date.now() - started).toBeLessThan(10_000);
+    } finally {
+      silent.closeAllConnections();
+      await new Promise((closed) => silent.close(closed));
+    }
+  });
+
+  it('waits 30 seconds by default', () => {
+    expect(DATABASE_REQUEST_TIMEOUT_MS).toBe(30_000);
   });
 });
 

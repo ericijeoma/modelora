@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { browserCacheControl, cachingProblem } from '../../scripts/check-live.ts';
+import { browserCacheControl, cachingProblem, headerProblems } from '../../scripts/check-live.ts';
 
 const headers = (fields: Record<string, string>): Headers => new Headers(fields);
 const MINUTE = { seconds: 60, immutable: false };
@@ -34,5 +34,16 @@ describe('judging how an answer is cached', () => {
   it('names an answer kept longer than its lifetime, or with an Age that is not a number', () => {
     expect(cachingProblem(MINUTE, headers({ 'cache-control': 'public, max-age=0', 'x-vercel-cache': 'HIT', age: '61' }))).toBe('the CDN kept it 61 s, longer than its 60 s');
     expect(cachingProblem(MINUTE, headers({ 'cache-control': 'public, max-age=0', 'x-vercel-cache': 'HIT', age: 'soon' }))).toBe('the CDN kept it NaN s, longer than its 60 s');
+  });
+});
+
+describe('the headers of vercel.json on the live site (F-06, F-12)', () => {
+  it('names every header that is missing or different, and nothing else', () => {
+    const expected = { 'x-frame-options': 'DENY', 'content-security-policy': "default-src 'self'" };
+    expect(headerProblems(expected, new Headers({ 'x-frame-options': 'DENY', 'content-security-policy': "default-src 'self'", 'x-extra': '1' }))).toEqual([]);
+    expect(headerProblems(expected, new Headers({ 'x-frame-options': 'SAMEORIGIN' }))).toEqual([
+      'x-frame-options is "SAMEORIGIN", not "DENY"',
+      `content-security-policy is "(none)", not "default-src 'self'"`,
+    ]);
   });
 });

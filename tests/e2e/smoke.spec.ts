@@ -109,3 +109,40 @@ test('a village that cannot be read is said so in words, with a way to try again
   await expect(page.locator('#problem')).toContainText(/cannot be read|try again/i);
   await expect(page.locator('#problem button')).toBeVisible();
 });
+
+test('the village and the status page run under the site\'s Content-Security-Policy with no violation (F-06)', async ({ page }) => {
+  // The local server sends the headers of vercel.json, so this is the policy production sends.
+  await page.addInitScript(() => {
+    const seen: string[] = [];
+    Object.assign(window, { __violations: seen });
+    document.addEventListener('securitypolicyviolation', (event) => seen.push(`${event.violatedDirective} ${event.blockedURI} ${event.sourceFile}:${String(event.lineNumber)}`));
+  });
+  const violations = (): Promise<string[]> => page.evaluate(() => (window as unknown as { __violations: string[] }).__violations);
+  const answer = await page.goto('/');
+  expect(answer?.headers()['content-security-policy']).toContain("script-src 'self'");
+  await openVillage(page);
+  await expect.poll(async () => (await probe(page)).frames).toBeGreaterThan(2);
+  await page.locator('#open-sound').click();
+  await page.locator('#panel-close').click();
+  expect(await violations()).toEqual([]);
+  await page.goto('/status/');
+  await expect(page.locator('#tiles > li')).toHaveCount(9);
+  expect(await violations()).toEqual([]);
+});
+
+test('the icons, the sitemap, robots.txt and the picture for shared links are served (SEO)', async ({ request }) => {
+  const expected: [string, string][] = [
+    ['/favicon.svg', 'image/svg+xml'],
+    ['/favicon.ico', 'image/x-icon'],
+    ['/apple-touch-icon.png', 'image/png'],
+    ['/social-card.png', 'image/png'],
+    ['/robots.txt', 'text/plain'],
+    ['/sitemap.xml', 'application/xml'],
+  ];
+  await eachInOrder(expected, async ([path, type]) => {
+    const answer = await request.get(path);
+    expect(answer.status(), path).toBe(200);
+    expect(answer.headers()['content-type'], path).toContain(type);
+  });
+  expect(await (await request.get('/robots.txt')).text()).toContain('Sitemap: https://modelora-umber.vercel.app/sitemap.xml');
+});

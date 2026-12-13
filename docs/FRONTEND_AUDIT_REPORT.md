@@ -19,7 +19,7 @@ acted on.
 
 | Element | Where | Alternative |
 |---|---|---|
-| The village canvas | `apps/viewer/index.html` | `role="img"`, `aria-label="The village of Modelora"`, and `aria-describedby="scene-summary"`, a live text summary of who is where and what they are doing |
+| The village canvas | `apps/viewer/index.html` | no role (it takes focus, drags and keys, so SonarQube Web:S6843 forbids a non-interactive role such as `img` or `application`, and no ARIA widget role fits), `aria-label="The village of Modelora: drag or use the arrow keys to look around"`, and `aria-describedby="scene-summary"`, a live text summary of who is where and what they are doing |
 | Citizen portraits (canvas) | `apps/viewer/src/ui/portrait.ts` | `role="img"`, `aria-label="Portrait of <name>"` |
 | House emblems | `apps/viewer/src/ui/lists.ts` | decorative: `aria-hidden="true"` next to the house's name in text |
 | Speech bubbles over the canvas | `apps/viewer/index.html` `#bubbles` | `aria-hidden="true"`; the same lines are read in the chronicle and the scene summary |
@@ -38,9 +38,9 @@ module.
 | `defer-async` | high | False positive | The only script is `type="module"`, which is deferred by default; the rule itself accepts `type=module`. |
 | `resource-hints` | high | False positive | The build emits `modulepreload` for every shared chunk. There is no third-party origin to preconnect to: the API is on the same origin. |
 | `animation-performance` | high | False positive | The only animation (`hint-in`) moves `opacity` and `transform`, and `prefers-reduced-motion` turns all motion off. |
-| `canonical-url`, `canonical-chain`, `canonical-header` | high, medium | Not applied | A canonical link has to name the production address, which is still the `vercel.app` address and may change. Add it when the village has its own domain. |
+| `canonical-url`, `canonical-chain`, `canonical-header` | high, medium | **Applied** later on 2026-12-13 | The canonical link names `https://modelora-umber.vercel.app/`; change it in `index.html`, `robots.txt` and `sitemap.xml` together if the village moves to its own domain (`tests/viewer/seo.test.ts` checks all three). |
 | `robots-meta`, `robots-meta-conflict` | high | Not needed | With no robots tag the default is to index and follow, which is what the village wants. |
-| `structured-data`, `schema-noindex-conflict`, `json-ld-valid` | high, medium | Not applied | JSON-LD describes products, articles and organisations. A canvas village is none of those. |
+| `structured-data`, `schema-noindex-conflict`, `json-ld-valid` | high, medium | **Applied** later on 2026-12-13 | A `WebSite` JSON-LD block (name, address, description). |
 | `web-app-manifest` | medium | Not applied | The village is not meant to be installed as an app. |
 | `css-print` | medium | Not applied | The page is a live canvas; there is nothing useful to print. |
 | `responsive-units` | high | Not applied | Spacing in px is a style choice. Text now scales (see `font-size`), and the layout already reflows at narrow widths (`@media` rules). |
@@ -57,3 +57,21 @@ These items are covered by the axe suite in CI or by tests of their own:
 - zoom and reflow (narrow-width layout).
 
 No new issue was found.
+
+## Later on 2026-12-13: SonarQube's HTML rules, security headers, SEO
+
+- **SonarQube Web:S6819 and Web:S6843** (8 and 1 findings on `index.html`, from the owner's
+  SonarLint export), fixed in the markup:
+  - the badge, banner and loading line are `<output>`;
+  - the control groups are `<fieldset>` with visually hidden legends;
+  - the recap strip is a named `<section>`;
+  - the canvas has no role (an `img` or `application` role on a focusable element breaks S6843).
+- **Security headers** (`vercel.json`): a Content-Security-Policy, `nosniff`, framing and referrer
+  policies. Zero violations on both pages: `tests/e2e/smoke.spec.ts`.
+- **Search and sharing:**
+  - icons drawn from the theme;
+  - `robots.txt`, `sitemap.xml` and a canonical address;
+  - a 1200 × 630 preview picture with Open Graph and Twitter tags;
+  - the status page is `noindex`.
+
+  Tested by `tests/viewer/seo.test.ts` and the e2e test of the served files.

@@ -1,8 +1,8 @@
 /**
  * The polite, bounded GET used for every feed (MODELORA.md 6.1, 12.2): a descriptive User-Agent,
- * a timeout, a small number of retries with backoff, and every failure as an `ExternalError`.
+ * a timeout, a small number of retries with backoff and jitter, and every failure as an `ExternalError`.
  */
-import { ExternalError } from '@modelora/utilities';
+import { ExternalError, createRandom } from '@modelora/utilities';
 import type { Clock } from '@modelora/utilities';
 
 export type FetchFunction = typeof globalThis.fetch;
@@ -17,6 +17,16 @@ export type GetOptions = {
 };
 
 const FIRST_BACKOFF_MS = 500;
+
+/**
+ * The wait before retry number `retriesDone + 1` of a URL: exponential backoff with "equal jitter",
+ * half of the step fixed and half spread. The spread is drawn from a generator seeded by the URL and
+ * the retry, so two sources failing together retry apart, and a test sees the same waits each run.
+ */
+export function backoffMs(url: string, retriesDone: number): number {
+  const step = FIRST_BACKOFF_MS * 2 ** retriesDone;
+  return Math.round(step / 2 + (step / 2) * createRandom(`backoff:${url}:${String(retriesDone)}`).next());
+}
 /** Bodies are read whole; nothing a feed legitimately sends is larger than this. */
 const MAX_BODY_BYTES = 20 * 1024 * 1024;
 
@@ -62,7 +72,7 @@ async function attemptWithRetries(fetchFunction: FetchFunction, clock: Clock, ur
     return await attempt(fetchFunction, url, options);
   } catch (error) {
     if (!(error instanceof ExternalError) || !error.retryable || retriesDone >= options.maxRetries) throw error;
-    await clock.sleep(FIRST_BACKOFF_MS * 2 ** retriesDone);
+    await clock.sleep(backoffMs(url, retriesDone));
     return attemptWithRetries(fetchFunction, clock, url, options, retriesDone + 1);
   }
 }

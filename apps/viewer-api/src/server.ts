@@ -23,6 +23,8 @@ export type ServerOptions = {
   port: number;
   /** The time the server says it is, in the Date header of every API answer. The real time when left out. */
   now?: () => Date;
+  /** Headers added to every answer for a path, as the host adds them in production (vercel.json). */
+  headersFor?: (pathname: string) => Readonly<Record<string, string>>;
 };
 
 const TYPES: Readonly<Record<string, string>> = {
@@ -36,6 +38,8 @@ const TYPES: Readonly<Record<string, string>> = {
   '.woff2': 'font/woff2',
   '.woff': 'font/woff',
   '.txt': 'text/plain; charset=utf-8',
+  '.xml': 'application/xml; charset=utf-8',
+  '.ico': 'image/x-icon',
 };
 
 /** A request path with its escapes read. Null when they do not spell text. */
@@ -67,35 +71,36 @@ async function isFile(path: string): Promise<boolean> {
   return found.status === 'fulfilled' && found.value.isFile();
 }
 
-async function serveStatic(staticDir: string, pathname: string, response: ServerResponse): Promise<void> {
+async function serveStatic(staticDir: string, pathname: string, response: ServerResponse, extra: Readonly<Record<string, string>>): Promise<void> {
   const asked = fileFor(staticDir, pathname);
   // A folder is served by its index page: `/status` is `status/index.html`.
   const candidates = asked === null ? [] : [asked, join(asked, 'index.html')];
   // Tried in turn: the index page is looked for only when the path itself is not a file.
   const file = await firstInOrder(candidates, async (candidate) => ((await isFile(candidate)) ? candidate : undefined));
   if (file !== undefined) {
-    response.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'x-content-type-options': 'nosniff', 'cache-control': 'no-cache' });
+    response.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'x-content-type-options': 'nosniff', 'cache-control': 'no-cache', ...extra });
     createReadStream(file).pipe(response);
     return;
   }
-  response.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
+  response.writeHead(404, { 'content-type': 'text/plain; charset=utf-8', ...extra });
   response.end('not found');
 }
 
 async function answer(options: ServerOptions, request: IncomingMessage, response: ServerResponse): Promise<void> {
   const url = new URL(request.url ?? '/', `http://${request.headers.host ?? 'localhost'}`);
+  const extra = options.headersFor?.(url.pathname) ?? {};
   if (url.pathname !== API_PREFIX && !url.pathname.startsWith(`${API_PREFIX}/`)) {
     if (options.staticDir === undefined) {
       response.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
       response.end('not found');
       return;
     }
-    await serveStatic(options.staticDir, url.pathname, response);
+    await serveStatic(options.staticDir, url.pathname, response, extra);
     return;
   }
   const answered = await options.handler(new Request(url, { method: request.method ?? 'GET' }));
   // The viewer reads the server's time from the Date header (10.5); Node adds one when none is given.
-  const headers: Record<string, string> = Object.fromEntries(answered.headers);
+  const headers: Record<string, string> = { ...extra, ...Object.fromEntries(answered.headers) };
   if (options.now !== undefined) headers.date = options.now().toUTCString();
   response.writeHead(answered.status, headers);
   if (answered.body === null) response.end();

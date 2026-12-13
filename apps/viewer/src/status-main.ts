@@ -1,4 +1,5 @@
 /** The status page. */
+import './no-eval.ts';
 import './styles.css';
 
 import { DataClient } from './data/client.ts';
