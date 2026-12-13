@@ -15,9 +15,9 @@ export type StorylinePeople = {
   meet: (citizenId: string) => void;
 };
 
-function subjectOf(subjectId: string, people: StorylinePeople): Child {
+function subjectOf(subjectId: string, people: StorylinePeople): HTMLElement {
   const name = people.nameOf(subjectId);
-  if (!people.canMeet(subjectId)) return name;
+  if (!people.canMeet(subjectId)) return el('span', { text: name });
   return el('button', { class: 'storyline-person', text: name, attrs: { type: 'button', title: `Meet ${name}` }, on: { click: () => { people.meet(subjectId); } } });
 }
 

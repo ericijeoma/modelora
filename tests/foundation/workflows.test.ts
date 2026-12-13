@@ -46,7 +46,7 @@ describe('the four workflows (S6.9)', () => {
   });
 
   it.each(WORKFLOWS)('%s pins every action to a 40-character commit hash', (name) => {
-    const uses = [...workflow(name).matchAll(/^\s*(?:- )?uses:\s*(\S+)/gm)].map((match) => match[1] ?? '');
+    const uses = [...workflow(name).matchAll(/^[ \t]*(?:- )?uses:[ \t]*(\S+)/gm)].map((match) => match[1] ?? '');
     expect(uses.length).toBeGreaterThan(0);
     for (const action of uses) expect(action).toMatch(/^[\w.-]+\/[\w.-]+@[0-9a-f]{40}$/);
   });

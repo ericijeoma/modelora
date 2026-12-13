@@ -158,7 +158,7 @@ describe('the sound engine (S7.27, 10.3)', () => {
     engine.enable();
     engine.play('sfx.bell.funeral');
     await settle();
-    expect(made.sources[4]?.playbackRate.value).toBe(0.55);
+    expect(made.sources[4]?.playbackRate.value).toBeCloseTo(0.55, 12);
     engine.play('sfx.work.scholar');
     await settle();
     // With the dice at one half, the second of three variants.

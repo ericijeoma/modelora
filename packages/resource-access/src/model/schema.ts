@@ -43,10 +43,8 @@ function closeObject(node: JsonObject, path: string): void {
   node.additionalProperties = false;
 }
 
-function strict(node: Json, path: string): Json {
-  if (Array.isArray(node)) return node.map((item, index) => strict(item, `${path}[${String(index)}]`));
-  if (node === null || typeof node !== 'object') return node;
-
+/** An object node in the strict subset: its kept keywords, and closed if it is an object schema. */
+function strictObject(node: JsonObject, path: string): JsonObject {
   const result: JsonObject = {};
   for (const [key, value] of Object.entries(node)) {
     const entry = strictEntry(key, value, path);
@@ -56,12 +54,18 @@ function strict(node: Json, path: string): Json {
   return result;
 }
 
+/** Any schema node in the strict subset: arrays and objects are rebuilt, a plain value is kept. */
+function strict(node: Json, path: string): Json {
+  let rebuilt: Json = node;
+  if (Array.isArray(node)) rebuilt = node.map((item, index) => strict(item, `${path}[${String(index)}]`));
+  else if (isJsonObject(node)) rebuilt = strictObject(node, path);
+  return rebuilt;
+}
+
 /** A form's schema in the strict subset. Throws `InvariantError` for a form that cannot be expressed. */
 export function strictJsonSchema(schema: z.ZodType): JsonObject {
   const full = z.toJSONSchema(schema, { unrepresentable: 'any' }) as Json;
-  const reduced = strict(full, '$');
-  if (reduced === null || typeof reduced !== 'object' || Array.isArray(reduced) || reduced.type !== 'object') {
-    throw new InvariantError('a model form must be an object');
-  }
+  const reduced = isJsonObject(full) ? strictObject(full, '$') : null;
+  if (reduced?.type !== 'object') throw new InvariantError('a model form must be an object');
   return reduced;
 }

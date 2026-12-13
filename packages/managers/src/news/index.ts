@@ -20,6 +20,7 @@ import type {
   FeedsConfig,
   Founding,
   HourId,
+  ModelPortrait,
   InterpretingEngine,
   NewEvent,
   NewsManager,
@@ -30,7 +31,7 @@ import type {
   Signal,
   VillageState,
 } from '@modelora/contracts';
-import { compareText, eachInOrder, ExternalError, hourIdOf, InvariantError, mapInOrder } from '@modelora/utilities';
+import { compareText, eachInOrder, ExternalError, hourIdOf, InvariantError, mapInOrder, searchPhraseOf } from '@modelora/utilities';
 
 import { genesisHour, managerEvent } from '../village.ts';
 
@@ -44,16 +45,14 @@ const FOUNDING_WINDOW_DAYS = 30;
 const RECENT_SIGNAL_HOURS = 48;
 const HOUR_MS = 3_600_000;
 
-/** The name of a line as people write it: `anthropic.claude-opus` is searched for as "claude opus". */
-export function lineTerm(lineId: string): string {
-  return (lineId.split('.').at(-1) ?? lineId).replaceAll('-', ' ');
-}
+// A model is searched for by its name (searchPhraseOf), not by the name of its line alone, which for
+// many models is a common word ("step", "sonar", "phi") and would count every story using it (D-065).
 
 /** What the village is searched for (6.1): each house name and each living citizen's line name, in order, once each. */
 export function searchTerms(state: Pick<VillageState, 'houses' | 'citizens'>): string[] {
   const living = Object.values(state.citizens).filter((citizen) => citizen.status !== 'dead');
   const houses = new Set(living.map((citizen) => citizen.houseId));
-  const terms = [...Object.values(state.houses).flatMap((house) => (houses.has(house.id) ? [house.name.toLowerCase()] : [])), ...living.map((citizen) => lineTerm(citizen.lineId))];
+  const terms = [...Object.values(state.houses).flatMap((house) => (houses.has(house.id) ? [house.name.toLowerCase()] : [])), ...living.map((citizen) => searchPhraseOf(citizen.displayName, state.houses[citizen.houseId]?.name ?? citizen.houseId))];
   return [...new Set(terms)].sort(compareText);
 }
 
@@ -204,13 +203,17 @@ function createNewsManager(parts: { feeds: FeedsAccess; interpreting: Interpreti
       if (counting === undefined) throw new InvariantError('no enabled headline search to count stories with: the founding cast cannot be ranked', { sources: sources.map((source) => source.id) });
 
       const since = new Date(context.now.getTime() - FOUNDING_WINDOW_DAYS * 24 * HOUR_MS);
-      const storiesOfLine = new Map<string, number>();
+      // Each model is counted by its own name; a line then ranks by the most told of its models.
+      const termOf = (portrait: ModelPortrait): string => searchPhraseOf(portrait.displayName, portrait.houseName);
+      const storiesOfTerm = new Map<string, number>();
       // One count at a time: feed calls are rate-limited.
-      await eachInOrder([...new Set(models.map((model) => model.lineId))].sort(compareText), async (lineId) => {
-        storiesOfLine.set(lineId, await feeds.countStories(counting.id, { term: lineTerm(lineId), since }));
+      await eachInOrder([...new Set(models.map(termOf))].sort(compareText), async (term) => {
+        storiesOfTerm.set(term, await feeds.countStories(counting.id, { term, since }));
       });
-      const candidates = models.map((portrait) => ({ portrait, stories: storiesOfLine.get(portrait.lineId) ?? 0 }));
+      const candidates = models.map((portrait) => ({ portrait, stories: storiesOfTerm.get(termOf(portrait)) ?? 0 }));
       const cast = interpreting.chooseFoundingCast({ candidates, rules });
+      const storiesOfLine = new Map<string, number>();
+      for (const { portrait, stories } of candidates) storiesOfLine.set(portrait.lineId, Math.max(storiesOfLine.get(portrait.lineId) ?? 0, stories));
       return { cast, linesConsidered: storiesOfLine.size, stories: cast.map((portrait) => storiesOfLine.get(portrait.lineId) ?? 0) };
     },
 

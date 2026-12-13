@@ -245,6 +245,12 @@ describe('opening the page (S7.7, S7.25, S7.34)', () => {
     expect(text('disclaimer')).toBe(DISCLAIMER_FIRST_SENTENCE);
   });
 
+  it('refuses a village that has a map but no founding hour, as the broadcast publishes before the founding, and asks for no day', async () => {
+    const opening = open({ patch: (path, body) => (path === '/manifest' ? { ...body, foundingHour: null, latestHour: null, currentDay: 0, status: 'asleep' } : undefined) });
+    await expect(opening).rejects.toMatchObject({ failure: 'unfounded' });
+    expect(asked).toEqual(['/api/v1/manifest']);
+  });
+
   it('draws the village as it is at this minute', async () => {
     const opened = await village();
     expect(text('clock')).toBe('Day 4 · Thu 10 Dec · 12:20 · Winter');

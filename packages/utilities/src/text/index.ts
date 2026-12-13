@@ -13,3 +13,24 @@ export function trimEdges(text: string, char: string): string {
   while (end > start && text[end - 1] === char) end -= 1;
   return text.slice(start, end);
 }
+
+/**
+ * A text as one exact phrase for a search ("GPT-6.3 Astra" in quotes), so the search matches the
+ * words together and in order rather than each on its own. A quote inside would end the phrase
+ * early, so it is left out (D-065).
+ */
+export function exactPhrase(text: string): string {
+  return `"${text.replaceAll('"', '')}"`;
+}
+
+/**
+ * How a model is searched for in the news: its name as one exact phrase. A name without a number
+ * is often a common word ("Glimpse", "Sonar", "Inkling") and would count every story that uses the
+ * word, so such a name must appear with its maker's name, unless it holds that name already
+ * ("Amazon Ergo"). A name with a number ("GPT-6.3 Astra", "Inkling 2 Mini") is enough alone (D-065).
+ */
+export function searchPhraseOf(name: string, maker: string): string {
+  const phrase = exactPhrase(name);
+  if (/\d/.test(name) || name.toLowerCase().includes(maker.toLowerCase())) return phrase;
+  return `${phrase} ${exactPhrase(maker)}`;
+}

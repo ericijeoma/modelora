@@ -150,8 +150,9 @@ export async function startVillage(deps: VillageDeps): Promise<() => VillageProb
   need('disclaimer').textContent = DISCLAIMER_FIRST_SENTENCE;
   const client = new DataClient({ fetch: deps.fetch, now: deps.now });
   const manifest = await client.manifest();
-  // Before the founding there is no village, and so no map of it (9.4).
-  if (manifest.map === null) throw new DataError('unfounded', '/manifest', 'the manifest has no map: the village is not founded');
+  // Before the founding there is no village to draw: the manifest has no founding hour (9.4). The
+  // broadcast may publish the map already, since it comes from the rules alone.
+  if (manifest.foundingHour === null || manifest.map === null) throw new DataError('unfounded', '/manifest', 'the manifest has no founding hour or no map: the village is not founded');
   const stage = await Stage.create(needOf('stage', HTMLCanvasElement));
   const village = new Village(deps, client, manifest, manifest.map, stage);
   village.start();

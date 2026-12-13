@@ -1160,8 +1160,48 @@ change.
 - **Test isolation:** the stage's test gave the module's shared table of file pictures an entry
   and deleted it again behind an `eslint-disable`; the stage now takes that table as an option,
   and the test passes its own.
+- **Checked with SonarSource's own rules (2026-12-13).** At the owner's request every change is now
+  run against SonarJS (`eslint-plugin-sonarjs` 4.2.3, its recommended profile, the Sonar way) with
+  the project's type information, from a configuration kept outside the repository. Its first run
+  over all 357 files found 60 more findings the stand-in checkers had missed. All are fixed; it now
+  reports none. Among them: five comparisons of a value that can be `undefined` (through `?.`)
+  with one that can be `null`, which worked only because the missing cases happened to fall the
+  right way; each now says the missing case outright, with the same outcome. Test assertions of
+  computed decimals use `toBeCloseTo(x, 12)` instead of exact equality.
+- **The page before the founding.** The broadcast publishes the map before the founding (it comes
+  from the rules alone), but the viewer took "no map" as the sign of a village not yet founded, so
+  it drew an empty village and asked every minute for a day that does not exist (a 404 in the
+  console). It now reads `foundingHour`, the field that means exactly this; a test with the
+  manifest as production publishes it fails on the old code and passes on the new.
 - `.vscode/settings.json` now switches no rule off. It excludes only `api/index.js`, which is
   generated (D-061) and almost entirely third-party code; its source is analysed where it lives.
+
+### D-065 Stories are counted by each model's name, as one exact phrase (2026-12-13)
+
+Resolves P-004. The owner saw that the dry-run cast missed the models Hacker News had talked about
+for two weeks.
+
+- **What was wrong.** A line was searched for by the last part of its id in words
+  (`microsoft.phi` as "phi", `stepfun.step` as "step", `openai.gpt` as "gpt"), and Algolia's
+  search, which tolerates typos and matches the words anywhere, counted every story holding such a
+  word: "Phi 4" 1,576 stories, "GPT-5.5" 1,524. Searched for as their names, they have 0 and 1. The
+  same terms were used for the hourly headline search. Those inflated OpenAI lines also filled
+  OpenAI's six places, which kept GPT-6.3 Astra out of the cast.
+- **The sources were current.** OpenRouter listed every model the owner expected that it carries
+  (GPT-6.3 Astra, Nano Banana 3, Qwen4 35B A3B, MiniMax M4, Amazon Ergo); the models only on Hacker
+  News (Prelude 9B, Theta, CellGemma) are not in the catalog and so cannot be citizens, as 6.2
+  says.
+- **Now.** Each model is searched for by its display name as one exact phrase (`exactPhrase` in
+  `@modelora/utilities`), with `typoTolerance=false` added to the search of 6.1; a line ranks by the
+  most told of its models, as `chooseFoundingCast` already did. Measured on 17 models before the
+  change: the names Hacker News discussed rose (Qwen4 35B A3B 24, Amazon Ergo 22, GPT-6.3 Astra 11,
+  MiniMax M4 11) and the common words fell to what they are (Phi 4 0, Step 5 4, Sonar 1).
+- **Rejected:** titles only (counted the same within a story or two, and misses stories that link
+  to the model's page); a fixed list of names to search for (would stop the village following the
+  catalog by itself).
+- **Fixtures.** The thirty-day scenario's counts were moved from line words to its models' names
+  one for one, so its cast is unchanged; `scenarios/demo/story-counts.json` was taken again with
+  `node scripts/write-demo-counts.ts`, which now counts the same way.
 
 ## Proposed changes
 

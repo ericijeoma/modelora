@@ -14,9 +14,13 @@ function reader(over: Partial<PublishedReader> = {}): { reader: PublishedReader;
     asked.push(what);
     return Promise.resolve(value);
   };
+  const days = new Map([
+    ['2026-12-22', { body: BODY('open day'), closed: false }],
+    ['2026-12-21', { body: BODY('closed day'), closed: true }],
+  ]);
   const base: PublishedReader = {
     manifest: () => note('manifest', { body: BODY('manifest') }),
-    day: (date) => note(`day ${date}`, date === '2026-12-22' ? { body: BODY('open day'), closed: false } : date === '2026-12-21' ? { body: BODY('closed day'), closed: true } : null),
+    day: (date) => note(`day ${date}`, days.get(date) ?? null),
     hour: (hourId) => note(`hour ${hourId}`, hourId === '2026-12-22T14' ? { body: BODY('hour'), rev: 3 } : null),
     state: (hourId) => note(`state ${hourId}`, hourId === '2026-12-22T14' ? { body: BODY('state') } : null),
     citizen: (id) => note(`citizen ${id}`, id === 'oak.ember.1' ? { body: BODY('citizen') } : null),

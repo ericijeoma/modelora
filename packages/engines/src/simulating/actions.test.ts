@@ -64,6 +64,16 @@ const favouring = (verb: Verb, amount = 20): Rules => sure((changed) => (changed
 
 const event = (kind: CalendarEvent['kind'], placeId: string | null, subjectIds: string[] = []): CalendarEvent => ({ id: `e-${kind}`, kind, placeId, subjectIds, startedHour: previousHour(HOUR), endsAt: '2026-12-12T20' });
 
+
+/** The part of the day an hour falls in, as the rules name them. */
+function partOfDay(hour: number): 'night' | 'dawn' | 'day' | 'dusk' | 'evening' {
+  if (hour >= 22 || hour < 5) return 'night';
+  if (hour < 7) return 'dawn';
+  if (hour < 18) return 'day';
+  if (hour < 20) return 'dusk';
+  return 'evening';
+}
+
 describe('a scheduled hour (S4.8)', () => {
   it('gives every citizen in town one to three actions', () => {
     const tick = stage();
@@ -176,7 +186,7 @@ describe('night and day (5.3)', () => {
   it('says which verbs can be done at which hour', () => {
     const allowed = (verb: Verb, placeId: string, hourId: string, change?: (state: VillageState) => VillageState) => {
       const tick = stage(change === undefined ? { hourId } : { hourId, change });
-      return verbAllowedNow(tick, verb, placeId, tick.hour >= 22 || tick.hour < 5 ? 'night' : tick.hour < 7 ? 'dawn' : tick.hour < 18 ? 'day' : tick.hour < 20 ? 'dusk' : 'evening');
+      return verbAllowedNow(tick, verb, placeId, partOfDay(tick.hour));
     };
     expect(allowed('work', 'workshop-row', '2026-12-11T10')).toBe(true);
     expect(allowed('work', 'workshop-row', '2026-12-11T21')).toBe(false);
@@ -560,7 +570,7 @@ describe('acting together', () => {
     expect(temperedAffinity(50, 2)).toBe(1);
     expect(temperedAffinity(100, 2)).toBe(0);
     expect(temperedAffinity(-50, 2)).toBe(2);
-    expect(temperedAffinity(-40, -6)).toBe(-3.6);
+    expect(temperedAffinity(-40, -6)).toBeCloseTo(-3.6, 12);
     expect(temperedAffinity(40, -6)).toBe(-6);
     expect(temperedAffinity(-100, -6)).toBe(-0);
   });

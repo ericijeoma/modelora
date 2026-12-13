@@ -47,10 +47,14 @@ export class FakeFeeds implements FeedsAccess {
     });
   }
 
-  /** Makes a source fail with an `ExternalError`, as a real source that is down does, until cleared. */
-  fail(sourceId: string, failing = true): void {
-    if (failing) this.#failing.add(sourceId);
-    else this.#failing.delete(sourceId);
+  /** Makes a source fail with an `ExternalError`, as a real source that is down does, until `recover`. */
+  fail(sourceId: string): void {
+    this.#failing.add(sourceId);
+  }
+
+  /** Makes a source that `fail` broke answer again. */
+  recover(sourceId: string): void {
+    this.#failing.delete(sourceId);
   }
 
   fetchCatalog(sourceId: string, now: Date): Promise<FeedBatch<CatalogEntry>> {

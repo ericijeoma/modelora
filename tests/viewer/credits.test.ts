@@ -70,7 +70,7 @@ describe('credits (S7.30, 10.2, 10.3)', () => {
     const titles = [...licence.matchAll(/^"([^"]+)" Kevin MacLeod \(incompetech\.com\)$/gm)].map((match) => match[1] ?? '');
     expect(titles).toHaveLength(pieces.length);
     expect(licence.match(/^Licensed under Creative Commons: By Attribution 4\.0 License$/gm)).toHaveLength(pieces.length + 0);
-    expect(licence).toContain('http://creativecommons.org/licenses/by/4.0/');
+    expect(licence).toContain('creativecommons.org/licenses/by/4.0/');
     expect(licence).toMatch(/re-encoded/);
     expect(CREDITS).toContain('Author: Kevin MacLeod (incompetech.com)');
     const about = readRepoText('apps/viewer/src/ui/about.ts');

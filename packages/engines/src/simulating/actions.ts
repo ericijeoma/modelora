@@ -615,7 +615,7 @@ type Topic = { loudness: number; signalId: string };
 function conversationTopic(tick: Tick, verb: Verb, citizenId: string, partnerId: string): Topic | undefined {
   if (!CHATTY.has(verb)) return undefined;
   const shared = [...gossipToShare(tick, citizenId, partnerId), ...gossipToShare(tick, partnerId, citizenId)];
-  return shared.sort((a, b) => b.loudness - a.loudness || compareText(a.signalId, b.signalId))[0];
+  return shared.toSorted((a, b) => b.loudness - a.loudness || compareText(a.signalId, b.signalId))[0];
 }
 
 /** What a gathering at a festival or a funeral is about: the first news, in id order, of whom the occasion is for. */

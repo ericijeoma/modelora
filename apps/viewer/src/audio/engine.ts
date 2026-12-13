@@ -133,7 +133,7 @@ export class SoundEngine {
     this.#wanted = key;
     const context = this.#context;
     const bus = this.#musicBus;
-    if (context === null || bus === null || this.#music?.key === key) return;
+    if (context === null || bus === null || (this.#music !== null && this.#music.key === key)) return;
     const before = this.#music;
     this.#music = null;
     const now = context.currentTime;

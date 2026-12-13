@@ -30,7 +30,7 @@ describe('day and night (S7.21, 10.9)', () => {
 
   it('blends between: night into day at dawn, day into dusk, dusk into night', () => {
     expect(overlayAt(5.5)).toEqual({ colour: COLOURS.night, opacity: 0.413 });
-    expect(overlayAt(6.5).opacity).toBe(0.138);
+    expect(overlayAt(6.5).opacity).toBeCloseTo(0.138, 12);
     expect(overlayAt(17.5)).toEqual({ colour: COLOURS.dusk, opacity: 0.175 });
     expect(overlayAt(21)).toEqual({ colour: mix(COLOURS.dusk, COLOURS.night, 0.5), opacity: 0.45 });
     // It never steps: neighbouring minutes differ by little.

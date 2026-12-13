@@ -54,6 +54,33 @@ const alternating = (make: (turn: number) => NewEvent): Script => ({ index }) =>
 /** A script in which Anna does `verb` at a spot of her home through the first nine hours: a night in bed, or not. */
 const nightAt = (verb: Verb, spotId: string): Script => ({ index }) => (index < 9 ? { events: [act(ANNA, verb, 'home-1', spotId)] } : undefined);
 
+/** Events in each hour of a three-day script: a few busy hours, one walk in every other. */
+const BUSY_HOURS = new Map([
+  [30, 50],
+  [31, 20],
+  [60, 60],
+]);
+
+/** A fortnight of verbs: a week of walking and talking, a week of work, then study and trade. */
+function verbsOfWeek(index: number): NewEvent[] {
+  if (index < 168) return [act(ANNA, 'walk'), act(BEN, 'walk'), act(ANNA, 'talk')];
+  if (index < 336) return [act(ANNA, 'work')];
+  return [act(ANNA, 'study'), act(ANNA, 'trade')];
+}
+
+/** How close the pairs are: apart until day 30, extreme for five hours of it, then middling. */
+function closenessAt(index: number): number {
+  if (index < 30 * 24) return 1;
+  if (index < 30 * 24 + 5) return 3;
+  return 2;
+}
+
+/** Anna's energy is broken at the end of day 2 and mended an hour later. */
+const ANNAS_ENERGY = new Map([
+  [47, 101],
+  [48, 50],
+]);
+
 describe('what a soak measures', () => {
   it('lives every hour of every day once, in order, from the first hour of the year', () => {
     const { report, hours } = scripted(3, () => undefined);
@@ -112,7 +139,7 @@ describe('what a soak measures', () => {
   });
 
   it('counts events, and the busiest day', () => {
-    const { report, hours } = scripted(3, ({ index }) => ({ events: Array.from({ length: index === 30 ? 50 : index === 31 ? 20 : index === 60 ? 60 : 1 }, () => act(ANNA, 'walk')) }));
+    const { report, hours } = scripted(3, ({ index }) => ({ events: Array.from({ length: BUSY_HOURS.get(index) ?? 1 }, () => act(ANNA, 'walk')) }));
     const received = (from: number, to: number): number => hours.slice(from, to).reduce((sum, hour) => sum + hour.due.length, 0);
     expect(report.events).toBe(72 - 3 + 50 + 20 + 60 + received(0, 72));
     // Day 2 holds hours 24 to 47: 22 quiet hours and the two busy ones.
@@ -122,7 +149,7 @@ describe('what a soak measures', () => {
 
   it('counts how often each verb is used, and how many different ones each whole week', () => {
     const { report } = scripted(15, ({ index }) => ({
-      events: index < 168 ? [act(ANNA, 'walk'), act(BEN, 'walk'), act(ANNA, 'talk')] : index < 336 ? [act(ANNA, 'work')] : [act(ANNA, 'study'), act(ANNA, 'trade')],
+      events: verbsOfWeek(index),
     }));
     // The fifteenth day is not a whole week.
     expect(report.verbsPerWeek).toEqual([2, 1]);
@@ -204,7 +231,7 @@ describe('what a soak measures', () => {
     // Three of four pairs extreme on day 30, one of four at the end: day 30 is kept.
     expect(worst(({ index, state }) => ({ state: close(everyone(state), index < 30 * 24 ? 3 : 1) }), 31)).toEqual({ total: 4, extreme: 3, share: 0.75 });
     // The other way round: the end is kept. A sample between two sampling days is never seen.
-    expect(worst(({ index, state }) => ({ state: close(everyone(state), index < 30 * 24 ? 1 : index < 30 * 24 + 5 ? 3 : 2) }), 31)).toEqual({ total: 4, extreme: 2, share: 0.5 });
+    expect(worst(({ index, state }) => ({ state: close(everyone(state), closenessAt(index)) }), 31)).toEqual({ total: 4, extreme: 2, share: 0.5 });
     // 89.9 is not extreme; 90 and -90 are.
     expect(worst(({ state }) => ({ state: close(everyone(state), 2) }), 1)).toEqual({ total: 4, extreme: 2, share: 0.5 });
     // Pairs with the dead, on either side, are not pairs any more.
@@ -214,7 +241,10 @@ describe('what a soak measures', () => {
 
   it('checks the village against its contract at the end of every day, and names what is wrong', () => {
     expect(scripted(2, () => undefined).report.violations).toEqual([]);
-    const { report } = scripted(3, ({ index, state }) => (index === 47 ? { state: changed(state, ANNA, (citizen) => ({ ...citizen, needs: { ...citizen.needs, energy: 101 } })) } : index === 48 ? { state: changed(state, ANNA, (citizen) => ({ ...citizen, needs: { ...citizen.needs, energy: 50 } })) } : undefined));
+    const { report } = scripted(3, ({ index, state }) => {
+      const energy = ANNAS_ENERGY.get(index);
+      return energy === undefined ? undefined : { state: changed(state, ANNA, (citizen) => ({ ...citizen, needs: { ...citizen.needs, energy } })) };
+    });
     expect(report.violations).toHaveLength(1);
     expect(report.violations[0]).toMatch(new RegExp(`^day 2: citizens\\.${ANNA.replaceAll('.', '\\.')}\\.needs\\.energy: `, 'u'));
   });

@@ -5,7 +5,7 @@ import { TownSystem, overriding, sampleCatalog, sampleCatalogEntry, sampleFeedIt
 import { compareText, InvariantError } from '@modelora/utilities';
 import { describe, expect, it } from 'vitest';
 
-import { hourToApplyAt, lineTerm, newsManager, searchTerms, termsForHour } from './index.ts';
+import { hourToApplyAt, newsManager, searchTerms, termsForHour } from './index.ts';
 
 const EMBER = 'oakhouse.ember.1';
 const TITLE = 'Ember 1 turns out to be very good at careful refactoring';
@@ -38,12 +38,6 @@ function withOneStory(): TownSystem {
 }
 
 describe('what the village is searched for (6.1)', () => {
-  it('searches a line by its name as people write it', () => {
-    expect(lineTerm('anthropic.claude-opus')).toBe('claude opus');
-    expect(lineTerm('openai.gpt')).toBe('gpt');
-    expect(lineTerm('plain')).toBe('plain');
-  });
-
   it('asks for every house with someone alive and every living line, once each, in order', async () => {
     const system = new TownSystem();
     const founding = await system.found();
@@ -52,13 +46,13 @@ describe('what the village is searched for (6.1)', () => {
     const terms = searchTerms(state);
     expect(terms).toEqual([...terms].sort(compareText));
     expect(new Set(terms).size).toBe(terms.length);
-    expect(terms).toEqual(expect.arrayContaining(['oakhouse', 'riverhall', 'stoneyard', 'windmere', 'ember', 'willow', 'flint']));
+    expect(terms).toEqual(expect.arrayContaining(['oakhouse', 'riverhall', 'stoneyard', 'windmere', '"Ember 1"', '"Willow 1"', '"Flint 1"']));
 
     // The dead are not searched for, and neither is a house with nobody left.
     const citizens = Object.fromEntries(Object.values(state.citizens).map((citizen) => [citizen.id, citizen.houseId === 'oakhouse' ? { ...citizen, status: 'dead' as const } : citizen]));
     const after = searchTerms({ houses: state.houses, citizens });
     expect(after).not.toContain('oakhouse');
-    expect(after).not.toContain('ember');
+    expect(after).not.toContain('"Ember 1"');
     expect(after).toContain('riverhall');
   });
 
@@ -265,7 +259,7 @@ describe('a source that fails (S5.8, 12.2)', () => {
 
 describe('the founding cast (S5.5, 6.2)', () => {
   it('ranks the registered lines by the stories told of them', async () => {
-    const system = new TownSystem({ storyCounts: { flint: 40, willow: 12, heron: 3 } });
+    const system = new TownSystem({ storyCounts: { '"Flint 1"': 40, '"Willow 1"': 12, '"Heron 1"': 3 } });
     const proposal = await system.news.proposeFoundingCast(system.context());
     expect(proposal.linesConsidered).toBe(12);
     expect(proposal.cast).toHaveLength(12);

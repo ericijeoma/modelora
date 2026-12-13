@@ -342,7 +342,7 @@ describe('each kind of news', () => {
     const { outside, state } = one('scandal');
     const blows: Signal[] = [];
     for (let later = 1; later <= 48; later += 1) blows.push(...outside.due(addHours(hour, later), state));
-    expect(blows.every((blow) => blow.valence === -0.95)).toBe(true);
+    for (const blow of blows) expect(blow.valence).toBeCloseTo(-0.95, 12);
     // The first blow lands the hour after; the others follow at their own pace, the last within 33 hours.
     expect(blows[0]).toMatchObject({ kind: 'criticism', observedHour: addHours(hour, 1) });
     expect(blows.map((signal) => signal.kind).sort(compareText)).toEqual(['criticism', 'criticism', 'criticism', 'house_bad_news', 'house_bad_news']);
@@ -359,7 +359,7 @@ describe('each kind of news', () => {
     for (let later = 1; later <= 48; later += 1) blows.push(...outside.due(addHours(hour, later), { ...state, citizens: {} }));
     expect(blows).toHaveLength(5);
     expect(kindsOf(blows)).toEqual(['house_bad_news']);
-    expect(blows.every((blow) => blow.valence === -0.9)).toBe(true);
+    for (const blow of blows) expect(blow.valence).toBeCloseTo(-0.9, 12);
   });
 });
 

@@ -209,7 +209,7 @@ describe('scene scoring (S4.17)', () => {
   it('adds 0.05 per point of the strongest emotion among those present', () => {
     const tick = stage((state) => withCitizen(withCitizen(calm(state), HERO, { emotions: { ...CALM, envy: 40 } }), OTHER, { emotions: { ...CALM, grief: 80, joy: 30 } }));
     // One hour of fading: grief 80 * 0.997116 = 79.77; 0.05 * 79.77 = 3.99.
-    expect(sceneScore(tick, pair)).toBe(3.99);
+    expect(sceneScore(tick, pair)).toBeCloseTo(3.99, 12);
     expect(sceneScore(tick, { ...pair, participantIds: [HERO] })).toBe(round2(0.05 * 40 * 0.9904194430179774));
   });
 
@@ -218,7 +218,7 @@ describe('scene scoring (S4.17)', () => {
     const quiet = { ...storyline, id: 's2', tension: 20, subjectIds: [OTHER] };
     const tick = stage((state) => ({ ...calm(state), storylines: { s1: storyline, s2: quiet } }));
     expect(sceneScore(tick, pair)).toBe(2);
-    expect(sceneScore(tick, { ...pair, participantIds: [OTHER] })).toBe(0.8);
+    expect(sceneScore(tick, { ...pair, participantIds: [OTHER] })).toBeCloseTo(0.8, 12);
     expect(sceneScore(tick, { ...pair, participantIds: ['windmere.ember.1'] })).toBe(0);
     tick.stageChanges.add('s2');
     expect(sceneScore(tick, pair)).toBe(10);
@@ -243,7 +243,7 @@ describe('scene scoring (S4.17)', () => {
     const tick = stage((state) => ({ ...withCitizen(calm(state), HERO, { emotions: { ...CALM, shame: 100 } }), storylines: { s1: storyline }, narratedPairsToday: { [pairKey(HERO, OTHER)]: 1 } }));
     tick.stageChanges.add('s1');
     // 3 * 2 + 0.05 * 99.04 + 0.04 * 50 + 5 + 8 - 4 = 21.95
-    expect(sceneScore(tick, { participantIds: [HERO, OTHER], loudness: 2, firstMeeting: true })).toBe(21.95);
+    expect(sceneScore(tick, { participantIds: [HERO, OTHER], loudness: 2, firstMeeting: true })).toBeCloseTo(21.95, 12);
   });
 
   it('takes its weights from the rules', () => {
@@ -397,7 +397,7 @@ describe('what several steps make happen', () => {
   });
 
   it('applies a rulebook change: flat + perLoudness * loudness, added or set, within 0 to 100', () => {
-    expect(changedValue(50, { mode: 'add', flat: 1, perLoudness: 0.3 }, 4)).toBe(52.2);
+    expect(changedValue(50, { mode: 'add', flat: 1, perLoudness: 0.3 }, 4)).toBeCloseTo(52.2, 12);
     expect(changedValue(50, { mode: 'add', flat: 0, perLoudness: -1 }, 4)).toBe(46);
     expect(changedValue(50, { mode: 'set', flat: 0, perLoudness: 10 }, 4)).toBe(40);
     expect(changedValue(50, { mode: 'set', flat: 5, perLoudness: 10 }, 0)).toBe(5);

@@ -365,13 +365,20 @@ function funeralCheck({ events, dayOf, onDay }: Evidence): Check {
   return check('a funeral action group occurs the day after the death', mournerCount >= 2, `death on day ${death === undefined ? 'none' : String(dayOf(death.hourId))}; ${String(mournerCount)} mourner(s) at the funeral`);
 }
 
+/** Whether exactly one rumor was resolved: the arrival's own, in the arrival's hour. */
+function resolvedBy(resolved: readonly EventOf<'rumor.resolved'>[], arrival: EventOf<'citizen.arrived'>): boolean {
+  const [only] = resolved;
+  if (resolved.length !== 1 || only === undefined) return false;
+  return only.payload.rumorId === arrival.payload.rumorId && only.hourId === arrival.hourId;
+}
+
 function rumorCheck({ events, dayOf }: Evidence): Check {
   const rumoredArrival = ofType(events, 'citizen.arrived').find((event) => event.payload.rumorId !== null);
   const resolved = ofType(events, 'rumor.resolved');
   const arrival = rumoredArrival === undefined ? 'missing' : `of ${rumoredArrival.payload.citizen.id} on day ${String(dayOf(rumoredArrival.hourId))}`;
   return check(
     'the rumor resolves on the arrival day',
-    rumoredArrival !== undefined && resolved.length === 1 && resolved[0]?.payload.rumorId === rumoredArrival.payload.rumorId && resolved[0].hourId === rumoredArrival.hourId,
+    rumoredArrival !== undefined && resolvedBy(resolved, rumoredArrival),
     `${String(resolved.length)} rumor.resolved; arrival ${arrival}`,
   );
 }

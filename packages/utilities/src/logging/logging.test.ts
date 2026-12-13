@@ -121,7 +121,7 @@ describe('logger (S2.9)', () => {
 
   it('defaults to level info', () => {
     const written: string[] = [];
-    const logger = createLogger({ runId: 'r', component: 'c', sink: { write: (line) => void written.push(line) } });
+    const logger = createLogger({ runId: 'r', component: 'c', sink: { write: (line) => { written.push(line); } } });
     logger.debug('hidden');
     logger.info('shown');
     expect(written).toHaveLength(1);

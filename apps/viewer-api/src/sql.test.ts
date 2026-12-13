@@ -10,7 +10,8 @@ import { SQL } from './sql.ts';
 
 /** Every table a statement names: whatever follows FROM, JOIN, INTO, UPDATE or TABLE. */
 function tablesIn(text: string): string[] {
-  return [...text.matchAll(/\b(?:FROM|JOIN|INTO|UPDATE|TABLE(?:\s+IF\s+(?:NOT\s+)?EXISTS)?)\s+["'`[]?([A-Za-z_][A-Za-z0-9_]*)/gi)].map((match) => match[1] ?? '');
+  const plain = text.replaceAll(/\bIF\s+(?:NOT\s+)?EXISTS\b/gi, ' ');
+  return [...plain.matchAll(/\b(?:FROM|JOIN|INTO|UPDATE|TABLE)\s+["'`[]?([a-z_]\w*)/gi)].map((match) => match[1] ?? '');
 }
 
 /** The TypeScript files of a folder and the folders in it, tests left out. */

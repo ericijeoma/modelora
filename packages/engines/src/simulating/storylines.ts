@@ -38,6 +38,18 @@ function partedWays(storyline: Storyline, subjects: readonly (Citizen | undefine
   return (storyline.type === 'rivalry' || storyline.type === 'mentorship') && subjects[0]?.job !== subjects[1]?.job;
 }
 
+/** Whether the protagonist of an ambition storyline is here and still has the ambition it is about. */
+function stillPursues(protagonist: Citizen | undefined, storyline: Storyline): boolean {
+  const ambition = protagonist?.ambition;
+  if (ambition === undefined || ambition === null) return false;
+  return ambition.kind === storyline.anchorId;
+}
+
+/** Whether the election an election storyline follows is still the one being held. */
+function voteStillOpen(election: Tick['state']['election'], storyline: Storyline): boolean {
+  return election !== null && election.id === storyline.anchorId;
+}
+
 /** Why a storyline is over, or null while it goes on. */
 export function endingOf(tick: Tick, storyline: Storyline): string | null {
   const { state } = tick;
@@ -48,7 +60,7 @@ export function endingOf(tick: Tick, storyline: Storyline): string | null {
   if (illness !== null) return illness;
   if (storyline.type === 'rumor' && rumorGone(storyline, state)) return 'faded';
   if (NEEDS_LIVING_SUBJECTS.has(storyline.type) && subjects.some((subject) => subject === undefined || !isInTown(subject))) return 'left';
-  if (storyline.type === 'ambition' && protagonist?.ambition?.kind !== storyline.anchorId) return 'moved_on';
+  if (storyline.type === 'ambition' && !stillPursues(protagonist, storyline)) return 'moved_on';
   if (partedWays(storyline, subjects)) return 'parted';
   if (rule.closeAtTension !== null && storyline.tension <= rule.closeAtTension) return 'cooled';
   return null;
@@ -100,7 +112,7 @@ function stageMove(tick: Tick, storyline: Storyline): StageMove {
   if (next === undefined) return inStage >= stage.minHours ? { kind: 'close' } : STAY;
   const last = need(stages.at(-1), 'a last stage');
   // The vote is over: the story moves straight to its last stage.
-  if (storyline.type === 'election' && tick.state.election?.id !== storyline.anchorId) return { kind: 'advance', to: last.name };
+  if (storyline.type === 'election' && !voteStillOpen(tick.state.election, storyline)) return { kind: 'advance', to: last.name };
   const early = stage.advanceAtTension !== null && storyline.tension >= stage.advanceAtTension;
   if (storyline.type === 'feud' && next.name === last.name) {
     // A feud ends in reconciliation only after a climax, or after a long quiet (7.7).

@@ -34,7 +34,9 @@ function jobIn(folder: string, input: { root?: string; environment?: Record<stri
     startedAt,
     runId: 'test-run',
     logger: memory.logger,
-    print: (line) => void lines.push(line),
+    print: (line) => {
+      lines.push(line);
+    },
   };
   return {
     world,

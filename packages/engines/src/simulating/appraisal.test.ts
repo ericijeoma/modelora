@@ -49,11 +49,11 @@ describe('intensity and regard', () => {
     const other = { id: SUBJECT, houseId: 'riverhall' };
     const kin = { id: SUBJECT, houseId: 'oakhouse' };
     expect(regard(sampleCitizen(liking(50)), other, rules.appraisal)).toBe(0.5);
-    expect(regard(sampleCitizen(liking(50)), kin, rules.appraisal)).toBe(0.9);
+    expect(regard(sampleCitizen(liking(50)), kin, rules.appraisal)).toBeCloseTo(0.9, 12);
     expect(regard(sampleCitizen(liking(80)), kin, rules.appraisal)).toBe(1);
     expect(regard(sampleCitizen(liking(-100)), other, rules.appraisal)).toBe(-1);
     expect(regard(sampleCitizen(), other, rules.appraisal)).toBe(0);
-    expect(regard(sampleCitizen(), kin, rules.appraisal)).toBe(0.4);
+    expect(regard(sampleCitizen(), kin, rules.appraisal)).toBeCloseTo(0.4, 12);
   });
 });
 

@@ -82,6 +82,8 @@ describe('text from the village is put on the page as text (S7.31, 15.1)', () =>
 
   it('loads no script, style or font from another site', () => {
     const pages = ['index.html', 'status/index.html', ...files('src', ['.css'])];
-    expect(pages.flatMap((file) => hits(file, /(?:src|href)\s*=\s*["']?(?:https?:)?\/\/|url\(\s*["']?(?:https?:)?\/\/|@import\s+(?:url\()?["']https?:/))).toEqual([]);
+    // An attribute, a CSS url() or an @import that points at another site.
+    const elsewhere = [/(?:src|href)\s*=\s*["']?(?:https?:)?\/\//, /url\(\s*["']?(?:https?:)?\/\//, /@import\s+(?:url\()?["']https?:/];
+    expect(pages.flatMap((file) => elsewhere.flatMap((pattern) => hits(file, pattern)))).toEqual([]);
   });
 });

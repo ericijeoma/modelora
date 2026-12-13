@@ -692,3 +692,13 @@ lines 99.24 %, branches 94.64 %; `pnpm test:e2e` 31 passed. Whole-repository che
 function over cognitive complexity 15, no `await` in a loop, no site of S107, S1479, S2004 or
 S2871; one S2301 site kept on purpose (`invariant`, an assertion function, D-064). The mutation
 scores are checked by CI's `gate:8` on the push.
+
+**SonarJS, the page before founding, and the founding search (D-064, D-065), 2026-12-13.**
+SonarSource's own rules (`eslint-plugin-sonarjs` 4.2.3, recommended profile, with type
+information) over all 357 files: 60 findings, all fixed; now 0. The viewer reads `foundingHour` to
+know the village is not founded, and asks for no day before then. Stories are counted by each
+model's name as one exact phrase (D-065); the dry run now ranks the models Hacker News has talked
+about (GPT-6.3 Astra, Qwen4 35B A3B, Amazon Ergo, MiniMax M4, Nano Banana 3). Afterwards:
+typecheck 0 errors; lint exit 0; arch clean; knip clean; bundle up to date; secrets clean;
+`pnpm test:coverage` 124 files, 2051 tests passed, lines 99.26 %, branches 94.59 %; `pnpm test:e2e`
+31 passed.

@@ -135,10 +135,24 @@ describe('remember (7.3)', () => {
   });
 });
 
+/** Who a memory in the cap's sample is about: a friend for the first three, the other for two. */
+function firstAbout(index: number): string | null {
+  if (index < 3) return FRIEND;
+  if (index < 5) return OTHER;
+  return null;
+}
+
+/** The other way round, two each: memories whose subjects tie. */
+function tiedAbout(index: number): string | null {
+  if (index < 2) return OTHER;
+  if (index < 4) return FRIEND;
+  return null;
+}
+
 describe('the cap of 40 memories (S4.10)', () => {
   const memories = (count: number): Memory[] =>
     Array.from({ length: count }, (_unused, index) =>
-      sampleMemory({ id: sampleHash(0x100 + index), strength: 10 + index, hourId: index % 2 === 0 ? '2026-12-10T12' : '2026-12-10T13', aboutId: index < 3 ? FRIEND : index < 5 ? OTHER : null }),
+      sampleMemory({ id: sampleHash(0x100 + index), strength: 10 + index, hourId: index % 2 === 0 ? '2026-12-10T12' : '2026-12-10T13', aboutId: firstAbout(index) }),
     );
 
   it('does nothing while there is room', () => {
@@ -179,7 +193,7 @@ describe('the cap of 40 memories (S4.10)', () => {
 
   it('merges as many as the rules say, and prefers the lower id when subjects tie', () => {
     const three = rulesWith((changed) => (changed.behavior.memory.mergeCount = 4));
-    const tied = memories(40).map((memory, index) => ({ ...memory, aboutId: index < 2 ? OTHER : index < 4 ? FRIEND : null }));
+    const tied = memories(40).map((memory, index) => ({ ...memory, aboutId: tiedAbout(index) }));
     const tick = tickWith((state) => withCitizen(state, HERO, { memories: tied }), [item()], three);
     makeRoomForMemory(tick, HERO, DAY_EVENT);
     expect(payloads(tick, 'memory.merged')[0]).toMatchObject({ removedIds: [0, 1, 2, 3].map((index) => sampleHash(0x100 + index)), summary: { aboutId: OTHER } });

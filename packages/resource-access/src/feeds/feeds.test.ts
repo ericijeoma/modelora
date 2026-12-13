@@ -184,6 +184,7 @@ describe('HttpFeeds.fetchHeadlines (S3.6)', () => {
     expect(Object.fromEntries(query)).toEqual({
       tags: 'story',
       query: 'Claude',
+      typoTolerance: 'false',
       numericFilters: `created_at_i>${String(SINCE.getTime() / 1000)}`,
       hitsPerPage: '20',
     });
@@ -369,7 +370,7 @@ describe('FakeFeeds', () => {
     await expect(feeds.fetchCatalog('hackernews', NOW)).rejects.toThrow('the fake has no such source');
     await expect(feeds.countStories('openrouter', { term: 'x', since: SINCE })).rejects.toThrow(ExternalError);
     expect((await feeds.fetchHeadlines('hackernews', { terms: [], since: SINCE, now: NOW })).polled).toBe(true);
-    feeds.fail('openrouter', false);
+    feeds.recover('openrouter');
     expect((await feeds.fetchCatalog('openrouter', NOW)).polled).toBe(true);
   });
 });

@@ -42,7 +42,7 @@ describe('loudness (S4.29)', () => {
     // log2(8) * 2 + log10(1000) * 1.5 = 6 + 4.5: capped at 10.
     expect(loudnessOf(7, 999)).toBe(10);
     expect(loudnessOf(1000, 1_000_000)).toBe(10);
-    expect(loudnessOf(2, 50)).toBe(5.73);
+    expect(loudnessOf(2, 50)).toBeCloseTo(5.73, 12);
   });
 
   it('treats nonsense as nothing heard', () => {

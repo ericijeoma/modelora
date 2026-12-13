@@ -209,6 +209,8 @@ export class HttpFeeds implements FeedsAccess {
     const url = new URL(base);
     url.searchParams.set('tags', 'story');
     url.searchParams.set('query', term);
+    // Words as written: no typo tolerance, so "Step 5" does not match "steps" (D-065).
+    url.searchParams.set('typoTolerance', 'false');
     url.searchParams.set('numericFilters', `created_at_i>${String(Math.floor(since.getTime() / 1000))}`);
     url.searchParams.set('hitsPerPage', String(hitsPerPage));
     return url.toString();

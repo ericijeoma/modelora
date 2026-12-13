@@ -299,7 +299,7 @@ describe('portraits', () => {
   it('call a price at or below the floor exactly when it is not above it, NaN on either side included', () => {
     const values = [Number.NaN, Number.NEGATIVE_INFINITY, -1, -0, 0, 0.05, 0.0500001, 1, 100, Number.POSITIVE_INFINITY];
     for (const price of values) {
-      for (const floor of values) expect(isAtOrBelowFloor(price, floor), `${String(price)} against ${String(floor)}`).toBe(!(price > floor));
+      for (const floor of values) expect(isAtOrBelowFloor(price, floor), `${String(price)} against ${String(floor)}`).not.toBe(price > floor);
     }
     expect(isAtOrBelowFloor(Number.NaN, 0.05)).toBe(true);
     expect(isAtOrBelowFloor(15, Number.NaN)).toBe(true);
@@ -339,6 +339,7 @@ describe('the saved real catalog (S4.23)', () => {
     expect(Object.values(counts).reduce((sum, count) => sum + count, 0)).toBe(total);
     expect(counts.unclassified / total).toBeLessThanOrEqual(0.05);
 
+    const listed = unclassified.map((id) => `\`${id}\``).join(', ') || 'none';
     const lines = [
       `Entries: ${String(total)}, read in order of creation date against a registry that starts empty.`,
       '',
@@ -346,7 +347,7 @@ describe('the saved real catalog (S4.23)', () => {
       '|---|---|',
       ...IDENTITY_CATEGORIES.map((category) => `| \`${category}\` | ${String(counts[category])} |`),
       '',
-      `Unclassified: ${((100 * counts.unclassified) / total).toFixed(1)} percent (${unclassified.map((id) => `\`${id}\``).join(', ') || 'none'}).`,
+      `Unclassified: ${((100 * counts.unclassified) / total).toFixed(1)} percent (${listed}).`,
       `Distinct citizens: ${String(entities.length)}. Distinct lines: ${String(new Set(entities.map((entity) => entity.lineId)).size)}. Houses: ${String(new Set(entities.map((entity) => entity.houseId)).size)}.`,
     ].join('\n');
     const path = repoPath('docs/DECISIONS.md');

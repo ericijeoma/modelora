@@ -58,9 +58,9 @@ describe('time of day and year (5.3)', () => {
 
 describe('news readings', () => {
   it('gives the rulebook valence for data signals and the item valence for text signals', () => {
-    expect(newsValence({ kind: 'praise', valence: 0.3 }, rules)).toBe(0.3);
+    expect(newsValence({ kind: 'praise', valence: 0.3 }, rules)).toBeCloseTo(0.3, 12);
     expect(newsValence({ kind: 'death', valence: 0.3 }, rules)).toBe(-1);
-    expect(newsValence({ kind: 'birth', valence: -1 }, rules)).toBe(0.6);
+    expect(newsValence({ kind: 'birth', valence: -1 }, rules)).toBeCloseTo(0.6, 12);
   });
 
   it('adds up the loudness heard about a subject inside a window of days', () => {
@@ -94,8 +94,8 @@ describe('news readings', () => {
     // Added as they come these differ: 0.3 + 0.3 + 2.4 is 3, and 2.4 + 0.3 + 0.3 is 2.9999999999999996.
     expect(heard([0.3, 0.3, 2.4])).toBe(3);
     expect(heard([2.4, 0.3, 0.3])).toBe(3);
-    expect(heard([0.1, 0.2])).toBe(0.3);
-    expect(heard([1.15, 1.15, 1.15])).toBe(3.45);
+    expect(heard([0.1, 0.2])).toBeCloseTo(0.3, 12);
+    expect(heard([1.15, 1.15, 1.15])).toBeCloseTo(3.45, 12);
     expect(heard([])).toBe(0);
   });
 });

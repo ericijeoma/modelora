@@ -82,7 +82,7 @@ describe('jobs (5.6)', () => {
     // merchant: 0.5 + collaborating 1 * 2 + acting 0.5 * 1 + wealth 0.8 * 0.4 + fame 0.4 * 0.6 = 3.56
     expect(jobScore('merchant', { acting: 1, collaborating: 2 }, standing, rules)).toBeCloseTo(3.56, 10);
     // clerk asks for nothing: its base alone.
-    expect(jobScore('clerk', {}, standing, rules)).toBe(0.9);
+    expect(jobScore('clerk', {}, standing, rules)).toBeCloseTo(0.9, 12);
     expect(jobScore('bard', { voice: 2 }, standing, rules)).toBeCloseTo(5.36, 10);
   });
 

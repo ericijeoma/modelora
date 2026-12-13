@@ -17,6 +17,14 @@ const SPEC_KEYS = [
 const MUSIC_SPEC = ['music.day', 'music.night', 'music.festive', 'music.tense', 'music.unrest', 'music.mourning', 'music.indoors'];
 const UI_KEYS = ['sfx.ui.click', 'sfx.ui.open', 'sfx.ui.close'];
 
+
+/** Where a sound should come from: the ambient beds are generated, the interface tones synthesised, the rest are files. */
+function expectedKind(key: string): 'generated' | 'tone' | 'files' {
+  if (AMBIENT_KEYS.includes(key as (typeof AMBIENT_KEYS)[number])) return 'generated';
+  if (UI_KEYS.includes(key)) return 'tone';
+  return 'files';
+}
+
 describe('the sound manifest (S7.28, 10.3)', () => {
   it('lists every key of Section 10.3 and the music, and no other', () => {
     expect(allSoundKeys().toSorted(compareText)).toEqual([...SPEC_KEYS, ...MUSIC_SPEC].toSorted(compareText));
@@ -34,7 +42,7 @@ describe('the sound manifest (S7.28, 10.3)', () => {
         expect(source.tone.notes.length).toBeGreaterThan(0);
       } else if (source.kind === 'files') {
         expect(source.variants.length).toBeGreaterThan(0);
-        for (const variant of source.variants) expect(variant.file).toMatch(/^kenney-[a-z-]+\/[A-Za-z0-9_]+\.ogg$/);
+        for (const variant of source.variants) expect(variant.file).toMatch(/^kenney-[a-z-]+\/\w+\.ogg$/);
       } else {
         throw new Error(`${key} is not a sound of Section 10.3`);
       }
@@ -42,7 +50,7 @@ describe('the sound manifest (S7.28, 10.3)', () => {
   });
 
   it('generates the four ambient beds in the browser, and takes everything else from files', () => {
-    for (const key of SPEC_KEYS) expect(resolveSound(key).kind).toBe(AMBIENT_KEYS.includes(key as (typeof AMBIENT_KEYS)[number]) ? 'generated' : UI_KEYS.includes(key) ? 'tone' : 'files');
+    for (const key of SPEC_KEYS) expect(resolveSound(key).kind).toBe(expectedKind(key));
     // Wind with a sparse voice by day and by night; plain noise for rain and the crowd.
     expect(resolveSound('amb.day')).toMatchObject({ recipe: { voice: { pulses: 2 } } });
     expect(resolveSound('amb.night')).toMatchObject({ recipe: { voice: { pulses: 3 } } });
@@ -68,7 +76,8 @@ describe('the sound manifest (S7.28, 10.3)', () => {
     const hour = resolveSound('sfx.bell.hour');
     const funeral = resolveSound('sfx.bell.funeral');
     expect(hour.kind === 'files' && hour.variants[0]?.rate).toBeUndefined();
-    expect(funeral.kind === 'files' && funeral.variants[0]?.rate).toBe(0.55);
+    expect(funeral.kind).toBe('files');
+    expect(funeral.kind === 'files' ? funeral.variants[0]?.rate : undefined).toBeCloseTo(0.55, 12);
   });
 
   it('refuses a key it does not know', () => {

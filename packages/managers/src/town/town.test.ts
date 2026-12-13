@@ -347,7 +347,7 @@ describe('the storyline a day ends on (5.9)', () => {
 
 describe('founding (S5.5)', () => {
   it('records the founding hour and seed once and stores the village as it begins', async () => {
-    const system = new TownSystem({ storyCounts: { flint: 40, willow: 12 } });
+    const system = new TownSystem({ storyCounts: { '"Flint 1"': 40, '"Willow 1"': 12 } });
     const founding = await system.found('a-seed');
     expect(founding).toEqual({ hour: '2026-12-10T12', seed: 'a-seed' });
     expect(await system.eventLog.getFounding()).toEqual(founding);

@@ -14,8 +14,7 @@ export class FileRules implements RulesAccess {
 
   /** Reads the files again on every call, so a long-lived process never serves stale rules. */
   load(): Promise<Rules> {
-    return new Promise((resolve) => {
-      resolve(loadRules(this.#directory));
-    });
+    // Through `then`, so that a file that cannot be read rejects the promise rather than throwing.
+    return Promise.resolve().then(() => loadRules(this.#directory));
   }
 }

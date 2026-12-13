@@ -2,7 +2,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import { compareText } from '../random/index.ts';
-import { trimEdges } from './index.ts';
+import { exactPhrase, searchPhraseOf, trimEdges } from './index.ts';
 
 /** The UTF-16 code units of a text, read from its bytes. */
 function codeUnitsOf(text: string): number[] {
@@ -43,6 +43,12 @@ describe('compareText (random/index.ts)', () => {
   });
 });
 
+/** Reversed, by characters. */
+const reversed = (text: string): string => Array.from(text).toReversed().join('');
+
+/** A run at the start taken off, then, on the reversed text, the run at the end: the anchored patterns cannot backtrack. */
+const withoutRuns = (text: string, startRun: RegExp): string => reversed(reversed(text.replace(startRun, '')).replace(startRun, ''));
+
 describe('trimEdges', () => {
   it('takes every run of the character off both ends, and nothing else', () => {
     expect(trimEdges('--a-b--', '-')).toBe('a-b');
@@ -58,8 +64,8 @@ describe('trimEdges', () => {
   it('agrees with the regular expression it replaces', () => {
     fc.assert(
       fc.property(fc.string({ unit: fc.constantFrom('-', 'a', '.', ' ') }), (text) => {
-        expect(trimEdges(text, '-')).toBe(text.replace(/^-+|-+$/g, ''));
-        expect(trimEdges(text, '.')).toBe(text.replace(/^\.+|\.+$/g, ''));
+        expect(trimEdges(text, '-')).toBe(withoutRuns(text, /^-+/));
+        expect(trimEdges(text, '.')).toBe(withoutRuns(text, /^\.+/));
       }),
     );
   });
@@ -69,5 +75,34 @@ describe('trimEdges', () => {
     const started = performance.now();
     expect(trimEdges(text, '-')).toBe(text);
     expect(performance.now() - started).toBeLessThan(200);
+  });
+});
+
+describe('exactPhrase', () => {
+  it('quotes a text as one phrase', () => {
+    expect(exactPhrase('GPT-6.3 Astra')).toBe('"GPT-6.3 Astra"');
+    expect(exactPhrase('Claude Fable 5.2')).toBe('"Claude Fable 5.2"');
+  });
+
+  it('leaves out a quote inside, which would end the phrase early', () => {
+    expect(exactPhrase('The "Best" Model')).toBe('"The Best Model"');
+    expect(exactPhrase('""')).toBe('""');
+  });
+});
+
+describe('searchPhraseOf', () => {
+  it('searches a name with a number as it is written', () => {
+    expect(searchPhraseOf('GPT-6.3 Astra', 'OpenAI')).toBe('"GPT-6.3 Astra"');
+    expect(searchPhraseOf('Inkling 2 Mini', 'Thinking Machines')).toBe('"Inkling 2 Mini"');
+  });
+
+  it('asks for the maker too when the name has no number, since it may be a common word', () => {
+    expect(searchPhraseOf('Glimpse', 'Elorian')).toBe('"Glimpse" "Elorian"');
+    expect(searchPhraseOf('Command A', 'Cohere')).toBe('"Command A" "Cohere"');
+  });
+
+  it('needs no second phrase when the name already holds the maker, in any case', () => {
+    expect(searchPhraseOf('Amazon Ergo', 'Amazon')).toBe('"Amazon Ergo"');
+    expect(searchPhraseOf('amazon ergo', 'Amazon')).toBe('"amazon ergo"');
   });
 });

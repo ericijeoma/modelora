@@ -483,7 +483,7 @@ describe('light and weather (10.7)', () => {
     const { stage, layers } = await staged();
     stage.draw(frameOf({ desaturation: 0.6 }));
     expect(layers.world.filters).toHaveLength(1);
-    expect((layers.world.filters[0] as FakeNode).saturation).toBe(-0.6);
+    expect((layers.world.filters[0] as FakeNode).saturation).toBeCloseTo(-0.6, 12);
     stage.draw(frameOf());
     expect(layers.world.filters).toEqual([]);
   });

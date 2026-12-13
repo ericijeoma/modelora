@@ -73,9 +73,11 @@ export function sceneFor(
 function speaker(tick: Tick, id: string, otherId: string | undefined, signalId: string | null): SceneSpeaker {
   const citizen = tick.citizen(id);
   const emotion = dominantEmotion(citizen.emotions, tick.rules.behavior.moodReport.dominantAt);
-  const about = [...citizen.memories].sort(
-    (a, b) => Number(b.signalId === signalId && signalId !== null) - Number(a.signalId === signalId && signalId !== null) || Number(b.aboutId === otherId) - Number(a.aboutId === otherId) || b.strength - a.strength || compareText(a.id, b.id),
-  )[0];
+  type Memory = (typeof citizen.memories)[number];
+  // A memory of the news being talked about comes first, then one of the other speaker.
+  const ofTheNews = (memory: Memory): number => Number(signalId !== null && memory.signalId === signalId);
+  const ofTheOther = (memory: Memory): number => Number(otherId !== undefined && memory.aboutId === otherId);
+  const about = [...citizen.memories].sort((a, b) => ofTheNews(b) - ofTheNews(a) || ofTheOther(b) - ofTheOther(a) || b.strength - a.strength || compareText(a.id, b.id))[0];
   return {
     id,
     name: citizen.displayName,

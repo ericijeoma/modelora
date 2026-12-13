@@ -135,8 +135,8 @@ export function checkRecords(records: readonly unknown[], batch: Batch, subjects
     }
     answered.add(claimed);
     const verdict = judgeRecord(raw, item, known);
-    if (typeof verdict === 'string') rejected.push({ key: claimed, reason: verdict });
-    else accepted.push(verdict);
+    if (verdict.kind === 'rejected') rejected.push({ key: claimed, reason: verdict.reason });
+    else accepted.push(verdict.accepted);
   }
   for (const key of batch.itemOf.keys()) if (!answered.has(key)) rejected.push({ key, reason: 'no record came back for this headline' });
   return { accepted, rejected };
@@ -150,14 +150,18 @@ function claimedKeyOf(raw: unknown): string {
   return typeof raw === 'object' && raw !== null && 'key' in raw && typeof raw.key === 'string' ? raw.key.slice(0, 20) : '(no key)';
 }
 
+type Verdict = { kind: 'accepted'; accepted: Accepted } | { kind: 'rejected'; reason: string };
+
 /** The record accepted for its headline, or the reason it is rejected. */
-function judgeRecord(raw: unknown, item: FeedItem, known: Known): Accepted | string {
+function judgeRecord(raw: unknown, item: FeedItem, known: Known): Verdict {
   const parsed = HeadlineRecordSchema.safeParse(raw);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
-    return `invalid ${issue?.path.join('.') ?? 'record'}: ${issue?.message ?? 'does not fit the form'}`.slice(0, 200);
+    return { kind: 'rejected', reason: `invalid ${issue?.path.join('.') ?? 'record'}: ${issue?.message ?? 'does not fit the form'}`.slice(0, 200) };
   }
-  return problemOf(parsed.data, item, known) ?? { record: parsed.data, item };
+  const problem = problemOf(parsed.data, item, known);
+  if (problem !== null) return { kind: 'rejected', reason: problem };
+  return { kind: 'accepted', accepted: { record: parsed.data, item } };
 }
 
 /** What is wrong with a well-formed record: an id that was not sent, markup, or a copied summary. Null when nothing is. */

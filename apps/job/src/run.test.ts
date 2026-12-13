@@ -72,7 +72,7 @@ describe('one run of the job (S5.8)', () => {
     // The status page shows the degradation (12.2).
     expect((await system.published.getHealth())?.degradations).toEqual([expect.objectContaining({ dependency: 'feeds', count: 4 })]);
 
-    system.feeds.fail('hackernews', false);
+    system.feeds.recover('hackernews');
     const recovered = await run();
     expect(recovered).toMatchObject({ exitCode: 0, alerts: [] });
     expect(recovered.record.degradations).toEqual([]);

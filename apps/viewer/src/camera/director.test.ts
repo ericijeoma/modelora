@@ -20,6 +20,14 @@ function run(director: Director, hints: readonly PublishedHint[], seconds: numbe
   return shots;
 }
 
+
+/** The lengths of the runs of equal keys, but the last: the end of the sample cuts that one short. */
+function finishedRuns(keys: readonly string[]): number[] {
+  const changes = keys.flatMap((key, index) => (index > 0 && key !== keys[index - 1] ? [index] : []));
+  const starts = [0, ...changes];
+  return changes.map((change, index) => change - (starts[index] ?? 0));
+}
+
 describe('the director (S7.19, 10.7)', () => {
   it('holds each shot at least 8 seconds and at most 40, on a scripted sequence of hints', () => {
     expect([MIN_HOLD_MS, MAX_HOLD_MS, EASE_MS, SCORE_FLOOR]).toEqual([8000, 40_000, 1200, 5]);
@@ -53,15 +61,7 @@ describe('the director (S7.19, 10.7)', () => {
     expect(shots[47]?.key).toBe(hintKey(b));
     expect(shots[48]?.key).toBe(hintKey(a));
     // No run of one shot is shorter than 8 seconds or longer than 40.
-    const runs: number[] = [];
-    let length = 1;
-    for (let index = 1; index < shots.length; index += 1) {
-      if (shots[index]?.key === shots[index - 1]?.key) length += 1;
-      else {
-        runs.push(length);
-        length = 1;
-      }
-    }
+    const runs = finishedRuns(shots.map((shot) => shot.key));
     expect(runs.length).toBeGreaterThanOrEqual(3);
     for (const seconds of runs) {
       expect(seconds).toBeGreaterThanOrEqual(8);

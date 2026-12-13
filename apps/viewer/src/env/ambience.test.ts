@@ -66,7 +66,7 @@ describe('town mood (S7.22, 10.9)', () => {
 
   it('has an entry for every mood, and tints unrest with ember at 12 percent', () => {
     expect(Object.keys(DESATURATION).toSorted(compareText)).toEqual(TOWN_MOODS.toSorted(compareText));
-    expect(UNREST_TINT_OPACITY).toBe(0.12);
+    expect(UNREST_TINT_OPACITY).toBeCloseTo(0.12, 12);
     expect(DESATURATION.tense).toBeGreaterThan(0);
     expect(DESATURATION.tense).toBeLessThan(DESATURATION.mourning);
   });

@@ -72,7 +72,7 @@ describe('the environment of the viewer API (3.4, 15.1)', () => {
 
   it('answers 503 when its environment is broken, and logs why without the values', async () => {
     const lines: string[] = [];
-    const handler = environmentHandler(guarded({ TURSO_DATABASE_URL: 'libsql://village-secret-name.example', TURSO_AUTH_TOKEN: 'write-value' }), { write: (line) => void lines.push(line) });
+    const handler = environmentHandler(guarded({ TURSO_DATABASE_URL: 'libsql://village-secret-name.example', TURSO_AUTH_TOKEN: 'write-value' }), { write: (line) => { lines.push(line); } });
     const response = await handler(new Request('https://village.example/api/v1/manifest'));
     expect(response.status).toBe(503);
     expect(ApiErrorSchema.parse(await response.json()).error.code).toBe('unavailable');
