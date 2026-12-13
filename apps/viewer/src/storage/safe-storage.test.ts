@@ -47,7 +47,8 @@ describe('safe storage (S7.29, 10.3)', () => {
 });
 
 describe('volume settings (S7.29, 10.3)', () => {
-  it('starts from the defaults', () => {
+  it('starts from the defaults, with ambient at 15 percent (D-070)', () => {
+    expect(DEFAULT_VOLUMES).toEqual({ master: 0.8, music: 0.5, ambient: 0.15, effects: 0.7 });
     expect(loadVolumes(memory().source)).toEqual(DEFAULT_VOLUMES);
     expect(loadVolumes(memory().source)).not.toBe(DEFAULT_VOLUMES);
   });

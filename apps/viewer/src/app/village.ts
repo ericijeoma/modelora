@@ -18,7 +18,7 @@ import { DAY_MS, dateIdAt, dateStartMs, formatTownClock, hourOfDay, hourStartMs,
 import { DataClient, DataError, type FetchLike } from '../data/client.ts';
 import { glowsAt, overlayAt } from '../env/daylight.ts';
 import { screenToTilePoint, tileToScreen, type Point } from '../iso/projection.ts';
-import { BubbleQueue, type Bubble } from '../playback/bubbles.ts';
+import { BubbleQueue, bubbleSize, type Bubble } from '../playback/bubbles.ts';
 import { Player, quietSinceMs, type LoadedHour, type PlayerView } from '../playback/player.ts';
 import { poseAt } from '../playback/timeline.ts';
 import { Stage, type Life } from '../render/stage.ts';
@@ -99,16 +99,6 @@ const EPISODES_PER_PAGE = 7;
 /** Remembers that the visitor hid the tips on how to look around. */
 const HINT_HIDDEN_KEY = 'modelora.hint.hidden.v1';
 const FIRST_FRAME_MARK = 'modelora-first-frame';
-
-const BUBBLE_WIDTH = 220;
-const CHARACTER_WIDTH = 6.4;
-/** The size a bubble needs for a line and the name of who says it. */
-function bubbleSize(text: string, speaker: string): Size {
-  const longest = Math.max(text.length, speaker.length);
-  const width = Math.min(BUBBLE_WIDTH, 24 + longest * CHARACTER_WIDTH);
-  const lines = Math.max(1, Math.ceil((text.length * CHARACTER_WIDTH) / (width - 18)));
-  return { width, height: 14 + 16 + lines * 16 };
-}
 
 /** How hard the wind blows the trees and banners: hardest in rain, a little in snow. */
 function windOf(weather: string): number {
@@ -472,7 +462,7 @@ class Village {
   /** Offers what is due to be said, and puts its bubbles on the page. */
   #speak(realMs: number, view: PlayerView, scene: HourScene, frame: Frame): void {
     this.#offerSpeech(view, scene, frame);
-    const bubbles = this.#bubbles.update({ realMs, screen: this.#stage.screen, anchorOf: (citizenId) => this.#onCanvas(frame, citizenId), measure: (text) => bubbleSize(text, '') });
+    const bubbles = this.#bubbles.update({ realMs, screen: this.#stage.screen, anchorOf: (citizenId) => this.#onCanvas(frame, citizenId), measure: (text, speakerId) => bubbleSize(text, scene.nameOf(speakerId)) });
     this.#showBubbles(bubbles, scene);
   }
 

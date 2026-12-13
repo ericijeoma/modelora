@@ -10,7 +10,8 @@
 import { readStored, readStoredJson, writeStored, type StorageSource } from '../storage/safe-storage.ts';
 
 export type Volumes = { master: number; music: number; ambient: number; effects: number };
-export const DEFAULT_VOLUMES: Volumes = { master: 0.8, music: 0.5, ambient: 0.6, effects: 0.7 };
+/** Ambient at 15 % by the owner's request (D-070): the rain and the crowd under the talk, not over it. */
+export const DEFAULT_VOLUMES: Volumes = { master: 0.8, music: 0.5, ambient: 0.15, effects: 0.7 };
 export const VOLUME_STORAGE_KEY = 'modelora.volumes.v1';
 /** "off" once the visitor has turned the sound off; anything else, or nothing, is on. */
 export const SOUND_STORAGE_KEY = 'modelora.sound.v1';

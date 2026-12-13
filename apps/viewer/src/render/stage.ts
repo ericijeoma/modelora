@@ -118,9 +118,15 @@ export class Stage {
     return new Stage(app, canvas, files);
   }
 
-  /** The size of the canvas on the page, in CSS pixels. */
+  /**
+   * The size of the canvas on the page, in CSS pixels. PixiJS keeps the screen in CSS pixels and
+   * multiplies by the resolution only for the pixels of the canvas, so it is read as it is: dividing
+   * by the resolution again drew the veil, the weather and the camera's centre over two thirds of
+   * the canvas on a screen of pixel ratio 1.5.
+   */
   get screen(): Size {
-    return { width: this.#app.renderer.width / this.#app.renderer.resolution, height: this.#app.renderer.height / this.#app.renderer.resolution };
+    const { width, height } = this.#app.renderer.screen;
+    return { width, height };
   }
 
   get framesDrawn(): number {

@@ -162,21 +162,19 @@ vi.mock('pixi.js', () => {
     rendered = 0;
     resized: [number, number][] = [];
     destroyedWith: unknown[] | null = null;
+    // As PixiJS 8 keeps them: the screen in CSS pixels; the resolution multiplies only the canvas's own pixels.
     renderer = {
-      width: 0,
-      height: 0,
+      screen: { width: 0, height: 0 },
       resolution: 1,
       resize: (width: number, height: number): void => {
         this.resized.push([width, height]);
-        this.renderer.width = width * this.renderer.resolution;
-        this.renderer.height = height * this.renderer.resolution;
+        this.renderer.screen = { width, height };
       },
     };
     init(options: { width: number; height: number; resolution: number }): Promise<void> {
       this.options = options;
       this.renderer.resolution = options.resolution;
-      this.renderer.width = options.width * options.resolution;
-      this.renderer.height = options.height * options.resolution;
+      this.renderer.screen = { width: options.width, height: options.height };
       pixi.apps.push(this);
       return Promise.resolve();
     }
@@ -461,6 +459,18 @@ describe('light and weather (10.7)', () => {
     expect(lamp.position).toMatchObject({ x: tileToScreen(lantern.at).x, y: tileToScreen(lantern.at).y - 26 });
     expect(windows.position).toMatchObject({ x: tileToScreen({ x: 12, y: 13 }).x, y: tileToScreen({ x: 12, y: 13 }).y - 26 });
     expect(windows.scale.x / lamp.scale.x).toBeCloseTo((1.4 + 10 / 5) / 1.6, 6);
+  });
+
+  it('lays the veil over the whole canvas on a screen of pixel ratio 1.5, and does not resize it every frame', async () => {
+    vi.stubGlobal('devicePixelRatio', 1.5);
+    const { stage, layers, app } = await staged(960, 480);
+    expect(app.options).toMatchObject({ resolution: 1.5 });
+    expect(stage.screen).toEqual({ width: 960, height: 480 });
+    stage.resize();
+    expect(app.resized).toEqual([]);
+    stage.draw(frameOf({ overlay: { colour: COLOURS.night, opacity: 0.45 } }));
+    expect(layers.veil.calls[0]).toEqual(['rect', 0, 0, 960, 480]);
+    vi.unstubAllGlobals();
   });
 
   it('lays the colour of the hour over the picture, and the colour of the mood over that', async () => {

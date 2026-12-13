@@ -3,7 +3,7 @@ import type { PublishedScene } from '@modelora/contracts/published';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import { BUBBLE_GAP, BubbleQueue, MAX_CHATTER, MAX_CHATTER_WAITING, MAX_WAITING, MIN_LINE_MS, MS_PER_CHARACTER, lineDurationMs, placeBubble, rectsOverlap, type Bubble, type BubbleFrame, type Chatter, type Rect } from './bubbles.ts';
+import { BUBBLE_GAP, BubbleQueue, MAX_CHATTER, bubbleSize, MAX_CHATTER_WAITING, MAX_WAITING, MIN_LINE_MS, MS_PER_CHARACTER, lineDurationMs, placeBubble, rectsOverlap, type Bubble, type BubbleFrame, type Chatter, type Rect } from './bubbles.ts';
 
 const SCREEN = { width: 800, height: 600 };
 const SIZE = { width: 160, height: 40 };
@@ -311,3 +311,30 @@ describe('small talk, the lesser lane (D-067)', () => {
 
 /** A screen with room for one bubble only. */
 const SIZE_SCREEN = { width: SIZE.width + 2 * BUBBLE_GAP, height: SIZE.height + 2 * BUBBLE_GAP + 50 };
+
+describe('the size of a bubble: the name of who speaks is always read whole', () => {
+  it('is as wide as the name when the name is longer than the line', () => {
+    const name = 'Qwen3.8 Flash Thinking';
+    const short = bubbleSize('Morning!', name);
+    // The bold name needs about 7 px a character, and the bubble's padding 24 px.
+    expect(short.width).toBeGreaterThanOrEqual(24 + name.length * 7);
+    expect(short.width).toBeGreaterThan(bubbleSize('Morning!', '').width);
+    expect(short.height).toBe(14 + 16 + 16);
+  });
+
+  it('is as wide as the line when the line is longer, and wraps a long line within the widest bubble', () => {
+    expect(bubbleSize('A line longer than the name.', 'Hy4')).toEqual(bubbleSize('A line longer than the name.', ''));
+    const long = bubbleSize('word '.repeat(40), 'Hy4');
+    expect(long.width).toBe(220);
+    expect(long.height).toBeGreaterThan(14 + 16 + 16);
+  });
+
+  it('is measured with the speaker of each line, scene and small talk alike', () => {
+    const measured: [string, string][] = [];
+    const queue = new BubbleQueue();
+    queue.offer(scene('s1', [['a', 'Hello there.']]));
+    queue.say({ id: 'say:1', speakerId: 'b', text: 'Wet day.' });
+    queue.update(frame(0, { a: { x: 200, y: 300 }, b: { x: 600, y: 300 } }, { measure: (text, speakerId) => { measured.push([text, speakerId]); return SIZE; } }));
+    expect(measured).toEqual([['Hello there.', 'a'], ['Wet day.', 'b']]);
+  });
+});

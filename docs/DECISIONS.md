@@ -1322,6 +1322,13 @@ scene comes a few times an hour; between them the village was silent.
   `runs_by_start`, together with reverting the code change. No other stored data depends on any
   of them.
 
+### D-070 Ambient sound at 15 percent by default (2026-12-13)
+
+- **Asked by the owner:** "In sound, make ambient 15% by default". The default ambient volume
+  goes from 60 % to 15 %. Master, music and effects are unchanged.
+- **Who it reaches:** visitors who never moved a slider, because their browser has kept no
+  volumes. A visitor who has saved their own volumes keeps them.
+
 ## Proposed changes
 
 ### P-001 `MODELORA.md` is git-ignored, but S0.7 and S8.1 assume it is in the repository

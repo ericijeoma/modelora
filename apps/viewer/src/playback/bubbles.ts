@@ -28,6 +28,22 @@ const BUBBLE_LIFT = 44;
 export type Rect = { x: number; y: number; width: number; height: number };
 export type Size = { width: number; height: number };
 
+const BUBBLE_WIDTH = 220;
+/** The mean width of a character of a line, at the bubble's 12 px. */
+const CHARACTER_WIDTH = 6.4;
+/** The same for the speaker's name, which is bold and so a little wider. */
+const NAME_CHARACTER_WIDTH = 7;
+
+/**
+ * The size a bubble needs for a line and the name of who says it. It is as wide as the longer of
+ * the two, so that the name of whoever speaks is always read whole, even over a short line.
+ */
+export function bubbleSize(text: string, speaker: string): Size {
+  const width = Math.min(BUBBLE_WIDTH, 24 + Math.max(text.length * CHARACTER_WIDTH, speaker.length * NAME_CHARACTER_WIDTH));
+  const lines = Math.max(1, Math.ceil((text.length * CHARACTER_WIDTH) / (width - 18)));
+  return { width, height: 14 + 16 + lines * 16 };
+}
+
 export function rectsOverlap(a: Rect, b: Rect): boolean {
   return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 }
@@ -73,8 +89,8 @@ export type BubbleFrame = {
   screen: Size;
   /** Where a speaker's feet are on screen. Null when they are out of sight. */
   anchorOf: (citizenId: string) => Point | null;
-  /** The size a bubble needs for a text. */
-  measure: (text: string) => Size;
+  /** The size a bubble needs for a line and the name of who says it. */
+  measure: (text: string, speakerId: string) => Size;
 };
 
 export class BubbleQueue {
@@ -131,7 +147,7 @@ export class BubbleQueue {
       const line = playing.scene.lines[playing.line];
       const anchor = line === undefined ? null : frame.anchorOf(line.speakerId);
       if (line === undefined || anchor === null) return false;
-      const rect = placeBubble(anchor, frame.measure(line.text), bubbles.map((bubble) => bubble.rect), frame.screen);
+      const rect = placeBubble(anchor, frame.measure(line.text, line.speakerId), bubbles.map((bubble) => bubble.rect), frame.screen);
       if (rect === null) return false;
       playing.rect = rect;
       bubbles.push({ kind: 'scene', sceneId: playing.scene.id, speakerId: line.speakerId, text: line.text, rect, anchor });
@@ -161,7 +177,7 @@ export class BubbleQueue {
     const place = (chatter: Chatter): boolean => {
       const anchor = speaking.has(chatter.speakerId) ? null : frame.anchorOf(chatter.speakerId);
       if (anchor === null) return false;
-      const rect = placeBubble(anchor, frame.measure(chatter.text), [...scenes, ...shown].map((bubble) => bubble.rect), frame.screen);
+      const rect = placeBubble(anchor, frame.measure(chatter.text, chatter.speakerId), [...scenes, ...shown].map((bubble) => bubble.rect), frame.screen);
       if (rect === null) return false;
       shown.push({ kind: 'chatter', sceneId: chatter.id, speakerId: chatter.speakerId, text: chatter.text, rect, anchor });
       speaking.add(chatter.speakerId);

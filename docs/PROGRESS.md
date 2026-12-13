@@ -782,3 +782,30 @@ Dry run on a copy of production:
 New tests check the query plans and the counter. 7 of them fail when the indexes or the trigger
 are taken out.
 
+
+**Production migrated to schema 2, 2026-12-13 19:01 UTC.** CI passed on `3392778` (19:00).
+`pnpm job migrate` applied `0002_cheap_reads`, and `pnpm job doctor` passes every check. The
+`log.rows.2026-12` count is 871, equal to the 871 events stored. The first draft of `0002` failed
+gate S2.17 (run 49146422902) because it added a table. The count now lives in `kv`, and the check
+was left as it is.
+
+**The village's tint covered only part of the canvas on high-density screens, fixed 2026-12-13.**
+The owner's screenshot showed the dusk tint ending in a sharp rectangle.
+- Cause: `Stage.screen` divided PixiJS 8's `renderer.width`, which is already in CSS pixels, by
+  the resolution.
+- Effect at pixel ratio 1.5: the veil, the weather, the camera's centre, the bubble bounds and the
+  zoom anchor all worked on two thirds of the canvas, and `resize()` resized the renderer every
+  frame.
+- Reproduced on the live site at pixel ratio 1.5.
+- Fixed by reading `renderer.screen`. The fake renderer of `stage.test.ts` now models PixiJS 8,
+  and a new test pins pixel ratio 1.5.
+- Checked on a local build at pixel ratio 1.5 by night: the veil covers the whole canvas.
+- Afterwards: lint, typecheck and SonarJS clean; the viewer's tests (611) pass.
+
+**Speech bubbles are wide enough for the speaker's name, 2026-12-13.** Bubbles were measured from
+the line alone (`bubbleSize(text, '')`), so a long name over a short line wrapped or was cut off.
+`bubbleSize` now lives in `playback/bubbles.ts`. It is measured with the speaker's name (bold, 7 px
+a character) for scenes and small talk alike, and is tested there (3 new tests). Ambient sound
+defaults to 15 % (D-070). Afterwards: typecheck, lint, arch and knip clean; SonarJS and the
+complexity check clean on the changed files; `pnpm test` 126 files, 2095 tests passed;
+`pnpm test:e2e` 31 passed.
