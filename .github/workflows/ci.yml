@@ -68,7 +68,7 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium
 
       - name: Gate of the highest finished stage
-        run: pnpm gate:8
+        run: pnpm gate:9
 
       - name: Secret scan of the whole history
         run: pnpm secrets:scan --history

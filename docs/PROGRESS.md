@@ -17,6 +17,7 @@ Legend: `[x]` check passed · `[ ]` not yet passed · `[!]` passed with a note t
 | HG-3 | **HG-3 done** (2026-12-11) | The owner looked at the local page and answered with thirteen changes (Stage 7 below, `DECISIONS.md` D-058). Contact stays anonymous |
 | HG-4 | **HG-4 done** (2026-12-12) | Repository pushed to the public `github.com/ericijeoma/modelora`; site imported into Vercel at `https://modelora-umber.vercel.app`. The owner confirmed on 2026-12-12 that all the keys are added: Actions secrets `LLM_API_KEY`, `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `TURSO_READONLY_TOKEN` (the fourth, D-060), variable `MODELORA_PAUSED=false`; Vercel `TURSO_DATABASE_URL` and `TURSO_READONLY_TOKEN` |
 | HG-5 | **HG-5 done** (2026-12-13) | The owner approved the dry-run cast after the story search was fixed (D-065): "This list is better", and "if the CI passes, then found the village". CI passed on b2c0a5d at 13:15 UTC; founded at 13:23 UTC |
+| HG-6 | **HG-6 done** (2026-12-13) | Alert drill: Tick run 49155997133 (workflow_dispatch with `drill`, 19:52 UTC) failed in its "Alert drill" step, and every later step was skipped. The owner confirmed: "i got the email". GitHub emails the owner on failed runs; cron-job.org emails if the hourly trigger fails or is disabled. Dead-man switch: a healthchecks.io check (period 1 h, grace 2 h, email), its ping URL in the Actions secret `HEALTHCHECK_URL`; the owner saw "last ping 52 seconds ago" after the 20:07 run |
 | HG-6, HG-7 | Not reached | |
 
 ---
@@ -744,9 +745,22 @@ the old window it fails, with the new one it passes, as do five runs of new rand
 - [x] **S9.9** The write token is not on Vercel. 2026-12-13. The owner listed the Vercel environment
   variable names: "TURSO_DATABASE_URL and TURSO_READONLY_TOKEN are the only ones on Vercel".
   `TURSO_AUTH_TOKEN` is absent. Their values were never read here.
-- [ ] **S9.10** The schedule works unaided. Waiting: three consecutive scheduled tick runs must
-  succeed without a manual start. Before the founding GitHub ran the hourly schedule once
-  (05:55 UTC, success); the first run after the founding is due at 14:07 UTC.
+- [x] **S9.10** The schedule works unaided. 2026-12-13.
+  - GitHub's own schedule fired once in about 16 hours, so the outside clock of D-068 starts each
+    hour (cron-job.org → workflow_dispatch, nobody pressing anything).
+  - Three consecutive hourly runs succeeded unaided: 18:07 (65ab04b), 19:07 (3392778, the first
+    on schema 2) and 20:07 (b5a1b1a) UTC.
+  - The run at 17:25 was the cron-job.org test run, started by the owner, and is not counted.
+
+**Gate 9:** waiting for CI. S9.1 to S9.10 are ticked. `scripts/gate.ts` now has stages 9 to 11.
+- On this machine every Stage 9 check passed one by one (`node scripts/gate.ts 9 --only S9.n`,
+  2026-12-13 20:20 UTC), the live ones included:
+  - `pnpm job doctor` passes the schema version (S9.3);
+  - `check-production founded` (S9.5);
+  - `pnpm check:live smoke` and `headers` against the site (S9.7, S9.8).
+- CI now runs `pnpm gate:9`. That covers stages 0 to 8 and the recorded Stage 9 items; the live
+  checks are owner-machine checks, so CI reports them as not applicable.
+- Gate 9 is passed when that CI run is green.
 
 **Weather and more told scenes (D-066), 2026-12-13.** Outdoor activity in rain 13 % and in snow
 11 %, against 35 % on clear days (1,000 test hours; 31 to 40 % in every weather before). Scenes
@@ -846,7 +860,20 @@ of `scenarios/thirty-days`.
   - It then lived 09 to 11. Counted 1,256 events, 1,256 stored.
   - `pnpm job replay --verify`: "every checkpoint matches", state `3f7742907fd8`, the same in
     both runs of the drill.
-- [ ] **S10.8** Alerting (HG-6). `tick.yml` has a `drill` input: a manual run with it ticked
-  fails in its first step, before checkout or any secret (`tests/foundation/workflows.test.ts`).
-  How to run it: `docs/RUNBOOK.md` "The alert drill". Waiting for the owner's run and
-  confirmation.
+- [x] **S10.8** Alerting (HG-6). 2026-12-13.
+  - `tick.yml` has a `drill` input: a manual run with it ticked fails in its first step, before
+    checkout or any secret (`tests/foundation/workflows.test.ts`; `docs/RUNBOOK.md` "The alert
+    drill").
+  - Run 49155997133 (19:52 UTC, commit b5a1b1a): "Alert drill" failure; checkout, pnpm, Node,
+    install, Tick and Tick, paused all skipped.
+  - The owner confirmed receipt of the failure email: "i got the email".
+- [x] **S10.4** Redaction, in production, with the owner's approval ("Ok, run the reaction drill").
+  2026-12-13 20:09 UTC.
+  - `pnpm job redact 774952adae38c1306632ab61e50c6861 --reason "S10.4 redaction drill" --line 0`
+    printed "hidden; hour 2026-12-13T17 is republished as rev 2".
+  - `GET /api/v1/hours/2026-12-13T17?rev=2` shows line 0 as "(These words have been withdrawn.)"
+    and line 1 unchanged. After its 60 s cache, `/days/2026-12-13` lists T17 at rev 2.
+  - The live page, replayed to 17:10, shows "Qwen3.8 27B: (These words have been withdrawn.)" in
+    the chronicle.
+  - The line was a harmless one ("The rain's rhythm matches my thoughts tonight."). The original
+    stays in the append-only log (P-003).

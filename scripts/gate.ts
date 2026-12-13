@@ -87,6 +87,22 @@ function read(path: string): string {
   return readFileSync(resolve(ROOT, path), 'utf8');
 }
 
+/** The live site of HG-4 (docs/PROGRESS.md), checked from outside by stages 9 and 11. */
+const SITE = 'https://modelora-umber.vercel.app';
+
+/**
+ * The item is ticked in docs/PROGRESS.md, where its evidence is written: what a person did or saw
+ * (a reply, an email, a run on GitHub) cannot be re-run by a script.
+ */
+function recorded(item: string): () => Outcome {
+  return () => (read('docs/PROGRESS.md').includes(`- [x] **${item}**`) ? pass(`${item} is ticked in docs/PROGRESS.md with its evidence`) : fail(`${item} is not ticked in docs/PROGRESS.md`));
+}
+
+/** A human gate is recorded as done in docs/PROGRESS.md. */
+function humanGateDone(gate: string): () => Outcome {
+  return () => (read('docs/PROGRESS.md').includes(`**${gate} done**`) ? pass(`"${gate} done" is in docs/PROGRESS.md`) : fail(`"${gate} done" is not in docs/PROGRESS.md`));
+}
+
 /** The text of one `## N. Title` section of MODELORA.md. */
 function specSection(spec: string, number: number): string {
   const start = spec.search(new RegExp(String.raw`^## ${String(number)}\. `, 'm'));
@@ -439,6 +455,71 @@ const STAGES: Check[][] = [
       run: command('pnpm rehearse drills'),
     },
     { items: ['S8.9'], title: 'the documentation is complete: every document, every command, every row of Section 17', run: command('pnpm exec vitest run tests/docs/documents.test.ts') },
+  ],
+  // ---- Stage 9: deployment ----------------------------------------------------------------------
+  // The live checks read only: the site from outside, and production with the read-only token.
+  [
+    {
+      items: ['S9.1'],
+      title: 'HG-4 is recorded, and the repository has its GitHub remote',
+      run: () => {
+        const done = humanGateDone('HG-4')();
+        return done.ok ? command('git remote -v', (out) => (out.includes('github.com') ? null : 'no GitHub remote'))() : done;
+      },
+    },
+    { items: ['S9.2'], title: 'CI passes on GitHub', run: recorded('S9.2') },
+    {
+      items: ['S9.3'],
+      title: 'the production schema is the one this code needs',
+      ownerMachine: true,
+      run: command('pnpm job doctor', (out) => (out.includes('PASS  database: schema version') ? null : 'doctor did not pass the schema version')),
+    },
+    { items: ['S9.4'], title: 'HG-5 is recorded', run: humanGateDone('HG-5') },
+    { items: ['S9.5'], title: 'the production village is founded', ownerMachine: true, run: command('node scripts/check-production.ts founded') },
+    { items: ['S9.6'], title: 'a manually started tick succeeded', run: recorded('S9.6') },
+    { items: ['S9.7'], title: 'the live site answers, validates and draws the village', ownerMachine: true, run: command(`pnpm check:live smoke ${SITE}`) },
+    { items: ['S9.8'], title: 'every live endpoint carries the cache headers of 9.4', ownerMachine: true, run: command(`pnpm check:live headers ${SITE}`) },
+    { items: ['S9.9'], title: 'the write token is not on Vercel', run: recorded('S9.9') },
+    { items: ['S9.10'], title: 'three consecutive hourly runs succeeded unaided', run: recorded('S9.10') },
+  ],
+  // ---- Stage 10: autonomy drills -----------------------------------------------------------------
+  // Each drill is recorded with its evidence; the destructive ones ran on staging, never production.
+  [
+    { items: ['S10.1'], title: 'backup and restore: the export of the day before replays with every checkpoint matching', run: recorded('S10.1') },
+    { items: ['S10.2'], title: 'keep-alive: the daily workflow re-enabled the schedules', run: recorded('S10.2') },
+    { items: ['S10.3'], title: 'pause: a paused run wrote nothing and the site said so; resume caught up', run: recorded('S10.3') },
+    { items: ['S10.4'], title: 'redaction: a new rev, and the site shows the replacement', run: recorded('S10.4') },
+    { items: ['S10.5'], title: 'narrator retirement, on staging', run: recorded('S10.5') },
+    { items: ['S10.6'], title: 'quarantine, on staging: a hold shown, then released', run: recorded('S10.6') },
+    { items: ['S10.7'], title: 'long sleep, on staging: world.time_skipped, then onward', run: recorded('S10.7') },
+    {
+      items: ['S10.8'],
+      title: 'alerting: the failure email of the drill arrived (HG-6)',
+      run: () => {
+        const done = humanGateDone('HG-6')();
+        return done.ok ? recorded('S10.8')() : done;
+      },
+    },
+    { items: ['S10.9'], title: 'budget in production: a day of llm_usage within 8.5', run: recorded('S10.9') },
+    { items: ['S10.10'], title: 'one nightly run is green', run: recorded('S10.10') },
+  ],
+  // ---- Stage 11: go-live and acceptance ----------------------------------------------------------
+  [
+    {
+      items: ['S11.1'],
+      title: 'seven days unattended: 168 hours published, no gap over 3 hours, no run that exited 1',
+      ownerMachine: true,
+      run: command('node scripts/check-production.ts uptime'),
+    },
+    {
+      items: ['S11.2'],
+      title: 'the production log replays with every checkpoint matching',
+      ownerMachine: true,
+      run: command('pnpm job replay --verify', (out) => (out.includes('replay: every checkpoint matches') ? null : 'replay did not report every checkpoint matching')),
+    },
+    { items: ['S11.3'], title: 'projected monthly row writes are under 80 percent of the free allowance', ownerMachine: true, run: command('node scripts/check-production.ts storage') },
+    { items: ['S11.4'], title: 'the status page is healthy, or each red tile is explained', run: recorded('S11.4') },
+    { items: ['S11.5'], title: 'HG-7: the handover is accepted', run: humanGateDone('HG-7') },
   ],
 ];
 

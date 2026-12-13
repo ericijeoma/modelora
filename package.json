@@ -64,8 +64,12 @@
     "test:e2e": "playwright test",
     "gate:7": "node scripts/gate.ts 7",
     "gate:8": "node scripts/gate.ts 8",
+    "gate:9": "node scripts/gate.ts 9",
+    "gate:10": "node scripts/gate.ts 10",
+    "gate:11": "node scripts/gate.ts 11",
     "build:api": "node scripts/build-api.ts",
-    "check:live": "node scripts/check-live.ts"
+    "check:live": "node scripts/check-live.ts",
+    "check:production": "node scripts/check-production.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
