@@ -3,12 +3,19 @@
 # simulates nothing and only publishes the status `paused` (15.4).
 # Exit code 1 (a bug) and exit code 2 (the owner is needed) both fail the run, so GitHub tells
 # the owner (13.4). Scheduled runs can start late: the lead and the catch-up cover it.
+# Started by hand with `drill` ticked, the run fails at once, before it checks anything out or
+# reads any secret: the alert drill of S10.8 (HG-6), which proves the failure email arrives.
 name: Tick
 
 on:
   schedule:
     - cron: '7 * * * *'
   workflow_dispatch:
+    inputs:
+      drill:
+        description: 'Alert drill (HG-6): fail on purpose, touching nothing, to check that the failure email arrives'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -24,6 +31,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
+      # First, so that a drill touches nothing: every later step is skipped once this one fails.
+      - name: Alert drill
+        if: inputs.drill
+        run: |
+          echo "::error::Alert drill (HG-6): this run fails on purpose and touched nothing. If the failure email arrived, alerting works."
+          exit 1
+
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

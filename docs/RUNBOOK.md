@@ -64,6 +64,19 @@ The token can start a workflow of this repository and read their runs; it cannot
 code, secrets or settings. If it ever leaks, delete it under Fine-grained tokens: the village goes
 on with the schedule of `tick.yml` and a manual Run workflow until a new one is set.
 
+### The alert drill (HG-6)
+
+Use it to check that a failed run reaches you.
+1. Go to Actions → Tick → Run workflow.
+2. Tick **Alert drill** and press Run workflow.
+3. The run fails in its first step. It checks nothing out, reads no secret and leaves the village
+   untouched.
+4. GitHub's "Run failed" email for it should arrive within a few minutes. If it does not, check
+   Settings → Notifications → Actions on GitHub ("Send notifications for failed workflows only")
+   and the email address it sends to.
+
+The next hourly run is unaffected.
+
 ## Every command of the job (MODELORA.md 14.1)
 
 ### `pnpm job doctor`

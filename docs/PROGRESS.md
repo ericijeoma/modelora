@@ -809,3 +809,44 @@ a character) for scenes and small talk alike, and is tested there (3 new tests).
 defaults to 15 % (D-070). Afterwards: typecheck, lint, arch and knip clean; SonarJS and the
 complexity check clean on the changed files; `pnpm test` 126 files, 2095 tests passed;
 `pnpm test:e2e` 31 passed.
+
+## Stage 10: autonomy drills
+
+Staging, for every drill marked "on staging", means a local file: `pnpm job migrate` built it
+from every migration, then production was copied into it read-only, without `schema_migrations`
+and without the trigger-kept `log.rows.` counts, which the trigger rebuilt as the events were
+copied (968 counted, 968 stored). Nothing was written to production. The feeds were the fixtures
+of `scenarios/thirty-days`.
+
+- [x] **S10.5** Narrator retirement, on staging. 2026-12-13.
+  - The first narrating model was set to `modelora/no-such-model` in `config/models.json` for the
+    one run, and the file was restored afterwards (`git diff` clean).
+  - `pnpm job tick --model live`: exit 2, "needs the owner: modelora/no-such-model was marked
+    retired".
+  - kv `model.retired` = `["modelora/no-such-model"]`. The published health shows it `retired:
+    true`, so the Model tile is red.
+  - Hour 2026-12-13T22 was published with its 2 scenes; hours 23 and 00 have none, the same as
+    the run with the fake model.
+  - Seen in the same run: `openai/gpt-oss-20b` once answered HTTP 400 to the narration request.
+    That scene fell back to template lines, as designed. A second run, with the 20b model first,
+    succeeded (200, 342 tokens), so the 400 was intermittent: Groq refuses a reply that fails a
+    strict JSON schema.
+- [x] **S10.6** Quarantine, on staging. 2026-12-13.
+  - A tick at 2026-12-13T22:10 met the fixture catalog of 35 entries, against 466 stored. It
+    opened hold `2fb857731e775024ff8bf2ea9910481b`, "the catalog went from 466 to 35 entries, a
+    change of more than 20 percent", and exited 2.
+  - The status page (`pnpm serve` on the file) showed the Holds tile as NEEDS A LOOK, with that
+    id and reason.
+  - `pnpm job release-hold 2fb857731e775024ff8bf2ea9910481b` exited 0 ("released").
+  - The next tick exited 0 and applied the change: 466 entries absent, 35 present, no open hold,
+    published holds `[]`.
+- [x] **S10.7** Long sleep, on staging. 2026-12-13.
+  - The latest tick was 2026-12-13T21. A tick at 2026-12-16T09:10, 60 hours later, wrote one
+    `world.time_skipped` {fromHour 2026-12-13T22, toHour 2026-12-16T09, hours 59}.
+  - It then lived 09 to 11. Counted 1,256 events, 1,256 stored.
+  - `pnpm job replay --verify`: "every checkpoint matches", state `3f7742907fd8`, the same in
+    both runs of the drill.
+- [ ] **S10.8** Alerting (HG-6). `tick.yml` has a `drill` input: a manual run with it ticked
+  fails in its first step, before checkout or any secret (`tests/foundation/workflows.test.ts`).
+  How to run it: `docs/RUNBOOK.md` "The alert drill". Waiting for the owner's run and
+  confirmation.

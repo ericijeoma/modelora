@@ -74,8 +74,18 @@ describe('the four workflows (S6.9)', () => {
 describe('tick.yml (14.2)', () => {
   const text = workflow('tick.yml');
 
-  it('runs at minute 7 of every hour, and by hand', () => {
-    expect(block(text, 'on')).toBe("  schedule:\n    - cron: '7 * * * *'\n  workflow_dispatch:\n\n");
+  it('runs at minute 7 of every hour, and by hand, where an alert drill can be asked for', () => {
+    expect(block(text, 'on')).toMatch(/^ {2}schedule:\n {4}- cron: '7 \* \* \* \*'\n {2}workflow_dispatch:\n {4}inputs:\n {6}drill:\n/);
+    expect(block(text, 'on')).toContain('        type: boolean\n        default: false\n');
+  });
+
+  it('fails a drill in its first step, before it checks anything out or reads a secret (S10.8, HG-6)', () => {
+    const steps = text.split('      - name: ');
+    const [, first = ''] = steps;
+    expect(first).toMatch(/^Alert drill\n\s+if: inputs\.drill\n\s+run: \|\n[\s\S]*exit 1\n/);
+    expect(first).not.toContain('secrets.');
+    // The steps after it keep the default condition, so a failed drill skips them all.
+    expect(steps.slice(2).every((step) => !/if: (always|failure)\(\)/.test(step))).toBe(true);
   });
 
   it('runs one tick at a time and never cancels a run in progress', () => {
