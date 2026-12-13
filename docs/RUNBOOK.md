@@ -155,6 +155,22 @@ A 500 page saying `FUNCTION_INVOCATION_FAILED` means the function did not start:
 in Vercel → the project → Logs. A 503 with "the village records cannot be read just now" means it
 started but could not read the database; the cause is in the same log.
 
+## Checking the live site
+
+`pnpm check:live <smoke|headers> https://modelora-umber.vercel.app` reads the live site as a visitor
+does, and changes nothing.
+
+- `smoke` (S9.7): the manifest answers 200, validates and names a founding hour; in a headless
+  browser the page draws the village, shows no problem, has Chronicle entries and the disclaimer,
+  logs no console error, and asks nothing of another site.
+- `headers` (S9.8): each of the seven endpoints of 9.4 answers 200 and validates, and is cached as
+  9.4 says. Vercel's CDN keeps an answer for its `s-maxage` and hands the browser
+  `public, max-age=0`; hours and states keep `max-age=31536000, immutable`. So each endpoint is
+  asked twice: the second answer must come from the CDN (`X-Vercel-Cache: HIT` or `STALE`) with an
+  `Age` no longer than its lifetime.
+
+Each line says PASS or FAIL; the command exits 1 on any failure.
+
 ## Weekly, monthly
 
 Weekly: open `/status`. If every tile is non-red, do nothing. Monthly: check the free-plan terms

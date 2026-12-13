@@ -16,7 +16,7 @@ Legend: `[x]` check passed · `[ ]` not yet passed · `[!]` passed with a note t
 | HG-2 | **HG-2 done** (2026-12-10) | `docs/HUMAN_INPUTS.md` lines 3 to 5: both models 30 RPM, 1K RPD, 8K TPM, 200K TPD; live calls may begin. Budget comparison in `DECISIONS.md` D-006; tested at S3.14 |
 | HG-3 | **HG-3 done** (2026-12-11) | The owner looked at the local page and answered with thirteen changes (Stage 7 below, `DECISIONS.md` D-058). Contact stays anonymous |
 | HG-4 | **HG-4 done** (2026-12-12) | Repository pushed to the public `github.com/ericijeoma/modelora`; site imported into Vercel at `https://modelora-umber.vercel.app`. The owner confirmed on 2026-12-12 that all the keys are added: Actions secrets `LLM_API_KEY`, `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `TURSO_READONLY_TOKEN` (the fourth, D-060), variable `MODELORA_PAUSED=false`; Vercel `TURSO_DATABASE_URL` and `TURSO_READONLY_TOKEN` |
-| HG-5 | Asked 2026-12-12 | The dry-run cast below waits for the owner's approval |
+| HG-5 | **HG-5 done** (2026-12-13) | The owner approved the dry-run cast after the story search was fixed (D-065): "This list is better", and "if the CI passes, then found the village". CI passed on b2c0a5d at 13:15 UTC; founded at 13:23 UTC |
 | HG-6, HG-7 | Not reached | |
 
 ---
@@ -677,11 +677,22 @@ again, all five passing.
   "applied: 0001_initial", "schema version: 1"; run again → "applied: nothing pending", "schema
   version: 1", exit 0. Afterwards `GET https://modelora-umber.vercel.app/api/v1/manifest` answers
   404 "the manifest is not published" where it answered 503 "no such table" before.
-- [ ] **S9.4** HG-5 is answered. Asked 2026-12-12. `pnpm job found --dry-run` against Turso, exit
-  0: "35 founders, from 200 lines weighed"; "dry run, nothing was founded". Leading the cast: GPT-4o
-  (73,418 stories), Phi 4 (1,445), GPT-5.5 (1,409), GLM 5.4 (1,006), Grok 4.20 (575). P-004 still
-  shows: short common names (Phi 4, Step 5, Ember-1, Sonar, Command A/R, Particle-1) rank high
-  because the story count is a text search.
+- [x] **S9.4** HG-5 is answered. 2026-12-13. The first dry run (2026-12-12) ranked short common
+  names high (P-004). After D-065 the dry run ranked the models Hacker News had discussed; the owner
+  answered "This list is better" and "All right if the CI passes, then found the village and keep me
+  posted". Two CI runs failed first (the demo's counts, then P16's frame window) and were fixed;
+  CI passed on b2c0a5d (13:15 UTC).
+- [x] **S9.5** The village is founded. 2026-12-13. `pnpm job found --confirm` on b2c0a5d, a clean
+  working tree equal to `origin/main` → "35 founders, from 200 lines weighed", "the village is
+  founded. Founding Hour is 2026-12-13T13.", exit 0 (13:20:47 to 13:23:36 UTC). A read-only query
+  with the read-only token: kv `founding.hour` = `2026-12-13T13` (the key is written
+  `founding.hour` in the code; 16.0 calls it `kv.founding_hour`), and the genesis checkpoint is
+  stored. The cast: Inkling 2 Mini, GPT-6.3 Astra, Qwen4 35B A3B, Gemini 4 Neon, Amazon Ergo,
+  DeepSeek V4.1 Flash, GLM 5.4, Qwen3.8 27B, Claude Opus 5.5, MiniMax M4, Hy4, Kimi K3, GPT-5.5,
+  GPT-6.2 Sol, Hy4 flash, Nano Banana 2, Nano Banana 3, ERNIE-5.5-Flash-Preview, Ember-1, Gemini 4
+  Hydrogen, Muse Ember 1.1, Claude Fable 5.2, Kimi K3.1 Pro, Gemini 4 Carbon, Qwen4 Max, Step 5,
+  Claude Mythos 5.2, GPT-6 Luna, Qwen3.8 Flash, Inkling 2 Small, GLM 5.3 Flash, Claude Haiku 5.5,
+  Claude Sonnet 5.5, Gemma 4 31B, Muse Spark 1.3.
 
 **SonarLint findings fixed in the code (D-064), 2026-12-13.** Nothing silenced: no `NOSONAR`,
 `eslint-disable` or `ts-ignore` in the repository, and `.vscode/settings.json` switches no rule
@@ -711,3 +722,28 @@ frame`, which rounds to just after 32 when the frame was drawn just before it. T
 with the time the earlier frame was drawn at, and keeps CI's counterexample as a fixed example: with
 the old window it fails, with the new one it passes, as do five runs of new random inputs.
 `pnpm mutate --scope viewer` → 88.49 (minimum 70). The other mutation scores passed on CI.
+- [x] **S9.6** A manually started tick workflow succeeds. 2026-12-13. The owner started Tick by hand
+  (`workflow_dispatch`, 13:26:57 UTC, on b2c0a5d): `completed success` at 13:30 UTC. The live
+  manifest then: HTTP 200, `foundingHour` 2026-12-13T13, status `live`, `latestHour` 2026-12-13T15
+  (at or after the current hour, 13), `currentDay` 1, the map present. The page in a headless
+  browser: every API request 200 (manifest, day, state, hours 13 to 15, recap), no console error,
+  the probe `ready: true`, scenes and the Chronicle shown.
+- [x] **S9.7** The Vercel site is live. 2026-12-13. `pnpm check:live smoke https://modelora-umber.vercel.app`
+  (scripts/check-live.ts; the demo-bound `tests/e2e/smoke.spec.ts` expects the demo's fixed day, so
+  the URL check asserts the same things without it) → "the manifest: 200, valid, founded
+  2026-12-13T13, status live"; "the village is drawn: 99 % of the canvas painted"; no problem
+  shown; Chronicle entries; the disclaimer; "no console error"; "every request stays on the site";
+  "check-live smoke: PASSED", exit 0.
+- [x] **S9.8** Production responses carry the cache headers of 9.4. 2026-12-13.
+  `pnpm check:live headers https://modelora-umber.vercel.app` → all seven endpoints PASS: manifest,
+  day 2026-12-13, hour 2026-12-13T13 (`?rev=1`), state 2026-12-13T13, citizen amazon.ergo.1-0,
+  recap, health; each 200 and valid; hour and state `public, max-age=31536000, immutable`; the others
+  `public, max-age=0` to the browser with the CDN keeping them (`X-Vercel-Cache: HIT`, `Age` within
+  the lifetime); "check-live headers: PASSED", exit 0. Unit tests of the judging:
+  `tests/deploy/check-live.test.ts` (5).
+- [x] **S9.9** The write token is not on Vercel. 2026-12-13. The owner listed the Vercel environment
+  variable names: "TURSO_DATABASE_URL and TURSO_READONLY_TOKEN are the only ones on Vercel".
+  `TURSO_AUTH_TOKEN` is absent. Their values were never read here.
+- [ ] **S9.10** The schedule works unaided. Waiting: three consecutive scheduled tick runs must
+  succeed without a manual start. Before the founding GitHub ran the hourly schedule once
+  (05:55 UTC, success); the first run after the founding is due at 14:07 UTC.
