@@ -84,7 +84,7 @@ describe('the exit codes of Section 12.3 (S6.4)', () => {
   it('exits 1 on a configuration error, saying which key, and writes nothing', () => {
     const unmigrated = tick('2026-12-10T12:07:00Z');
     expect(unmigrated.status).toBe(1);
-    expect(unmigrated.stderr).toContain('pnpm job tick: database: schema version: is 0 but this code needs 1: run `pnpm job migrate`');
+    expect(unmigrated.stderr).toContain('pnpm job tick: database: schema version: is 0 but this code needs 2: run `pnpm job migrate`');
     expect(readFileSync(summaryPath, 'utf8')).toContain('## Modelora tick: exit 1');
 
     const unknown = job(folder, ['launch']);

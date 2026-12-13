@@ -76,6 +76,15 @@ Applies pending migrations to the database. Safe to run again: it applies only w
 and says "schema version: N". Run once before founding, and after an update that adds a
 migration. `pnpm db:migrate` does the same for a local file only.
 
+A tick refuses a database whose schema version is not the one its code expects ("run `pnpm job
+migrate`"). So, when a push adds a file to `migrations/`:
+1. Wait for CI to pass.
+2. Run `pnpm job migrate` against production. Use a machine whose `.env` holds the write token.
+3. Do both before the next hourly run, at minute 7.
+
+A tick that starts in between fails, the alert email arrives, and the next one succeeds once the
+migration is in.
+
 ### `pnpm job found --dry-run` / `--confirm`
 `--dry-run` computes the founding cast from the live catalog and the story counts and prints it,
 writing nothing. `--confirm` founds the village: it writes the Founding Hour. **This cannot be

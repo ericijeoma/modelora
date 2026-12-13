@@ -760,3 +760,25 @@ config validate; `pnpm test` 125 files, 2059 tests passed; `pnpm test:e2e` 31 pa
 the demo village (fails with small talk switched off). Afterwards: typecheck 0; lint 0; SonarJS
 clean on every changed file; arch, knip clean; `pnpm build:api` current; `pnpm test` 126 files,
 2086 tests passed; `pnpm test:e2e` 31 passed. CI passed on the weather change (2157c39).
+
+**Database audit (D-069), 2026-12-13.** Verdict: ACCEPTABLE WITH RISKS
+(`docs/DATABASE_AUDIT_REPORT.md`). The blocker was the hourly run reading whole tables that grow
+with the log, on course to pass Turso's 500 million free reads a month in its fifth month. It is
+fixed by migration `0002_cheap_reads`.
+
+On a synthetic year of rows:
+
+| Query | Before | After |
+|---|---|---|
+| Latest completed tick | 42 ms, a scan and a sort | 1.1 ms, one row of an index |
+| Newest runs | 31 ms | 0.5 ms |
+| Log counts | every event read twice | 0.1 ms |
+
+Dry run on a copy of production:
+- the migration applied;
+- `replay --verify` matched every checkpoint;
+- a three-hour tick ran with the counter exact, 1,019 counted and 1,019 stored.
+
+New tests check the query plans and the counter. 7 of them fail when the indexes or the trigger
+are taken out.
+

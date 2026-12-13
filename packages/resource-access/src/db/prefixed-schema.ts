@@ -11,12 +11,12 @@ import type { Database } from './index.ts';
 
 /**
  * The migration SQL with every table, index and trigger name prefixed. Indexes and triggers are
- * named `<table>_by_...` and `<table>_reject_...`, so one pattern covers all three.
+ * named `<table>_by_...`, `<table>_reject_...` and `<table>_count_...`, so one pattern covers all three.
  */
 export function prefixSql(sql: string, prefix: string): string {
   tables(prefix);
   const names = [...TABLE_NAMES].sort((a, b) => b.length - a.length).join('|');
-  const identifier = new RegExp(String.raw`(?<![A-Za-z0-9_])(${names})((?:_by_|_reject_)[a-z_]+)?(?![A-Za-z0-9_])`, 'g');
+  const identifier = new RegExp(String.raw`(?<![A-Za-z0-9_])(${names})((?:_by_|_reject_|_count_)[a-z_]+)?(?![A-Za-z0-9_])`, 'g');
   return sql
     .split('\n')
     .map((line) => (line.trimStart().startsWith('--') ? line : line.replace(identifier, (match) => `${prefix}${match}`)))

@@ -19,9 +19,10 @@ import {
 } from './index.ts';
 import type { Database } from './index.ts';
 
-/** The tables of MODELORA.md 9.3, typed out from the specification, plus the migration record. */
+/** The tables of MODELORA.md 9.3, typed out from the specification, and `event_counts` of D-069. */
 const TABLES_OF_SECTION_9_3 = [
   'events',
+  'event_counts',
   'ticks',
   'checkpoints',
   'feed_items',
@@ -242,6 +243,63 @@ describe('the events table is append-only (S2.18)', () => {
     await expect(
       database.execute("INSERT INTO ticks (hour_id, status, seed, event_count, started_at) VALUES ('2026-12-22T14', 'paused', 's', 1, 'now')"),
     ).rejects.toThrow(/CHECK/);
+  });
+});
+
+describe('event_counts, kept by the database (D-069)', () => {
+  async function insertAt(database: Database, id: string, at: string, onConflict = ''): Promise<void> {
+    await database.execute({
+      sql: `INSERT INTO events (id, hour_id, at, type, schema_version, rules_version, causes, payload)
+            VALUES (?, ?, ?, 'weather.changed', 1, 'abc', '[]', '{}')${onConflict}`,
+      args: [id, at.slice(0, 13), at],
+    });
+  }
+
+  async function countsByMonth(database: Database): Promise<Record<string, number>> {
+    const result = await database.execute('SELECT month, rows FROM event_counts ORDER BY month');
+    return Object.fromEntries(result.rows.map((row) => [textColumn(row, 'month'), integerColumn(row, 'rows')]));
+  }
+
+  async function storedEvents(database: Database): Promise<unknown> {
+    const result = await database.execute('SELECT COUNT(*) AS n FROM events');
+    return result.rows[0]?.n;
+  }
+
+  it('counts every stored event by the month of its time, and nothing for a skipped or rolled-back insert', async () => {
+    const database = freshDatabase();
+    await migrate(database, MIGRATIONS, NOW);
+    await insertAt(database, 'a', '2026-12-31T23:59:00.000Z');
+    await insertAt(database, 'b', '2027-01-01T00:00:00.000Z');
+    await insertAt(database, 'c', '2027-01-01T00:05:00.000Z');
+    // The same id again is skipped, as events outside a tick are, and must not be counted.
+    await insertAt(database, 'a', '2026-12-31T23:59:00.000Z', ' ON CONFLICT (id) DO NOTHING');
+    await expect(insertAt(database, 'b', '2027-01-01T00:00:00.000Z')).rejects.toThrow(/UNIQUE/);
+    const transaction = await database.transaction('write');
+    await transaction.execute({
+      sql: `INSERT INTO events (id, hour_id, at, type, schema_version, rules_version, causes, payload)
+            VALUES ('d', '2027-01-01T01', '2027-01-01T01:00:00.000Z', 'weather.changed', 1, 'abc', '[]', '{}')`,
+      args: [],
+    });
+    await transaction.rollback();
+    transaction.close();
+
+    expect(await countsByMonth(database)).toEqual({ '2026-12': 1, '2027-01': 2 });
+    expect(await storedEvents(database)).toBe(3);
+  });
+
+  it('counts the events stored before the migration that added it', async () => {
+    const database = freshDatabase();
+    const first = temporaryFolder();
+    cpSync(join(MIGRATIONS, '0001_initial.sql'), join(first, '0001_initial.sql'));
+    await migrate(database, first, NOW);
+    await insertAt(database, 'a', '2026-12-13T13:00:00.000Z');
+    await insertAt(database, 'b', '2026-12-13T14:00:00.000Z');
+    await insertAt(database, 'c', '2027-01-02T08:00:00.000Z');
+
+    await migrate(database, MIGRATIONS, NOW);
+    expect(await countsByMonth(database)).toEqual({ '2026-12': 2, '2027-01': 1 });
+    await insertAt(database, 'd', '2027-01-02T09:00:00.000Z');
+    expect(await countsByMonth(database)).toEqual({ '2026-12': 2, '2027-01': 2 });
   });
 });
 

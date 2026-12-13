@@ -95,12 +95,12 @@ describe('the life of a village through the commands of the job', () => {
   it('refuses to run on a database whose schema is behind, naming the remedy', async () => {
     const error = await thrownBy(() => tick('2026-12-10T20:07:00Z'));
     expect(error).toBeInstanceOf(ConfigError);
-    expect((error as ConfigError).message).toBe('database: schema version: is 0 but this code needs 1: run `pnpm job migrate`');
+    expect((error as ConfigError).message).toBe('database: schema version: is 0 but this code needs 2: run `pnpm job migrate`');
   });
 
   it('migrate applies what is pending, and then has nothing left to do', async () => {
     expect(await job.run('migrate', '--database', database)).toBe(0);
-    expect(job.lines).toEqual(['migrate: the local file given by --database', 'applied: 0001_initial', 'schema version: 1']);
+    expect(job.lines).toEqual(['migrate: the local file given by --database', 'applied: 0001_initial, 0002_cheap_reads', 'schema version: 2']);
     expect(await job.run('migrate', '--database', database)).toBe(0);
     expect(job.lines[1]).toBe('applied: nothing pending');
   });

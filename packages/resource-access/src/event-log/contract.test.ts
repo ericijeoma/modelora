@@ -1,8 +1,9 @@
 // S3.1, S3.2: the event log contract, on the fake and on a local database file.
 import { ContractError, ManualClock } from '@modelora/utilities';
 import { TemporaryFolders, eventLogContract, fileDatabase, memoryDatabase, sampleActionEvent } from '@modelora/testkit';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 
+import { textColumn } from '../db/index.ts';
 import type { Database } from '../db/index.ts';
 
 import { FakeEventLog } from './fake.ts';
@@ -65,5 +66,44 @@ describe('SqlEventLog on stored data that is malformed', () => {
     const log = new SqlEventLog(database, new ManualClock(START));
     expect(await log.writeTick({ hourId: '2026-12-22T14', seed: 's', events: [sampleActionEvent()] })).toEqual({ written: true, eventCount: 1 });
     expect(await log.readAfter(0, 10)).toHaveLength(1);
+  });
+});
+
+describe('SqlEventLog reads that do not grow with the log (D-069)', () => {
+  /** The query plan of every statement the work ran, one line per step. */
+  async function plansOf(work: (log: SqlEventLog) => Promise<unknown>): Promise<{ plan: string; prefix: string }> {
+    const { database, tablePrefix } = await memoryDatabase();
+    opened.push(database);
+    const execute = vi.spyOn(database, 'execute');
+    await work(new SqlEventLog(database, new ManualClock(START), { tablePrefix }));
+    const statements = execute.mock.calls.map(([statement]) => (typeof statement === 'string' ? { sql: statement, args: [] } : statement));
+    execute.mockRestore();
+    const plans = await Promise.all(
+      statements.map(async (statement) => {
+        const explained = await database.execute({ sql: `EXPLAIN QUERY PLAN ${statement.sql}`, args: statement.args });
+        return explained.rows.map((row) => textColumn(row, 'detail')).join('\n');
+      }),
+    );
+    return { plan: plans.join('\n'), prefix: tablePrefix };
+  }
+
+  it('reads the latest completed tick from the end of an index, with no sort', async () => {
+    const { plan, prefix } = await plansOf((log) => log.latestCompletedTick());
+    expect(plan).toContain(`USING INDEX ${prefix}ticks_by_completed`);
+    expect(plan).not.toContain('TEMP B-TREE');
+  });
+
+  it('reads the newest runs from the end of an index, with no sort', async () => {
+    const { plan, prefix } = await plansOf((log) => log.recentRuns(5));
+    expect(plan).toContain(`USING INDEX ${prefix}runs_by_start_id`);
+    expect(plan).not.toContain('TEMP B-TREE');
+  });
+
+  it('counts rows without scanning the events, the ticks or the runs', async () => {
+    const { plan, prefix } = await plansOf((log) => log.counts('2026-12'));
+    expect(plan).not.toMatch(new RegExp(`SCAN ${prefix}(events|ticks|runs)\\b`));
+    expect(plan).not.toContain(`${prefix}events `);
+    expect(plan).toContain(`SEARCH ${prefix}ticks USING COVERING INDEX ${prefix}ticks_by_start`);
+    expect(plan).toContain(`SEARCH ${prefix}runs USING COVERING INDEX ${prefix}runs_by_start_id`);
   });
 });

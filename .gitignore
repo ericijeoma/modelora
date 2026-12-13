@@ -27,3 +27,4 @@ playwright-report/
 *.log
 continue.md
 warnings_and_errors.md
+database-optimization-audit.md

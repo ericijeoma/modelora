@@ -19,9 +19,9 @@ function memory(): Database {
 }
 
 describe('tables', () => {
-  it('names the 18 tables of Section 9.3, with and without a prefix', () => {
+  it('names the 18 tables of Section 9.3 and event_counts (D-069), with and without a prefix', () => {
     expect(Object.values(tables()).sort(compareText)).toEqual([...TABLE_NAMES].sort(compareText));
-    expect(TABLE_NAMES).toHaveLength(18);
+    expect(TABLE_NAMES).toHaveLength(19);
     expect(tables('zt_1_').events).toBe('zt_1_events');
     expect(tables('zt_1_').publishedHours).toBe('zt_1_published_hours');
   });

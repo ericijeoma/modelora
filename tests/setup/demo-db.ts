@@ -21,8 +21,9 @@ const VERSION = 3;
 
 /** The files the demo village is made from, in a fixed order. */
 function inputFiles(): string[] {
-  const jsonIn = (folder: string): string[] => readdirSync(join(ROOT, folder)).filter((name) => name.endsWith('.json')).map((name) => `${folder}/${name}`);
-  return ['scenarios/demo/story-counts.json', 'scenarios/fixtures/openrouter-models.json', ...jsonIn('rules'), ...jsonIn('config')].toSorted(compareText);
+  const filesIn = (folder: string, extension: string): string[] => readdirSync(join(ROOT, folder)).filter((name) => name.endsWith(extension)).map((name) => `${folder}/${name}`);
+  // The migrations too: a village seeded on an older schema is not the one the code now reads.
+  return ['scenarios/demo/story-counts.json', 'scenarios/fixtures/openrouter-models.json', ...filesIn('rules', '.json'), ...filesIn('config', '.json'), ...filesIn('migrations', '.sql')].toSorted(compareText);
 }
 
 /** The first 12 hex digits of a hash of the inputs' names and bytes. */
