@@ -753,3 +753,10 @@ the old window it fails, with the new one it passes, as do five runs of new rand
 told per hour 8 by day and 2 at night. Afterwards: typecheck 0; lint 0; SonarJS clean on every
 changed file; arch, knip clean; `pnpm build:api` rebuilt for the changed contracts; rules and
 config validate; `pnpm test` 125 files, 2059 tests passed; `pnpm test:e2e` 31 passed.
+
+**Small talk (D-067), 2026-12-13.** Every action outside a told scene publishes one line from the
+`chatter` templates; the viewer shows it as a lighter bubble when the speaker is in sight. Tests:
+`broadcast/chatter.test.ts` (14), the publishing of it, the bubble lane (11 new), and the page on
+the demo village (fails with small talk switched off). Afterwards: typecheck 0; lint 0; SonarJS
+clean on every changed file; arch, knip clean; `pnpm build:api` current; `pnpm test` 126 files,
+2086 tests passed; `pnpm test:e2e` 31 passed. CI passed on the weather change (2157c39).

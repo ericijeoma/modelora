@@ -178,6 +178,8 @@ export const PublishedActionSchema = z.strictObject({
   /** True when the citizen must appear at the spot without walking there (10.6). */
   teleport: z.boolean(),
   caption: text(200),
+  /** What the citizen says during the action, when it is not part of a told scene (D-067). Hours published before have none. */
+  says: text(BOUNDS.lineChars).optional(),
 });
 export type PublishedAction = z.infer<typeof PublishedActionSchema>;
 

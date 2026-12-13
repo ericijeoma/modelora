@@ -253,6 +253,13 @@ main {
   font-weight: 600;
 }
 
+/* Small talk (D-067): lighter than a told scene, so the scenes still stand out. */
+.bubble.chatter {
+  border-style: dashed;
+  color: var(--inkSoft);
+  font-size: 11px;
+}
+
 #name-tag {
   position: absolute;
   transform: translate(-50%, -100%);

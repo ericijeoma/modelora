@@ -23,6 +23,7 @@ import type {
 import { compareText, hashValue, InvariantError } from '@modelora/utilities';
 
 import { Teller, fillSlots } from '../telling.ts';
+import { chatterOf, outdoorPlaces } from './chatter.ts';
 import type { Telling } from '../telling.ts';
 
 const FESTIVE = new Set(['festival', 'founders_festival', 'feast']);
@@ -141,7 +142,7 @@ type ActionEvent = Extract<StoredEvent, { type: 'action.performed' }>;
 type Point = { x: number; y: number };
 
 /** One action as the viewer plays it: `from` is where the viewer last saw the citizen. */
-function publishedAction(event: ActionEvent, from: Point | null, names: Teller, rules: Rules): PublishedAction {
+function publishedAction(event: ActionEvent, from: Point | null, names: Teller, rules: Rules, says: string | undefined): PublishedAction {
   const { payload } = event;
   const start = payload.path[0];
   const captions = rules.templates.captions[payload.verb];
@@ -161,6 +162,7 @@ function publishedAction(event: ActionEvent, from: Point | null, names: Teller, 
     // The walk begins somewhere other than where the viewer last saw them: they must be put there (10.6).
     teleport: start !== undefined && (from?.x !== start[0] || from.y !== start[1]),
     caption: fillSlots(caption, { actor, partner: names.nameOf(payload.partnerId), place: names.placeName(payload.placeId), subject: actor, house: 'a house', summary: 'something happened', day: '1', count: '1', name: actor }).slice(0, TEXT_CHARS),
+    ...(says === undefined ? {} : { says }),
   };
 }
 
@@ -191,6 +193,7 @@ export function publishedHour(input: { hourId: HourId; founding: Founding; befor
 
   const actions: PublishedAction[] = [];
   const hints = new Map<string, PublishedHint>();
+  const outdoors = outdoorPlaces(rules);
   for (const event of events) {
     if (event.type !== 'action.performed') continue;
     const { payload } = event;
@@ -198,7 +201,10 @@ export function publishedHour(input: { hourId: HourId; founding: Founding; befor
     const end = payload.path.at(-1);
     const to = end === undefined ? from : { x: end[0], y: end[1] };
     where.set(payload.citizenId, to);
-    actions.push(publishedAction(event, from, names, rules));
+    // Who speaks in a told scene says its lines there, not small talk as well.
+    const told = payload.sceneKey !== null && sceneIdOf.has(payload.sceneKey);
+    const says = chatterOf({ event, state: after, rules, names, told, outdoors: outdoors.has(payload.placeId) });
+    actions.push(publishedAction(event, from, names, rules, says));
     const { sceneKey } = payload;
     if (sceneKey !== null && to !== null) addToHint(hints, sceneKey, payload, to, sceneIdOf.get(sceneKey) ?? null);
   }

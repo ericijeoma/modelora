@@ -62,6 +62,10 @@ vi.mock('../../../apps/viewer/src/render/stage.ts', async () => {
 
 const NOON = '2026-12-10T12:20:00Z';
 const TODAY = '2026-12-10';
+/** The places open to the sky, read from the map rules (`form: ground`). */
+const OPEN_PLACES: readonly string[] = (JSON.parse(readFileSync(join(import.meta.dirname, '..', '..', '..', 'rules', 'map.json'), 'utf8')) as { places: { id: string; form: string }[] }).places
+  .filter((place) => place.form === 'ground')
+  .map((place) => place.id);
 const PAGE = /<body>([\s\S]*)<\/body>/.exec(readFileSync(join(import.meta.dirname, '..', '..', '..', 'apps', 'viewer', 'index.html'), 'utf8'))?.[1]?.replace(/<script[\s\S]*?<\/script>/g, '') ?? '';
 
 // A page takes a moment to fetch what it draws, and some of these tests watch a minute of it go by.
@@ -832,5 +836,25 @@ describe('what the citizens say (S7.13, S7.31)', () => {
 
     // Speech does not stay on the page for ever.
     await until('the speech is over', () => document.querySelector('#bubbles .bubble') === null, 1000);
+  });
+  it('shows small talk over a citizen as a lighter bubble, as text, when they reach their spot (D-067)', async () => {
+    // Someone out in the open, so they can be seen; inside a house they would be hidden, and say nothing.
+    const told = new Set(hour12.scenes.flatMap((spoken) => spoken.participantIds));
+    const open = new Set(OPEN_PLACES);
+    const action = hour12.actions.find((candidate) => candidate.says !== undefined && open.has(candidate.placeId) && !told.has(candidate.citizenId) && candidate.startMinute + Math.ceil(candidate.walkMinutes) <= 55);
+    if (action?.says === undefined) throw new Error('nobody makes small talk in the demo hour');
+    const reached = action.startMinute + Math.ceil(action.walkMinutes);
+    await village({ at: `2026-12-10T12:${String(reached).padStart(2, '0')}:05Z`, reducedMotion: true });
+    click('mode-follow');
+    const button = panel().body.querySelector(`button[data-citizen="${action.citizenId}"]`);
+    if (button === null) throw new Error('the citizen is not in the village');
+    click(button);
+    click('panel-close');
+
+    await until('the small talk is said', () => document.querySelector(`#bubbles .bubble.chatter[data-say="say:${action.id}"]`) !== null, 200);
+    const bubble = document.querySelector<HTMLElement>(`#bubbles .bubble.chatter[data-say="say:${action.id}"]`);
+    expect(bubble?.querySelector('.line')?.textContent).toBe(action.says);
+    expect(bubble?.querySelector('.speaker')?.textContent).not.toBe('');
+    expect(bubble?.hasAttribute('data-scene')).toBe(false);
   });
 });

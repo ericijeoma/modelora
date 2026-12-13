@@ -2,6 +2,10 @@
  * Speech bubbles (MODELORA.md 10.6): each line of a scene is shown for at least 4 seconds, the
  * lines of a scene one after another, and no two bubbles ever overlap on screen. A scene with no
  * room for its bubble waits in the queue until there is room.
+ *
+ * Small talk (D-067) is a second, lesser lane: one bubble a person at a time, at most
+ * MAX_CHATTER on screen, placed only in room the scenes leave, and never over someone speaking
+ * in a scene. It waits for room as scenes do, but never takes a scene's place in the queue.
  */
 import type { PublishedScene } from '@modelora/contracts/published';
 
@@ -14,6 +18,10 @@ export const MS_PER_CHARACTER = 55;
 export const MAX_WAITING = 6;
 /** Bubbles are kept this far apart, and this far from the edge of the screen. */
 export const BUBBLE_GAP = 6;
+/** Small-talk bubbles on screen at once, after every scene's. */
+export const MAX_CHATTER = 3;
+/** Small talk waiting for room; when more is said, the oldest is dropped. */
+export const MAX_CHATTER_WAITING = 6;
 /** How far above the speaker's feet the tail of the bubble ends. */
 const BUBBLE_LIFT = 44;
 
@@ -52,9 +60,13 @@ export function placeBubble(anchor: Point, size: Size, taken: readonly Rect[], s
   return null;
 }
 
-export type Bubble = { sceneId: string; speakerId: string; text: string; rect: Rect; anchor: Point };
+export type Bubble = { kind: 'scene' | 'chatter'; sceneId: string; speakerId: string; text: string; rect: Rect; anchor: Point };
+
+/** A line of small talk: `id` names it, so it is said once however often it is offered. */
+export type Chatter = { id: string; speakerId: string; text: string };
 
 type Playing = { scene: PublishedScene; line: number; lineSince: number; rect: Rect | null };
+type Saying = { chatter: Chatter; since: number };
 
 export type BubbleFrame = {
   realMs: number;
@@ -68,6 +80,8 @@ export type BubbleFrame = {
 export class BubbleQueue {
   #waiting: PublishedScene[] = [];
   #playing: Playing[] = [];
+  #unsaid: Chatter[] = [];
+  #saying: Saying[] = [];
   readonly #seen = new Set<string>();
 
   /** Offers a scene whose moment has come. A scene is played once however often it is offered. */
@@ -78,10 +92,20 @@ export class BubbleQueue {
     while (this.#waiting.length > MAX_WAITING) this.#waiting.shift();
   }
 
+  /** Offers a line of small talk whose moment has come. It is said once however often it is offered. */
+  say(chatter: Chatter): void {
+    if (this.#seen.has(chatter.id)) return;
+    this.#seen.add(chatter.id);
+    this.#unsaid.push(chatter);
+    while (this.#unsaid.length > MAX_CHATTER_WAITING) this.#unsaid.shift();
+  }
+
   /** Drops everything, and forgets what was played: used when the time is moved. */
   clear(): void {
     this.#waiting = [];
     this.#playing = [];
+    this.#unsaid = [];
+    this.#saying = [];
     this.#seen.clear();
   }
 
@@ -110,7 +134,7 @@ export class BubbleQueue {
       const rect = placeBubble(anchor, frame.measure(line.text), bubbles.map((bubble) => bubble.rect), frame.screen);
       if (rect === null) return false;
       playing.rect = rect;
-      bubbles.push({ sceneId: playing.scene.id, speakerId: line.speakerId, text: line.text, rect, anchor });
+      bubbles.push({ kind: 'scene', sceneId: playing.scene.id, speakerId: line.speakerId, text: line.text, rect, anchor });
       return true;
     };
 
@@ -125,6 +149,32 @@ export class BubbleQueue {
       else still.push(scene);
     }
     this.#waiting = still;
-    return bubbles;
+    return [...bubbles, ...this.#chatter(frame, bubbles)];
+  }
+
+  /** The small talk to show this frame, in the room the scenes' bubbles leave. */
+  #chatter(frame: BubbleFrame, scenes: readonly Bubble[]): Bubble[] {
+    this.#saying = this.#saying.filter((saying) => frame.realMs - saying.since < lineDurationMs(saying.chatter.text));
+    // One bubble a person: nobody says small talk over their own scene line, or two things at once.
+    const speaking = new Set(scenes.map((bubble) => bubble.speakerId));
+    const shown: Bubble[] = [];
+    const place = (chatter: Chatter): boolean => {
+      const anchor = speaking.has(chatter.speakerId) ? null : frame.anchorOf(chatter.speakerId);
+      if (anchor === null) return false;
+      const rect = placeBubble(anchor, frame.measure(chatter.text), [...scenes, ...shown].map((bubble) => bubble.rect), frame.screen);
+      if (rect === null) return false;
+      shown.push({ kind: 'chatter', sceneId: chatter.id, speakerId: chatter.speakerId, text: chatter.text, rect, anchor });
+      speaking.add(chatter.speakerId);
+      return true;
+    };
+    // What is being said keeps going while it can be shown; then new lines, oldest first, while there is room.
+    this.#saying = this.#saying.filter((saying) => place(saying.chatter));
+    const still: Chatter[] = [];
+    for (const chatter of this.#unsaid) {
+      if (this.#saying.length < MAX_CHATTER && place(chatter)) this.#saying.push({ chatter, since: frame.realMs });
+      else still.push(chatter);
+    }
+    this.#unsaid = still;
+    return shown;
   }
 }

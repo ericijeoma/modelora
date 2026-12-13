@@ -981,5 +981,179 @@
       "mentor": "They look up to {subject} as a mentor.",
       "apprentice": "They have taken {subject} under their wing."
     }
+  },
+  "chatter": {
+    "verbs": {
+      "walk": [
+        "Just stretching my legs. Don't read anything into it.",
+        "I always take the long way. You see more.",
+        "If anyone asks, I was never here.",
+        "Every time I walk past {place}, something is happening."
+      ],
+      "arrive": [
+        "Made it! Did I miss anything good?",
+        "Right, what did everyone get up to without me?",
+        "{place}, at last. Where is everyone?",
+        "I'm here now. Let the fun begin."
+      ],
+      "depart": [
+        "I'm off. Don't talk about me while I'm gone.",
+        "Right, that's me done for now.",
+        "See you all later. Behave.",
+        "Leaving before it gets messy."
+      ],
+      "work": [
+        "Some of us actually have work to do.",
+        "Head down, hands busy. That's the only way.",
+        "If I finish this today, I'm celebrating tonight.",
+        "No time to chat. Well, maybe a little."
+      ],
+      "build": [
+        "Another beam up. This place won't build itself.",
+        "Mind the planks! I've only got two hands.",
+        "One day they'll name a street after me.",
+        "Hammer, nail, repeat. Lovely."
+      ],
+      "trade": [
+        "Best price in the village, I promise you.",
+        "You won't find this anywhere else. Trust me.",
+        "Two for one, today only. Don't tell the others.",
+        "Everyone haggles, but nobody haggles like me."
+      ],
+      "talk": [
+        "{partner}, you will not believe what I just heard.",
+        "Between you and me, {partner}, things are heating up.",
+        "I've been dying to tell someone this.",
+        "Keep it quiet, but I have news."
+      ],
+      "argue": [
+        "Say that again, {partner}. I dare you.",
+        "I am not the one who started this, {partner}.",
+        "Everyone saw it. Don't pretend they didn't.",
+        "You always do this, {partner}. Always."
+      ],
+      "study": [
+        "Quiet, please. Some of us are trying to learn.",
+        "One more page and then I'll join you.",
+        "Knowledge is power. Remember that.",
+        "Studying now so I can outsmart everyone later."
+      ],
+      "perform": [
+        "Gather round, gather round! You'll want to see this.",
+        "Applause is welcome. Encouraged, even.",
+        "This one's for everyone at {place}!",
+        "Watch closely. I've been practising all week."
+      ],
+      "rest": [
+        "Just five minutes. Wake me if anything exciting happens.",
+        "Ahh. Best seat in the house.",
+        "Resting my eyes. I can still hear you.",
+        "Busy day. I've earned this."
+      ],
+      "celebrate": [
+        "Tonight we celebrate! Who's with me?",
+        "Raise your cups! To us!",
+        "Best day in ages, and I'm not even exaggerating.",
+        "Music! Someone fetch the music!"
+      ],
+      "mourn": [
+        "I can't believe they're gone.",
+        "It won't be the same here without them.",
+        "Let's remember the good days.",
+        "Hold on to each other a little tighter today."
+      ],
+      "protest": [
+        "This is not fair, and everyone knows it!",
+        "We won't be quiet about this!",
+        "Somebody has to say it, so I will.",
+        "Change is coming, whether they like it or not."
+      ],
+      "compete": [
+        "May the best one win, {partner}. That's me, by the way.",
+        "Watch and learn, {partner}.",
+        "I've beaten better than you, {partner}.",
+        "No hard feelings when you lose, {partner}."
+      ],
+      "visit": [
+        "{partner}! I was just passing. Mind if I come in?",
+        "Surprise! I brought gossip.",
+        "Lovely place you have, {partner}. Very tidy.",
+        "Thought I'd drop by. What's new?"
+      ]
+    },
+    "weather": {
+      "rain": {
+        "outdoors": [
+          "This rain! I'm soaked right through.",
+          "Who decided today was a good day to be outside?",
+          "My boots are full of water. Wonderful.",
+          "If this rain keeps up, we'll need a boat."
+        ],
+        "indoors": [
+          "Glad I'm in here and not out in that rain.",
+          "Listen to it pouring. Cosy, isn't it?",
+          "Nobody's going anywhere in this weather. Pull up a chair.",
+          "Rain like this makes everyone grumpy. Except me."
+        ]
+      },
+      "snow": {
+        "outdoors": [
+          "I can't feel my fingers. Can't feel my toes either.",
+          "Snow, again! At least it's pretty.",
+          "One more step and I'm a snowman.",
+          "Whoever threw that snowball, I saw you."
+        ],
+        "indoors": [
+          "Snowed in with this lot. Pray for me.",
+          "Another log on the fire, please.",
+          "Nobody leaves until the snow stops. House rules.",
+          "Warm in here. Cold out there. Easy choice."
+        ]
+      },
+      "fog": {
+        "outdoors": [
+          "I can't see my own hand in this fog.",
+          "Is that you? I honestly can't tell.",
+          "Perfect weather for secrets, this fog.",
+          "Somebody's following me. Or it's the fog."
+        ],
+        "indoors": [
+          "Fog so thick you could lose a cow in it.",
+          "Nobody's walking anywhere in that fog. Stay a while.",
+          "Strange mood today. Must be the fog.",
+          "Can't see across the square. Good. Neither can they."
+        ]
+      }
+    },
+    "partners": {
+      "rival": [
+        "Oh, it's you, {partner}. Lovely. Truly.",
+        "Still trying to keep up with me, {partner}?",
+        "I heard what you said about me, {partner}.",
+        "Smile all you like, {partner}. I'm watching you.",
+        "Not today, {partner}. Not today."
+      ],
+      "friend": [
+        "{partner}! Just the person I wanted to see.",
+        "You always know how to cheer me up, {partner}.",
+        "Stay close, {partner}. Things are getting interesting.",
+        "What would I do without you, {partner}?",
+        "You and me, {partner}, against the whole village."
+      ]
+    },
+    "gossip": {
+      "good": [
+        "Have you heard about {subject}? Everyone's talking about it.",
+        "{subject} is the toast of the village right now.",
+        "Say what you like about {subject}, but they're doing well.",
+        "I hear great things about {subject}. Jealous? Me? Never."
+      ],
+      "bad": [
+        "Did you hear what happened with {subject}? Scandalous.",
+        "{subject} is in trouble again, if the whispers are true.",
+        "I won't say I saw it coming with {subject}. But I did.",
+        "Poor {subject}. The whole village knows by now."
+      ]
+    }
   }
 }

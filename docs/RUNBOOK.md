@@ -36,6 +36,34 @@ Secrets are never printed by any command: `pnpm job doctor` shows names and pass
 
 A failed workflow run emails the repository owner (GitHub's own notification).
 
+### The hourly trigger
+
+GitHub runs scheduled workflows on a "best effort" basis: on this repository the hourly schedule of
+`tick.yml` fired once in sixteen hours (D-068). So an outside clock starts the Tick every hour,
+through the same API as the Run workflow button. The schedule in `tick.yml` stays as a second
+chance; a tick that finds its hours already lived does nothing (7.9).
+
+Set it up once:
+
+1. **A token that can start workflows, and nothing else.** GitHub → your picture → Settings →
+   Developer settings → Personal access tokens → Fine-grained tokens → Generate new token. Name it
+   `modelora-tick`; expiration one year; Repository access: only `modelora`; Permissions →
+   Repository permissions → **Actions: Read and write**. Leave every other permission at No access.
+   Copy the token: GitHub shows it once.
+2. **An hourly call.** At cron-job.org (free), create a job:
+   - URL: `https://api.github.com/repos/ericijeoma/modelora/actions/workflows/tick.yml/dispatches`
+   - Schedule: every hour at minute 7.
+   - Advanced → Request method **POST**; Request body `{"ref":"main"}`; Headers:
+     `Accept: application/vnd.github+json`, `Authorization: Bearer <the token>`,
+     `X-GitHub-Api-Version: 2022-11-28`, `Content-Type: application/json`.
+   - A good call answers **204** (No Content). Use the job's "Test run" to see it, then check that a
+     Tick run appears under Actions.
+3. **When the token expires**, make a new one the same way and paste it into the job.
+
+The token can start a workflow of this repository and read their runs; it cannot read or change
+code, secrets or settings. If it ever leaks, delete it under Fine-grained tokens: the village goes
+on with the schedule of `tick.yml` and a manual Run workflow until a new one is set.
+
 ## Every command of the job (MODELORA.md 14.1)
 
 ### `pnpm job doctor`

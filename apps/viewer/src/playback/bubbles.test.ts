@@ -3,7 +3,7 @@ import type { PublishedScene } from '@modelora/contracts/published';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import { BUBBLE_GAP, BubbleQueue, MAX_WAITING, MIN_LINE_MS, MS_PER_CHARACTER, lineDurationMs, placeBubble, rectsOverlap, type Bubble, type BubbleFrame, type Rect } from './bubbles.ts';
+import { BUBBLE_GAP, BubbleQueue, MAX_CHATTER, MAX_CHATTER_WAITING, MAX_WAITING, MIN_LINE_MS, MS_PER_CHARACTER, lineDurationMs, placeBubble, rectsOverlap, type Bubble, type BubbleFrame, type Chatter, type Rect } from './bubbles.ts';
 
 const SCREEN = { width: 800, height: 600 };
 const SIZE = { width: 160, height: 40 };
@@ -204,3 +204,110 @@ describe('the bubble queue (S7.13, 10.6)', () => {
     );
   });
 });
+
+/** A line of small talk by `speakerId`. */
+const chat = (id: string, speakerId: string, text = `Small talk ${id}.`): Chatter => ({ id: `say:${id}`, speakerId, text });
+
+/** Speakers spread over the screen, each with room for a bubble of their own. */
+const SPREAD: Record<string, { x: number; y: number }> = { a: { x: 100, y: 300 }, b: { x: 300, y: 300 }, c: { x: 500, y: 300 }, d: { x: 700, y: 300 }, e: { x: 100, y: 550 }, f: { x: 300, y: 550 } };
+
+describe('small talk, the lesser lane (D-067)', () => {
+  it('shows a line of small talk over its speaker, marked as small talk', () => {
+    const queue = new BubbleQueue();
+    queue.say(chat('1', 'a'));
+    const [bubble] = queue.update(frame(0, SPREAD));
+    expect(bubble).toMatchObject({ kind: 'chatter', sceneId: 'say:1', speakerId: 'a', text: 'Small talk 1.' });
+  });
+
+  it('marks a scene\'s bubble as a scene', () => {
+    const queue = new BubbleQueue();
+    queue.offer(scene('s1', [['a', 'Hello.']]));
+    expect(queue.update(frame(0, SPREAD))[0]?.kind).toBe('scene');
+  });
+
+  it('puts the scenes first, and small talk only in the room they leave', () => {
+    const queue = new BubbleQueue();
+    // One speaker, one place on screen: the scene takes it, the small talk waits.
+    const one = { a: { x: 400, y: 300 } };
+    queue.say(chat('1', 'a'));
+    queue.offer(scene('s1', [['a', 'Hello.']]));
+    expect(queue.update(frame(0, one, { screen: SIZE_SCREEN })).map((bubble) => bubble.kind)).toEqual(['scene']);
+  });
+
+  it('never puts small talk over someone who is speaking in a scene', () => {
+    const queue = new BubbleQueue();
+    queue.offer(scene('s1', [['a', 'Hello.']]));
+    queue.say(chat('1', 'a'));
+    queue.say(chat('2', 'b'));
+    const shown = queue.update(frame(0, SPREAD));
+    expect(shown.map((bubble) => `${bubble.kind}:${bubble.speakerId}`)).toEqual(['scene:a', 'chatter:b']);
+  });
+
+  it('shows at most a few lines of small talk at once, the oldest first, and never overlapping', () => {
+    const queue = new BubbleQueue();
+    for (const speaker of ['a', 'b', 'c', 'd', 'e']) queue.say(chat(speaker, speaker));
+    const shown = queue.update(frame(0, SPREAD));
+    expect(shown.map((bubble) => bubble.speakerId)).toEqual(['a', 'b', 'c'].slice(0, MAX_CHATTER));
+    expect(noOverlap(shown)).toBe(true);
+  });
+
+  it('says a line once however often it is offered, and lets it go when its time is up', () => {
+    const queue = new BubbleQueue();
+    const line = chat('1', 'a');
+    queue.say(line);
+    expect(queue.update(frame(0, SPREAD))).toHaveLength(1);
+    queue.say(line);
+    expect(queue.update(frame(lineDurationMs(line.text) - 1, SPREAD))).toHaveLength(1);
+    expect(queue.update(frame(lineDurationMs(line.text), SPREAD))).toHaveLength(0);
+    queue.say(line);
+    expect(queue.update(frame(lineDurationMs(line.text) + 10, SPREAD))).toHaveLength(0);
+  });
+
+  it('makes room for the next line when one is over', () => {
+    const queue = new BubbleQueue();
+    for (const speaker of ['a', 'b', 'c', 'd']) queue.say(chat(speaker, speaker));
+    queue.update(frame(0, SPREAD));
+    const later = queue.update(frame(lineDurationMs('Small talk a.'), SPREAD));
+    expect(later.map((bubble) => bubble.speakerId)).toEqual(['d']);
+  });
+
+  it('drops the oldest small talk when too much waits, and never a scene', () => {
+    const queue = new BubbleQueue();
+    // Nobody is in sight, so nothing can be shown: everything waits.
+    for (let index = 0; index < MAX_WAITING; index += 1) queue.offer(scene(`s${String(index)}`, [['a', 'Hello.']]));
+    for (let index = 0; index < MAX_CHATTER_WAITING + 3; index += 1) queue.say(chat(String(index), 'b'));
+    queue.update(frame(0, {}));
+    expect(queue.waiting).toBe(MAX_WAITING);
+    // Once the speaker is in sight, the small talk said first is the oldest that was kept.
+    const shown = queue.update(frame(1, { b: { x: 400, y: 300 } }));
+    expect(shown.map((bubble) => bubble.sceneId)).toEqual(['say:3']);
+  });
+
+  it('gives one person one bubble at a time: their next line waits for the last to end', () => {
+    const queue = new BubbleQueue();
+    queue.say(chat('1', 'a'));
+    queue.say(chat('2', 'a'));
+    expect(queue.update(frame(0, SPREAD)).map((bubble) => bubble.sceneId)).toEqual(['say:1']);
+    expect(queue.update(frame(lineDurationMs('Small talk 1.'), SPREAD)).map((bubble) => bubble.sceneId)).toEqual(['say:2']);
+  });
+
+  it('drops a line whose speaker walks out of sight', () => {
+    const queue = new BubbleQueue();
+    queue.say(chat('1', 'a'));
+    expect(queue.update(frame(0, SPREAD))).toHaveLength(1);
+    expect(queue.update(frame(10, {}))).toHaveLength(0);
+    expect(queue.update(frame(20, SPREAD))).toHaveLength(0);
+  });
+
+  it('forgets small talk when the time is moved', () => {
+    const queue = new BubbleQueue();
+    queue.say(chat('1', 'a'));
+    queue.clear();
+    expect(queue.update(frame(0, SPREAD))).toHaveLength(0);
+    queue.say(chat('1', 'a'));
+    expect(queue.update(frame(0, SPREAD))).toHaveLength(1);
+  });
+});
+
+/** A screen with room for one bubble only. */
+const SIZE_SCREEN = { width: SIZE.width + 2 * BUBBLE_GAP, height: SIZE.height + 2 * BUBBLE_GAP + 50 };

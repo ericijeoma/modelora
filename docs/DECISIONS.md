@@ -1241,6 +1241,51 @@ One should read and see what the models are saying."
   takes the demo hour's earliest spoken scene instead of the one at minute 38; the reference
   pictures still match within their 1 %.
 
+### D-067 Small talk between the told scenes (2026-12-13)
+
+Asked for by the owner ("constant small talk"; "the goal is to make the village ENGAGING"). A told
+scene comes a few times an hour; between them the village was silent.
+
+- **What.** An action that is not part of a told scene now carries `says`: one line the citizen
+  says when they reach the spot of their action. It is written when the hour is published, from
+  `rules/templates.json` `chatter`, chosen by the action's id (a part the caption does not read),
+  so the same hour always publishes the same lines. Nothing new is stored and no model is asked:
+  the budget of D-006 is untouched.
+- **Which line.** Four kinds take turns by the id, each falling back to the verb's own lines when it
+  does not fit: the weather (rain, snow or fog; outdoors or under a roof); the partner (a rival or
+  an enemy is needled, a friend greeted warmly); gossip about the latest good or bad news the
+  citizen has heard of someone else, by name; the verb. In character, as 8.4's narration rules ask:
+  villagers, no talk of the real world. Every template, with names filled in, passes the filter
+  every model line must pass; a test holds that, and that the filter can fail.
+- **Contract.** `PublishedAction.says` is optional, so hours published before stay valid.
+- **The viewer.** Small talk is a second, lesser lane of the bubble queue: scenes are placed first,
+  small talk only in the room they leave, at most three at once, one bubble a person, never over
+  someone speaking in a scene, and never in a scene's place in the queue. A line is offered only
+  while its speaker is in sight: lines from people off screen filled the waiting list at busy minutes
+  and pushed out the lines of the person being watched (found by the page test). Small-talk bubbles
+  are lighter (a dashed edge, softer ink), so the told scenes still stand out.
+
+### D-068 An outside clock starts the hourly Tick (2026-12-13)
+
+- **Found.** GitHub runs scheduled workflows on a "best effort" basis, and on this repository the
+  schedule of `tick.yml` (`7 * * * *`) fired once in about sixteen hours, at 05:55 UTC on
+  2026-12-13. After the founding (13:23 UTC) no scheduled run came at 14:07 or 15:07; the live
+  manifest was last published at 13:27 by the owner's manual run. Nothing in the workflow blocks a
+  scheduled run (no condition; its concurrency never cancels). Without runs the village stands
+  still, and S9.10 and S11.1 (no gap over 3 hours) cannot pass.
+- **Decision.** An outside clock (cron-job.org) calls GitHub's workflow-dispatch API at minute 7 of
+  every hour with a fine-grained token that has only "Actions: Read and write" on this repository:
+  the same start as the Run workflow button. The schedule in `tick.yml` stays as a second chance,
+  and a run that finds its hours already lived does nothing (7.9), so two starts in one hour are
+  harmless. Set-up and renewal are in `docs/RUNBOOK.md` ("The hourly trigger").
+- **Rejected.** A workflow that keeps a runner waiting through each hour and starts its successor
+  (it holds a machine idle all day, a use of Actions this project should not lean on). Vercel Cron
+  (the Hobby plan runs a cron at most once a day, and the function there has only the read-only
+  token, by design). More entries in the GitHub schedule (no evidence that more tries fire more
+  often when the scheduler is silent for hours).
+- **S9.10** is read as "three consecutive hourly runs succeed without anyone starting them": the
+  outside clock is the schedule now.
+
 ## Proposed changes
 
 ### P-001 `MODELORA.md` is git-ignored, but S0.7 and S8.1 assume it is in the repository

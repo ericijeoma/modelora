@@ -212,9 +212,22 @@ describe('the script of an hour: hours/{hourId}', () => {
 
   it('carries each action as it was performed', () => {
     const performed = action({ citizenId: EMBER, verb: 'talk', placeId: 'square', spotId: 'stand-2', startMinute: 12, walkMinutes: 1.5, durationMinutes: 20, path: [[9, 50], [9, 40], [20, 40]], partnerId: FLINT });
+    const [published] = script([performed]).actions;
     expect(script([performed]).actions).toEqual([
-      { id: performed.id, citizenId: EMBER, verb: 'talk', placeId: 'square', spotId: 'stand-2', startMinute: 12, walkMinutes: 1.5, durationMinutes: 20, path: [[9, 50], [9, 40], [20, 40]], partnerId: FLINT, teleport: false, caption: script([performed]).actions[0]?.caption },
+      { id: performed.id, citizenId: EMBER, verb: 'talk', placeId: 'square', spotId: 'stand-2', startMinute: 12, walkMinutes: 1.5, durationMinutes: 20, path: [[9, 50], [9, 40], [20, 40]], partnerId: FLINT, teleport: false, caption: published?.caption, says: published?.says },
     ]);
+    // Not part of a told scene, so the citizen has small talk to say (D-067).
+    expect(published?.says).toMatch(/\S/);
+  });
+
+  it('gives no small talk to an action that is part of a told scene, and some to one that is not (D-067)', () => {
+    const inScene = action({ citizenId: EMBER, verb: 'talk', sceneKey: sampleHash(0x5c), partnerId: FLINT });
+    const alone = action({ citizenId: FLINT, verb: 'work', sceneKey: null, partnerId: null });
+    const told = scene(sampleHash(0x5c), sampleHash(0x5d));
+    const { actions } = script([inScene, alone, told]);
+    expect(actions.map((published) => published.says === undefined)).toEqual([true, false]);
+    // An action whose scene was not told speaks all the same.
+    expect(script([inScene]).actions[0]?.says).toMatch(/\S/);
   });
 
   it('marks a walk that begins anywhere but where the citizen was last seen (10.6)', () => {

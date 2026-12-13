@@ -612,6 +612,21 @@ export const TemplatesRulesSchema = z.strictObject({
   lines: total(VERBS, total(TEMPLATE_MOODS, z.array(templateText(160)).min(3))),
   /** Captions for actions that are not narrated. */
   captions: total(VERBS, z.array(templateText(160)).min(1)),
+  /**
+   * Small talk (D-067): one line a citizen says during an action that is not part of a told scene.
+   * By verb; in rain, snow or fog, outdoors or under a roof; to a rival or a friend; and gossip
+   * about good or bad news they have heard.
+   */
+  chatter: z.strictObject({
+    verbs: total(VERBS, z.array(templateText(160)).min(3)),
+    weather: z.strictObject({
+      rain: z.strictObject({ outdoors: z.array(templateText(160)).min(3), indoors: z.array(templateText(160)).min(3) }),
+      snow: z.strictObject({ outdoors: z.array(templateText(160)).min(3), indoors: z.array(templateText(160)).min(3) }),
+      fog: z.strictObject({ outdoors: z.array(templateText(160)).min(3), indoors: z.array(templateText(160)).min(3) }),
+    }),
+    partners: z.strictObject({ rival: z.array(templateText(160)).min(3), friend: z.array(templateText(160)).min(3) }),
+    gossip: z.strictObject({ good: z.array(templateText(160)).min(3), bad: z.array(templateText(160)).min(3) }),
+  }),
   /** The cause of a scene in one neutral sentence, by signal kind (8.4). */
   causes: total(SIGNAL_KINDS, templateText(240)),
   /** Ticker text by event type. */

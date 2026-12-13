@@ -454,13 +454,24 @@ class Village {
     return onScreen(point, screen) ? point : null;
   }
 
-  /** Offers the scenes whose moment has come, and puts their bubbles on the page. */
-  #speak(realMs: number, view: PlayerView, scene: HourScene, frame: Frame): void {
-    if (!view.outOfScript && scene.loaded.hourId === view.hourId) {
-      for (const told of scene.loaded.hour.scenes) {
-        if (told.atMinute <= view.minute && view.minute - told.atMinute < SCENE_WINDOW_MINUTES) this.#bubbles.offer(told);
-      }
+  /** Offers the scenes, and the small talk (D-067), whose moment has come. */
+  #offerSpeech(view: PlayerView, scene: HourScene, frame: Frame): void {
+    if (view.outOfScript || scene.loaded.hourId !== view.hourId) return;
+    const due = (minute: number): boolean => minute <= view.minute && view.minute - minute < SCENE_WINDOW_MINUTES;
+    for (const told of scene.loaded.hour.scenes) {
+      if (due(told.atMinute)) this.#bubbles.offer(told);
     }
+    // A citizen's small talk comes when they reach the spot of their action, and only while they are in
+    // sight: lines nobody could see would fill the queue and push out the lines of those on screen.
+    for (const action of scene.loaded.hour.actions) {
+      if (action.says === undefined || !due(action.startMinute + Math.ceil(action.walkMinutes))) continue;
+      if (this.#onCanvas(frame, action.citizenId) !== null) this.#bubbles.say({ id: `say:${action.id}`, speakerId: action.citizenId, text: action.says });
+    }
+  }
+
+  /** Offers what is due to be said, and puts its bubbles on the page. */
+  #speak(realMs: number, view: PlayerView, scene: HourScene, frame: Frame): void {
+    this.#offerSpeech(view, scene, frame);
     const bubbles = this.#bubbles.update({ realMs, screen: this.#stage.screen, anchorOf: (citizenId) => this.#onCanvas(frame, citizenId), measure: (text) => bubbleSize(text, '') });
     this.#showBubbles(bubbles, scene);
   }
@@ -474,7 +485,8 @@ class Village {
       let element = this.#bubbleElements.get(key);
       if (element === undefined) {
         // The model's words go in as text, never as markup (S7.31).
-        element = el('div', { class: 'bubble', attrs: { 'data-scene': bubble.sceneId } }, [el('div', { class: 'speaker', text: scene.nameOf(bubble.speakerId) }), el('div', { class: 'line', text: bubble.text })]);
+        const chatter = bubble.kind === 'chatter';
+        element = el('div', { class: chatter ? 'bubble chatter' : 'bubble', attrs: chatter ? { 'data-say': bubble.sceneId } : { 'data-scene': bubble.sceneId } }, [el('div', { class: 'speaker', text: scene.nameOf(bubble.speakerId) }), el('div', { class: 'line', text: bubble.text })]);
         this.#bubbleElements.set(key, element);
         layer.appendChild(element);
       }

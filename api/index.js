@@ -7295,6 +7295,31 @@ const templateText = (maxChars) => string$1().min(1).max(maxChars).refine((text)
 const TemplatesRulesSchema = strictObject({
 	lines: total(VERBS, total(TEMPLATE_MOODS, array$1(templateText(160)).min(3))),
 	captions: total(VERBS, array$1(templateText(160)).min(1)),
+	chatter: strictObject({
+		verbs: total(VERBS, array$1(templateText(160)).min(3)),
+		weather: strictObject({
+			rain: strictObject({
+				outdoors: array$1(templateText(160)).min(3),
+				indoors: array$1(templateText(160)).min(3)
+			}),
+			snow: strictObject({
+				outdoors: array$1(templateText(160)).min(3),
+				indoors: array$1(templateText(160)).min(3)
+			}),
+			fog: strictObject({
+				outdoors: array$1(templateText(160)).min(3),
+				indoors: array$1(templateText(160)).min(3)
+			})
+		}),
+		partners: strictObject({
+			rival: array$1(templateText(160)).min(3),
+			friend: array$1(templateText(160)).min(3)
+		}),
+		gossip: strictObject({
+			good: array$1(templateText(160)).min(3),
+			bad: array$1(templateText(160)).min(3)
+		})
+	}),
 	causes: total(SIGNAL_KINDS, templateText(240)),
 	ticker: total([
 		"citizen.arrived",
@@ -7544,7 +7569,8 @@ const PublishedActionSchema = strictObject({
 	path: array$1(TileSchema),
 	partnerId: CitizenIdSchema.nullable(),
 	teleport: boolean$1(),
-	caption: text$1(200)
+	caption: text$1(200),
+	says: text$1(BOUNDS.lineChars).optional()
 });
 const PublishedTickerItemSchema = strictObject({
 	id: HashSchema,
