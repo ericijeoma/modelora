@@ -1199,9 +1199,18 @@ for two weeks.
 - **Rejected:** titles only (counted the same within a story or two, and misses stories that link
   to the model's page); a fixed list of names to search for (would stop the village following the
   catalog by itself).
-- **Fixtures.** The thirty-day scenario's counts were moved from line words to its models' names
-  one for one, so its cast is unchanged; `scenarios/demo/story-counts.json` was taken again with
-  `node scripts/write-demo-counts.ts`, which now counts the same way.
+- **Fixtures keep their villages.** The thirty-day scenario's counts and the demo's counts of
+  2026-12-11 (`scenarios/demo/story-counts.json`) were moved from line words to the new keys one for
+  one: every model of a line carries its line's count, so each line ranks as before. The demo is a
+  frozen test village; its tests and its reference pictures are built from exactly that village.
+  Taking its counts again (a first attempt) changed its founders and failed CI's page tests and
+  reference pictures. Re-keyed, the demo database is byte for byte the one built before: all 4,763
+  events and every published table. `node scripts/write-demo-counts.ts` now counts the new way;
+  running it changes the demo village, its page tests and its reference pictures together.
+- **The demo database is named after its inputs** (`tests/setup/demo-db.ts`): a hash of the saved
+  catalog, the story counts, the rules and the configuration. Before, it was named only by a
+  version raised by hand, so a machine that had built it once kept reading the old village after
+  its inputs changed, which hid the failure above from the local run.
 
 ## Proposed changes
 
