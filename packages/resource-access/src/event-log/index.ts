@@ -52,6 +52,10 @@ import {
 const FOUNDING_HOUR = 'founding.hour';
 const FOUNDING_SEED = 'founding.seed';
 const PAUSED = 'paused';
+/** The kv keys under which the trigger of migration 0002 counts the events of each month (D-069). */
+const LOG_ROWS = 'log.rows.';
+/** The first key after every `log.rows.` key: '/' follows '.'. */
+const LOG_ROWS_END = 'log.rows/';
 
 const EVENT_COLUMNS = 'seq, id, hour_id, at, type, schema_version, rules_version, causes, payload';
 
@@ -238,8 +242,8 @@ export class SqlEventLog implements EventLogAccess {
 
   /**
    * The rows of the log, and the rows written in a month. Every part is a small read that does not
-   * grow with the log (D-069): the events are counted by month in `event_counts`, kept by a trigger,
-   * and the other tables are read through a range of an index on their timestamp.
+   * grow with the log (D-069): the events are counted by month in `kv` under `log.rows.YYYY-MM`,
+   * kept by a trigger, and the other tables are read through a range of an index on their timestamp.
    */
   async counts(month: string): Promise<{ eventRows: number; rowsWrittenThisMonth: number }> {
     const checked = validated('a month', MonthSchema, month);
@@ -250,12 +254,12 @@ export class SqlEventLog implements EventLogAccess {
     return withDatabase('counting rows', async () => {
       const result = await this.#database.execute({
         sql: `SELECT
-                (SELECT COALESCE(SUM(rows), 0) FROM ${this.#t.eventCounts}) AS event_rows,
-                (SELECT COALESCE(SUM(rows), 0) FROM ${this.#t.eventCounts} WHERE month = ?)
+                (SELECT COALESCE(SUM(CAST(value AS INTEGER)), 0) FROM ${this.#t.kv} WHERE key >= '${LOG_ROWS}' AND key < '${LOG_ROWS_END}') AS event_rows,
+                (SELECT COALESCE(SUM(CAST(value AS INTEGER)), 0) FROM ${this.#t.kv} WHERE key = ?)
                 + (SELECT COUNT(*) FROM ${this.#t.ticks} WHERE started_at >= ? AND started_at < ?)
                 + (SELECT COUNT(*) FROM ${this.#t.checkpoints} WHERE created_at >= ? AND created_at < ?)
                 + (SELECT COUNT(*) FROM ${this.#t.runs} WHERE started_at >= ? AND started_at < ?) AS written`,
-        args: [checked, from, until, from, until, from, until],
+        args: [`${LOG_ROWS}${checked}`, from, until, from, until, from, until],
       });
       const [row] = result.rows;
       if (row === undefined) throw new InvariantError('a count query returned no row');

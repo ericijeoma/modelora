@@ -24,7 +24,7 @@ body {
   background: var(--parchment);
   color: var(--ink);
   font-family: var(--font-body);
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 400;
   line-height: 1.45;
 }
@@ -38,16 +38,16 @@ h3 {
 }
 
 h1 {
-  font-size: 28px;
+  font-size: 1.75rem;
   line-height: 1.1;
 }
 
 h2 {
-  font-size: 20px;
+  font-size: 1.25rem;
 }
 
 h3 {
-  font-size: 16px;
+  font-size: 1rem;
 }
 
 p {
@@ -100,7 +100,7 @@ button {
   background: var(--parchment);
   color: var(--ink);
   font: inherit;
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 600;
   cursor: pointer;
 }
@@ -130,7 +130,7 @@ button[aria-pressed='true'] {
 }
 
 #disclaimer {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--inkSoft);
 }
 
@@ -146,7 +146,7 @@ button[aria-pressed='true'] {
   background: none;
   color: inherit;
   font-family: var(--font-display);
-  font-size: 20px;
+  font-size: 1.25rem;
   font-weight: 600;
   line-height: inherit;
   cursor: help;
@@ -161,7 +161,7 @@ button[aria-pressed='true'] {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--parchment);
-  font-size: 14px;
+  font-size: 0.875rem;
   white-space: nowrap;
 }
 
@@ -169,7 +169,7 @@ button[aria-pressed='true'] {
   padding: 2px 10px;
   border: 1px solid var(--ink);
   border-radius: var(--radius);
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.06em;
 }
@@ -190,7 +190,7 @@ button[aria-pressed='true'] {
 }
 
 #mood {
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 #banner {
@@ -237,6 +237,8 @@ main {
   overflow: hidden;
 }
 
+/* The speech bubbles and the name tag stay in px: they sit over the canvas, and village.ts sizes
+   them from these pixel sizes (bubbleSize). Other text is in rem, so it grows with the reader's font size. */
 .bubble {
   position: absolute;
   padding: 6px 8px;
@@ -308,7 +310,7 @@ main {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: color-mix(in srgb, var(--parchment) 92%, transparent);
-  font-size: 13px;
+  font-size: 0.8125rem;
   line-height: 1.4;
   animation: hint-in 600ms ease-out both;
 }
@@ -443,7 +445,7 @@ main {
 .entry {
   padding: 6px 0;
   border-bottom: 1px solid var(--border);
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 .entry-pick {
@@ -464,7 +466,7 @@ main {
 
 .entry-time {
   color: var(--inkSoft);
-  font-size: 12px;
+  font-size: 0.75rem;
   line-height: 1.7;
 }
 
@@ -472,7 +474,7 @@ main {
   margin: 2px 0 0 48px;
   padding: 0;
   list-style: none;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 .speaker {
@@ -485,7 +487,7 @@ main {
   gap: 2px 8px;
   padding: 6px 0;
   border-bottom: 1px solid var(--border);
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 .storyline-type {
@@ -499,7 +501,7 @@ main {
 
 .storyline-who {
   color: var(--inkSoft);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 .storyline-person {
@@ -604,12 +606,12 @@ dialog > header {
 
 .card dt {
   color: var(--inkSoft);
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 .card dd {
   margin: 0;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 .card dd ul,
@@ -636,7 +638,7 @@ dialog > header {
 
 .episode p {
   margin: 4px 0;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 .cliffhanger {
@@ -661,7 +663,7 @@ dialog > header {
   align-items: center;
   gap: 10px;
   margin: 10px 0;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 .slider input {
@@ -714,7 +716,7 @@ dialog > header {
 
 .tile-state {
   float: right;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.06em;
 }
@@ -723,7 +725,7 @@ dialog > header {
   margin: 8px 0 0;
   padding: 0;
   list-style: none;
-  font-size: 14px;
+  font-size: 0.875rem;
   overflow-wrap: anywhere;
 }
 
@@ -754,11 +756,11 @@ dialog > header {
   }
 
   #clock {
-    font-size: 16px;
+    font-size: 1rem;
   }
 
   h1 {
-    font-size: 20px;
+    font-size: 1.25rem;
   }
 }
 

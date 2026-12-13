@@ -103,6 +103,7 @@ describe('SqlEventLog reads that do not grow with the log (D-069)', () => {
     const { plan, prefix } = await plansOf((log) => log.counts('2026-12'));
     expect(plan).not.toMatch(new RegExp(`SCAN ${prefix}(events|ticks|runs)\\b`));
     expect(plan).not.toContain(`${prefix}events `);
+    expect(plan).toContain(`SEARCH ${prefix}kv USING INDEX`);
     expect(plan).toContain(`SEARCH ${prefix}ticks USING COVERING INDEX ${prefix}ticks_by_start`);
     expect(plan).toContain(`SEARCH ${prefix}runs USING COVERING INDEX ${prefix}runs_by_start_id`);
   });

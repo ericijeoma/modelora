@@ -19,10 +19,9 @@ import {
 } from './index.ts';
 import type { Database } from './index.ts';
 
-/** The tables of MODELORA.md 9.3, typed out from the specification, and `event_counts` of D-069. */
+/** The tables of MODELORA.md 9.3, typed out from the specification, plus the migration record. */
 const TABLES_OF_SECTION_9_3 = [
   'events',
-  'event_counts',
   'ticks',
   'checkpoints',
   'feed_items',
@@ -246,7 +245,7 @@ describe('the events table is append-only (S2.18)', () => {
   });
 });
 
-describe('event_counts, kept by the database (D-069)', () => {
+describe('the events counted by month in kv, kept by the database (D-069)', () => {
   async function insertAt(database: Database, id: string, at: string, onConflict = ''): Promise<void> {
     await database.execute({
       sql: `INSERT INTO events (id, hour_id, at, type, schema_version, rules_version, causes, payload)
@@ -256,8 +255,8 @@ describe('event_counts, kept by the database (D-069)', () => {
   }
 
   async function countsByMonth(database: Database): Promise<Record<string, number>> {
-    const result = await database.execute('SELECT month, rows FROM event_counts ORDER BY month');
-    return Object.fromEntries(result.rows.map((row) => [textColumn(row, 'month'), integerColumn(row, 'rows')]));
+    const result = await database.execute("SELECT key, value FROM kv WHERE key LIKE 'log.rows.%' ORDER BY key");
+    return Object.fromEntries(result.rows.map((row) => [textColumn(row, 'key').slice('log.rows.'.length), Number(textColumn(row, 'value'))]));
   }
 
   async function storedEvents(database: Database): Promise<unknown> {

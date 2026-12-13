@@ -1301,24 +1301,26 @@ scene comes a few times an hour; between them the village was silent.
   - an index `ticks_by_start` on `ticks (started_at)`;
   - `runs_by_start_id` on `runs (started_at, id)`, replacing `runs_by_start`, which could not
     give the second key of the order;
-  - a table `event_counts` (one row per month of `at`), filled from the events already stored
-    and kept by the trigger `events_count_insert` in the same statement as every insert, so it
-    is exact; a skipped or rolled-back insert counts nothing.
+  - a count of the events of each month of `at`, kept in `kv` under `log.rows.YYYY-MM`, filled
+    from the events already stored and kept by the trigger `events_count_insert` in the same
+    statement as every insert, so it is exact; a skipped or rolled-back insert counts nothing.
 
-  `counts()` reads `event_counts`, and the month's ticks, checkpoints and runs through
+  `counts()` reads those `kv` rows, and the month's ticks, checkpoints and runs through
   `>= 'YYYY-MM-' AND < 'YYYY-MM.'`. For ISO timestamps that range is the same set as
   `LIKE 'YYYY-MM-%'`, and unlike LIKE it can use an index. The counts' meaning is unchanged.
-  This adds `event_counts` to the tables of 9.3. Its trigger is named `<table>_count_...`, and the
-  prefixer of the contract suites knows that form.
+  The tables stay exactly those of 9.3: a first draft added a table `event_counts`, and gate check
+  S2.17 failed on it in CI (run 49146422902), rightly, so the count moved into `kv`. The trigger is
+  named `<table>_count_...`, and the prefixer of the contract suites knows that form.
 - **Rejected.** `MAX(seq)` as the row count: an insert skipped by `ON CONFLICT DO NOTHING` uses up
   a number, measured as seq 1 then 4, so it would overcount. Counting once a day and carrying the
   figure: it is stale and needs state of its own. An index on `events.at`: a month of events is
   still read in full on every run.
 - **Rollout.** The job refuses a database whose schema version is not its own. So production is
   migrated (`pnpm job migrate`) after CI passes on the push, and before the next hourly run.
-- **Rollback.** A migration `0003` that drops `events_count_insert`, `event_counts`,
-  `ticks_by_completed`, `ticks_by_start` and `runs_by_start_id` and recreates `runs_by_start`,
-  together with reverting the code change. No stored data depends on any of them.
+- **Rollback.** A migration `0003` that drops `events_count_insert`, `ticks_by_completed`,
+  `ticks_by_start` and `runs_by_start_id`, deletes the `log.rows.` keys of `kv`, and recreates
+  `runs_by_start`, together with reverting the code change. No other stored data depends on any
+  of them.
 
 ## Proposed changes
 

@@ -275,10 +275,9 @@ export function jsonColumn<S extends z.ZodType>(row: Row, column: string, schema
 
 // ---- Table names ----------------------------------------------------------------------------
 
-/** Every table of MODELORA.md 9.3, and `event_counts` (D-069), by the name the code uses for it. */
+/** Every table of MODELORA.md 9.3, by the name the code uses for it. */
 const TABLE_KEYS = {
   events: 'events',
-  eventCounts: 'event_counts',
   ticks: 'ticks',
   checkpoints: 'checkpoints',
   feedItems: 'feed_items',
@@ -300,7 +299,7 @@ const TABLE_KEYS = {
 
 export type Tables = Readonly<Record<keyof typeof TABLE_KEYS, string>>;
 
-/** The table names of Section 9.3 and D-069, as created by the migrations. */
+/** The table names of Section 9.3, as created by the migrations. */
 export const TABLE_NAMES: readonly string[] = Object.values(TABLE_KEYS);
 
 const TABLE_PREFIX = /^[a-z][a-z0-9_]{0,40}$/;
