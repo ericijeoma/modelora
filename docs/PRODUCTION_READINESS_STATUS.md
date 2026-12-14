@@ -98,7 +98,7 @@ X-03 [B] | PASS | Database down: the job exits 1 naming it, and the viewer says 
 X-04 [M] | PASS | One schema package, `@modelora/contracts/published`, is imported by the job and the viewer; it is not generated, so it cannot drift | c3774a7+
 X-05 [M] | PASS | `runId` across a run (S-34). Viewer requests carry Vercel's `x-vercel-id` | c3774a7+
 O-01 [B] | PASS | Vercel deploys `main` automatically; the job runs `main` from the workflow; no manual server | c3774a7+
-O-02 [B] | PASS | `post-deploy.yml` (new) runs `check:live smoke` and `headers` against the production address after every successful production deployment; a failure fails the run and emails the owner | c3774a7+
+O-02 [B] | PASS | post-deploy.yml runs check:live smoke and headers once CI passes on main (deployment_status never fired: Vercel does not report deployments); both passed by hand on 2fc084f, 2026-12-14 07:25 UTC | 2fc084f+
 O-03 [B] | UNKNOWN | Rollback written (RUNBOOK 'Rolling back'); a Vercel Instant Rollback drill needs the owner | c3774a7+
 O-04 [B] | PASS | `docs/RUNBOOK.md` and `docs/WHERE_TO_FIX.md`, one entry per alert and failure mode; the owner is the named owner and receiver | c3774a7+
 O-05 [M] | FAIL | No canary; atomic Vercel deployments, post-deploy checks and instant rollback instead | c3774a7+

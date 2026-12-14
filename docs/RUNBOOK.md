@@ -58,7 +58,15 @@ Set it up once:
      `X-GitHub-Api-Version: 2022-11-28`, `Content-Type: application/json`.
    - A good call answers **204** (No Content). Use the job's "Test run" to see it, then check that a
      Tick run appears under Actions.
-3. **When the token expires**, make a new one the same way and paste it into the job.
+3. **The daily and nightly runs, the same way** (D-072). The schedules of `daily.yml` and
+   `nightly.yml` are as unreliable as the hourly one. Make two more jobs at cron-job.org, copies of
+   the hourly one with the same token, headers and body. Set each job's time zone to UTC, or
+   convert the times:
+   - `…/actions/workflows/daily.yml/dispatches`, every day at **03:23 UTC**: the checkpoint, the
+     backup export, and the keep-alive;
+   - `…/actions/workflows/nightly.yml/dispatches`, every day at **02:41 UTC**: the full checks and
+     the live checks.
+4. **When the token expires**, make a new one the same way and paste it into the three jobs.
 
 The token can start a workflow of this repository and read their runs; it cannot read or change
 code, secrets or settings. If it ever leaks, delete it under Fine-grained tokens: the village goes

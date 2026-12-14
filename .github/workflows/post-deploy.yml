@@ -3,13 +3,17 @@
 # page and file carries the headers of vercel.json (the Content-Security-Policy among them). A
 # failure fails this run, so GitHub emails the owner like any failed run.
 #
-# Vercel reports each deployment to GitHub as a deployment status. The check reads the production
-# address, which points at the new deployment once it is ready; a deployment can take a moment to
-# take the address over, so a failed first check is tried once more after a minute.
+# It runs when CI finishes green on main. Vercel deploys every push to main on its own, within a
+# minute or two, and CI takes far longer, so by then the production address serves the new
+# version. (Vercel does not report its deployments to this repository, so a `deployment_status`
+# trigger never fired: found on 2026-12-14.) A failed first check is tried once more after a minute.
 name: Post-deploy check
 
 on:
-  deployment_status:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -25,7 +29,7 @@ env:
 jobs:
   check:
     name: Live site
-    if: github.event_name == 'workflow_dispatch' || (github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production')
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

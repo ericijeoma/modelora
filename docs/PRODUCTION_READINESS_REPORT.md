@@ -204,7 +204,7 @@ Once both pass, the verdict is **READY WITH RISKS**, the risks being the majors 
 | ID | Result | Evidence |
 |---|---|---|
 | O-01 [B] | PASS | Vercel deploys `main` automatically; the job runs `main` from the workflow; no manual server |
-| O-02 [B] | PASS* | `post-deploy.yml` (new) runs `check:live smoke` and `headers` against the production address after every successful production deployment; a failure fails the run and emails the owner |
+| O-02 [B] | PASS* | `post-deploy.yml` runs `check:live smoke` and `headers` against the production address once CI passes on `main` (Vercel has deployed by then); a failure fails the run and emails the owner. First written for `deployment_status`, which never fired because Vercel does not report deployments to the repository; changed 2026-12-14. Both checks passed by hand on the deployed 2fc084f (07:25 UTC) |
 | O-03 [B] | UNKNOWN | See 3 |
 | O-04 [B] | PASS | `docs/RUNBOOK.md` and `docs/WHERE_TO_FIX.md`, one entry per alert and failure mode; the owner is the named owner and receiver |
 | O-05 [M] | FAIL | See 4 |

@@ -1361,6 +1361,22 @@ scene comes a few times an hour; between them the village was silent.
   is written outside `tokens.ts` (S7.2). A test fails if the committed icons drift from what the
   script draws.
 
+### D-072 The outside clock also starts the daily and nightly runs (2026-12-14)
+
+- **Found:**
+  - On the night of 2026-12-13 to 14, GitHub's schedule did not start `nightly.yml` (02:41 UTC)
+    or `daily.yml` (03:23 UTC). Each had run once the day before, hours late: 16:36 and 18:04.
+    Meanwhile the hourly runs started by cron-job.org (D-068) all ran on time.
+  - So there was no first backup at 03:23. S10.1, S10.2 and S10.10 wait on these runs, and the
+    RPO of 24 h (RUNBOOK "Targets") depends on the daily one.
+- **Decision.** Two more cron-job.org jobs, with the same token, call the workflow-dispatch API of
+  `daily.yml` at 03:23 UTC and of `nightly.yml` at 02:41 UTC. Their GitHub schedules stay as a
+  second chance; a second daily run in one day is harmless (the export is rewritten, the
+  checkpoint is idempotent). Set-up: RUNBOOK "The hourly trigger", step 3.
+- **Also found:** `post-deploy.yml` never ran, because Vercel does not report its deployments to
+  the repository (`deployment_status` never fires). It now runs when CI passes on `main`
+  (`workflow_run`). Vercel has deployed by then.
+
 ## Proposed changes
 
 ### P-001 `MODELORA.md` is git-ignored, but S0.7 and S8.1 assume it is in the repository

@@ -160,9 +160,10 @@ describe('nightly.yml (14.2)', () => {
 describe('post-deploy.yml (O-02)', () => {
   const text = workflow('post-deploy.yml');
 
-  it('runs after a successful production deployment, and by hand, never on a pull request', () => {
-    expect(block(text, 'on')).toBe('  deployment_status:\n  workflow_dispatch:\n\n');
-    expect(text).toContain("github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production'");
+  it('runs when CI has passed on main (Vercel has deployed by then), and by hand, never on a pull request', () => {
+    expect(block(text, 'on')).toBe('  workflow_run:\n    workflows: [CI]\n    types: [completed]\n    branches: [main]\n  workflow_dispatch:\n\n');
+    expect(text).toContain("github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'");
+    expect(text).not.toContain('pull_request');
   });
 
   it('checks the live site from outside, with no secret: smoke, then headers and caching', () => {
