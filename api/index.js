@@ -7512,7 +7512,8 @@ const PublishedSceneSchema = strictObject({
 	placeId: PlaceIdSchema,
 	participantIds: array$1(CitizenIdSchema).min(1),
 	lines: array$1(PublishedSceneLineSchema).min(1).max(4),
-	score: number$1()
+	score: number$1(),
+	about: text$1(BOUNDS.summaryChars).optional()
 });
 const PublishedStorylineSchema = strictObject({
 	id: HashSchema,
@@ -7520,7 +7521,12 @@ const PublishedStorylineSchema = strictObject({
 	stage: text$1(40),
 	tension: PercentSchema,
 	subjectIds: array$1(EntityIdSchema).min(1),
-	openedHour: HourIdSchema
+	openedHour: HourIdSchema,
+	stranger: strictObject({
+		id: EntityIdSchema,
+		name: text$1(80)
+	}).optional(),
+	about: text$1(BOUNDS.summaryChars).optional()
 });
 const PublishedEpisodeSchema = strictObject({
 	date: DateIdSchema,
@@ -7581,7 +7587,8 @@ const PublishedTickerItemSchema = strictObject({
 	kind: text$1(40),
 	text: text$1(200),
 	placeId: PlaceIdSchema.nullable(),
-	citizenIds: array$1(CitizenIdSchema)
+	citizenIds: array$1(CitizenIdSchema),
+	about: text$1(BOUNDS.summaryChars).optional()
 });
 const PublishedHintSchema = strictObject({
 	fromMinute: MinuteSchema,

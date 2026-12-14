@@ -43,6 +43,18 @@ describe('Chronicle entries (S7.23, 10.10)', () => {
     expect(ticker).toMatchObject({ kind: 'ticker', title: 'Ember mends the well.', lines: [] });
   });
 
+  it('carries the real news behind a scene or an item, and none where the hour gives none (D-074)', () => {
+    const told = hour('2026-12-22T14');
+    told.scenes = told.scenes.map((scene) => ({ ...scene, about: 'A lab shows a new model.' }));
+    told.ticker = told.ticker.map((item, index) => (index === 0 ? { ...item, about: 'A model learns to read maps.' } : item));
+    const entries = chronicleEntries([told], at('2026-12-22T14:59:00Z'), nameOf);
+    expect(entries.map((entry) => [entry.title, entry.about])).toEqual([
+      ['Rook sells a map.', null],
+      ['Ember and Rook', 'A lab shows a new model.'],
+      ['Ember mends the well.', 'A model learns to read maps.'],
+    ]);
+  });
+
   it('orders entries of the same instant the same way every time', () => {
     const twin = hour('2026-12-22T14');
     twin.ticker = [{ id: 'b'.repeat(16), atMinute: 5, kind: 'x', text: 'B', placeId: null, citizenIds: [] }, { id: 'a'.repeat(16), atMinute: 5, kind: 'x', text: 'A', placeId: null, citizenIds: [] }];
@@ -52,7 +64,7 @@ describe('Chronicle entries (S7.23, 10.10)', () => {
 });
 
 describe('the Chronicle on the page (S7.23, S7.31, 10.12)', () => {
-  const entry = (id: string, minute: number, over: Partial<ChronicleEntry> = {}): ChronicleEntry => ({ id, kind: 'ticker', hourId: '2026-12-22T14', minute, atMs: at('2026-12-22T14:00:00Z') + minute * 60_000, title: `Entry ${id}`, lines: [], placeId: null, citizenIds: [], ...over });
+  const entry = (id: string, minute: number, over: Partial<ChronicleEntry> = {}): ChronicleEntry => ({ id, kind: 'ticker', hourId: '2026-12-22T14', minute, atMs: at('2026-12-22T14:00:00Z') + minute * 60_000, title: `Entry ${id}`, lines: [], about: null, placeId: null, citizenIds: [], ...over });
   const shown = (list: HTMLElement): (string | undefined)[] => [...list.querySelectorAll<HTMLElement>('[data-entry]')].map((item) => item.dataset.entry);
 
   it('says so when nothing has been told', () => {
@@ -73,6 +85,17 @@ describe('the Chronicle on the page (S7.23, S7.31, 10.12)', () => {
     // The button is named by the words on it: the time and the title, as a visitor sees them.
     expect(ticker?.querySelector('button')?.hasAttribute('aria-label')).toBe(false);
     expect(ticker?.querySelector('button')?.title).toBe('Show it in the village');
+  });
+
+  it('says what news an entry follows from, under its title and outside its button (D-074)', () => {
+    const list = el('ol');
+    new ChronicleView(list, () => undefined).render([entry('s', 20, { kind: 'scene', title: 'Ember and Rook', lines: [{ speaker: 'Ember', text: 'Good day.' }], about: 'A lab shows a new model.' }), entry('t', 5)]);
+    const [scene, ticker] = [...list.children];
+    expect(scene?.querySelector('.entry-about')?.textContent).toBe('In the news: A lab shows a new model.');
+    expect(scene?.querySelector('button .entry-about')).toBeNull();
+    // It comes after the title and before the lines.
+    expect([...(scene?.children ?? [])].map((child) => child.className)).toEqual(['entry-pick', 'entry-about', 'entry-lines']);
+    expect(ticker?.querySelector('.entry-about')).toBeNull();
   });
 
   it('adds only what is new at the top, so a screen reader hears each entry once', () => {
@@ -125,8 +148,9 @@ describe('the Chronicle on the page (S7.23, S7.31, 10.12)', () => {
   it('renders a line that is markup as the text it is, and runs nothing', () => {
     const list = el('ol');
     const attack = '<script>alert(1)</script>';
-    new ChronicleView(list, () => undefined).render([entry('s', 20, { kind: 'scene', title: attack, lines: [{ speaker: attack, text: attack }] })]);
+    new ChronicleView(list, () => undefined).render([entry('s', 20, { kind: 'scene', title: attack, lines: [{ speaker: attack, text: attack }], about: attack })]);
     expect(list.querySelector('script')).toBeNull();
+    expect(list.querySelector('.entry-about')?.textContent).toBe(`In the news: ${attack}`);
     expect(list.querySelector('.line')?.textContent).toBe(attack);
     expect(list.querySelector('.entry-title')?.textContent).toBe(attack);
   });

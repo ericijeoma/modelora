@@ -33,6 +33,7 @@ import { compareText, eachInOrder, foldInOrder, hourIdOf, InvariantError, startO
 import { Teller } from '../telling.ts';
 import type { Telling } from '../telling.ts';
 import { loadVillage, managerEvent } from '../village.ts';
+import { newsOf } from './news.ts';
 import { citizenProfile, publishedHour, publishedScene, publishedState, publishedStoryline, seasonOf } from './publish.ts';
 
 export type BroadcastSettings = { villageName: TownConfig['villageName']; monthlyRowWriteAllowance: number };
@@ -129,7 +130,7 @@ function createBroadcastManager(parts: { eventLog: EventLogAccess; published: Pu
       episode = publishedEpisode(closed);
       const dayEvents = await eventLog.readByHourRange(hourOfDate(closed.payload.date, 0), hourOfDate(closed.payload.date, DAY_HOURS - 1));
       const wanted = new Set(closed.payload.highlightSceneIds);
-      ofEpisode = dayEvents.flatMap((event) => (event.type === 'scene.narrated' && wanted.has(event.id) ? [publishedScene(event, dayEvents)] : []));
+      ofEpisode = dayEvents.flatMap((event) => (event.type === 'scene.narrated' && wanted.has(event.id) ? [publishedScene(event, dayEvents, state.news)] : []));
       // What was a highlight of the day now closed makes room for the new day.
       since = [];
     }
@@ -143,7 +144,7 @@ function createBroadcastManager(parts: { eventLog: EventLogAccess; published: Pu
       storylines: Object.values(state.storylines)
         .sort((a, b) => b.tension - a.tension || (a.id < b.id ? -1 : 1))
         .slice(0, RECAP_STORYLINES)
-        .map(publishedStoryline),
+        .map((storyline) => publishedStoryline(storyline, state.rumors)),
       highlights: [...ofEpisode, ...fresh],
     };
     await published.putRecap(recap);
@@ -214,7 +215,7 @@ function createBroadcastManager(parts: { eventLog: EventLogAccess; published: Pu
     const { rev, after, events } = await publishHour(hourId, from.founding, from.state, rules);
     told.tellings.push(...new Teller(rules, from.state).tellAll(events));
     for (const event of events) {
-      if (event.type === 'scene.narrated') told.scenes.push(publishedScene(event, events));
+      if (event.type === 'scene.narrated') told.scenes.push(publishedScene(event, events, newsOf(from.state, after)));
       if (event.type === 'episode.closed') told.episodes.set(event.payload.date, event);
     }
     const date = dateOfHour(hourId);
@@ -298,7 +299,7 @@ function createBroadcastManager(parts: { eventLog: EventLogAccess; published: Pu
       // A scene of this hour that the recap shows is shown there as it now reads.
       const recap = await published.getRecap();
       if (recap?.highlights.some((scene) => scene.hourId === hourId) === true) {
-        const current = new Map(events.flatMap((event) => (event.type === 'scene.narrated' ? [[event.id, publishedScene(event, events)] as const] : [])));
+        const current = new Map(events.flatMap((event) => (event.type === 'scene.narrated' ? [[event.id, publishedScene(event, events, newsOf(state, after))] as const] : [])));
         await published.putRecap({ ...recap, highlights: recap.highlights.map((scene) => current.get(scene.id) ?? scene) });
       }
       return { rev };

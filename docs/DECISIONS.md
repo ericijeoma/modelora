@@ -1423,6 +1423,56 @@ scene comes a few times an hour; between them the village was silent.
 - **Contract change.** `ApiErrorSchema` gains the code `rate_limited`. The seven endpoints of 9.4
   are unchanged.
 
+### D-074 What the village is reacting to: the real news beside the story (2026-12-14)
+
+- **Asked by the owner.** The Storylines panel showed rumors as `Puffinadeterministicdeflaterecompressorf`
+  (no spaces). Also: "the chronicle should add more context to what the models are talking so that
+  one can know what they are reacting to … the Person gets two things, the simulation and also the
+  news about what is happening in the AI real world."
+- **The spacing.** A rumor about someone not in the village is about a stranger whose id the
+  engine makes from the name the news gave them: `stranger.` and the name in lower case, without
+  spaces or punctuation, cut at 40 characters. The published state carried only that id, so the
+  panel made a name from it. The rumor in the state holds the real name; it was never published.
+- **What is published now** (three optional fields, so everything published before stays valid):
+  - `PublishedStoryline.stranger` `{ id, name }` and `PublishedStoryline.about`: for a rumor that
+    is still going round, the stranger it is about and the news behind it.
+  - `PublishedScene.about`: the news the speakers passed each other when they met. The engine
+    picks a pair's topic from what they have to tell each other (7.8) and records every piece told
+    as `gossip.spread` at the scene's place and minute. The publisher reads those events and takes
+    the loudest, then the first by id, as the engine does.
+  - `PublishedTickerItem.about`: the news an item follows from. Each news item records the event
+    that brought it, and everything that follows from that news names that event as a cause.
+  - Each `about` is the interpreter's one-line summary of the news (at most 140 characters),
+    checked before it was stored (6.4: short, no URL, no markup, not copied from the headline). The
+    notice board has published the same summaries since Stage 7. No headline, link or feed id is
+    published.
+- **Nothing new is stored.** No event, payload, rule or prompt changes: all of it is read from the
+  log at publishing time. So the event schema stays at version 1 (9.1 asks for a new version only
+  when a payload changes), replay is untouched, and no model is asked anything more (the budget of
+  D-006 holds).
+- **The narration rule stays.** 8.4 keeps the villagers speaking as villagers. The news is shown
+  beside what they say, as the news, so a visitor sees both the story and what it is about.
+- **The viewer.**
+  - Under a Chronicle entry, outside its button: "In the news: …" in the soft ink.
+  - A rumor in the Storylines panel names its stranger as the news did, with "In the news: …"
+    under it.
+  - Hours published before this have no `about`, and the panel shows nothing extra for them.
+- **Checked on the production log, read-only and in memory.** The three hours to 2026-12-14T20 were
+  published again with this code:
+  - 15 of 16 told scenes got their news. For example, "They say the chief admits the inner
+    workings are still a mystery" is about "Anthropic CEO admits the inner workings of their AI
+    models remain unknown". The one without news was a newcomer arriving.
+  - Every rumor storyline was named, for example "Show HN: Hubris – Local first, unlimited realtime
+    collaboration, paid once".
+- **Rolling out.** The page checks every published body against the contract strictly. A tab
+  opened before the deploy refuses an hour with the new fields until it is reloaded, as with
+  D-067. The push therefore goes out just after an hourly run, so the page is deployed long before
+  the next hour is published with them.
+- **Seen on the way, not changed here.** Many "strangers" are not models at all: the interpreter
+  takes a headline such as a maths paper for the name of an unknown model. That is the
+  interpreter's prompt (6.4). Changing it changes what the village hears, so it waits until after
+  the seven hands-off days.
+
 ## Proposed changes
 
 ### P-001 `MODELORA.md` is git-ignored, but S0.7 and S8.1 assume it is in the repository

@@ -481,6 +481,23 @@ main {
   font-weight: 600;
 }
 
+/* The real news behind an entry or a rumor (D-074): under what the village made of it, quieter. */
+.entry-about {
+  margin: 2px 0 0 48px;
+  color: var(--inkSoft);
+  font-size: 0.75rem;
+}
+
+.storyline-about {
+  grid-column: 1 / -1;
+  color: var(--inkSoft);
+  font-size: 0.75rem;
+}
+
+.news-label {
+  font-weight: 600;
+}
+
 .storyline {
   display: grid;
   grid-template-columns: 1fr auto;

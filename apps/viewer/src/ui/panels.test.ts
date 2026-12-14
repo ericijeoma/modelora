@@ -96,6 +96,20 @@ describe('the Storylines panel (S7.23, 10.10)', () => {
     buttons[0]?.click();
     expect(met).toEqual(['elm.rook.1', 'oak.ember.1']);
   });
+
+  it("names a rumor's stranger as the news did, and says what the news is (D-074)", () => {
+    const list = el('ul');
+    const rumor = storyline('a', 30, { type: 'rumor', stage: 'talk_of_the_town', subjectIds: ['stranger.showhntimetracker'], stranger: { id: 'stranger.showhntimetracker', name: 'Show HN: Time Tracker' }, about: 'A time tracker app built over 3,100 hours is shown.' });
+    renderStorylines(list, [rumor, storyline('b', 20)], people());
+    const [first, second] = [...list.querySelectorAll<HTMLElement>('.storyline')];
+    expect(first?.querySelector('.storyline-who')?.textContent).toBe('Show HN: Time Tracker');
+    expect(first?.querySelector('.storyline-about')?.textContent).toBe('In the news: A time tracker app built over 3,100 hours is shown.');
+    expect(first?.querySelector('.storyline-person')).toBeNull();
+    expect(second?.querySelector('.storyline-about')).toBeNull();
+    // A subject who is not the stranger keeps their own name.
+    renderStorylines(list, [{ ...rumor, subjectIds: ['oak.ember.1'] }], people());
+    expect(list.querySelector('.storyline-who')?.textContent).toBe('Ember');
+  });
 });
 
 describe('the Episodes panel (S7.23, 10.10)', () => {

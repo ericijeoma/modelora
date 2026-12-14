@@ -1006,3 +1006,23 @@ start them from now on (D-072).
 - Each Stage 10 check also passed here at 13:26 UTC (`node scripts/gate.ts 10 --only S10.n`,
   S10.1 to S10.10).
 - Next: Stage 11, from about 13:00 UTC on 2026-12-20, when the seven hands-off days are over.
+
+**What the village is reacting to (D-074), 2026-12-14.**
+- Asked by the owner: rumors in the Storylines panel read like `Puffinadeterministicdeflaterecompressorf`.
+  The owner also wanted the Chronicle to say what real news the models are reacting to.
+- What changed: published scenes, ticker items and rumor storylines carry `about`, the
+  interpreter's checked one-line summary of the news behind them. A rumor's storyline names its
+  stranger. The Chronicle and the Storylines panel show "In the news: …". Nothing new is stored;
+  there are no event, rule or prompt changes.
+- Tests:
+  - `broadcast/publish.test.ts`: 5 new, for the storyline, the scene (loudest, then by id, and
+    nothing told elsewhere) and the ticker item. Each fails when the lookup is broken.
+  - `ui/chronicle.test.ts` (3 new) and `ui/panels.test.ts` (1 new).
+- Checked on the production log, read-only and in memory: the three hours to 2026-12-14T20.
+  15 of 16 told scenes got their news; the other is an arrival. Every rumor storyline is named.
+- Afterwards:
+  - typecheck, lint, arch and knip clean; SonarJS clean on every changed file; no function over
+    15 in complexity;
+  - `pnpm build:api` rebuilt;
+  - `pnpm test` 132 files, 2,170 tests passed; `pnpm test:e2e` 34 passed;
+  - the docs and foundation tests passed (56); the secrets scan found nothing.

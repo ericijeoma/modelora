@@ -1,6 +1,7 @@
 /**
  * The Chronicle (MODELORA.md 10.10): the narrated scenes and ticker items of the current day,
- * newest first. It is a live region, so a screen reader hears each new entry (10.12).
+ * newest first. It is a live region, so a screen reader hears each new entry (10.12). An entry
+ * that follows from real news says what the news is, under what the village made of it (D-074).
  */
 import type { HourId, PublishedHour } from '@modelora/contracts/published';
 
@@ -18,6 +19,8 @@ export type ChronicleEntry = {
   title: string;
   /** The lines of a scene, each with its speaker. */
   lines: { speaker: string; text: string }[];
+  /** The real news behind the entry, in one line, when there is some. */
+  about: string | null;
   placeId: string | null;
   citizenIds: string[];
 };
@@ -39,12 +42,24 @@ export function chronicleEntries(hours: readonly PublishedHour[], untilMs: numbe
         atMs: start + scene.atMinute * 60_000,
         title: [...new Set(scene.lines.map((line) => nameOf(line.speakerId)))].join(' and '),
         lines: scene.lines.map((line) => ({ speaker: nameOf(line.speakerId), text: line.text })),
+        about: scene.about ?? null,
         placeId: scene.placeId,
         citizenIds: [...scene.participantIds],
       });
     }
     for (const item of hour.ticker) {
-      entries.push({ id: `ticker:${item.id}`, kind: 'ticker', hourId: hour.hourId, minute: item.atMinute, atMs: start + item.atMinute * 60_000, title: item.text, lines: [], placeId: item.placeId, citizenIds: [...item.citizenIds] });
+      entries.push({
+        id: `ticker:${item.id}`,
+        kind: 'ticker',
+        hourId: hour.hourId,
+        minute: item.atMinute,
+        atMs: start + item.atMinute * 60_000,
+        title: item.text,
+        lines: [],
+        about: item.about ?? null,
+        placeId: item.placeId,
+        citizenIds: [...item.citizenIds],
+      });
     }
   }
   return entries.filter((entry) => entry.atMs <= untilMs).sort((a, b) => b.atMs - a.atMs || (a.id < b.id ? -1 : 1));
@@ -59,6 +74,7 @@ function entryElement(entry: ChronicleEntry, onPick: (entry: ChronicleEntry) => 
       el('time', { class: 'entry-time', text: townHourMinute(entry.atMs) }),
       el('span', { class: 'entry-title', text: entry.title }),
     ]),
+    entry.about === null ? null : el('p', { class: 'entry-about' }, [el('span', { class: 'news-label', text: 'In the news: ' }), entry.about]),
     entry.lines.length === 0 ? null : el('ul', { class: 'entry-lines' }, entry.lines.map((line) => el('li', {}, [el('span', { class: 'speaker', text: `${line.speaker}: ` }), el('span', { class: 'line', text: line.text })]))),
   ]);
 }

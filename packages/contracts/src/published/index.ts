@@ -105,6 +105,8 @@ export const PublishedSceneSchema = z.strictObject({
   participantIds: z.array(CitizenIdSchema).min(1),
   lines: z.array(PublishedSceneLineSchema).min(1).max(4),
   score: z.number(),
+  /** The real news the speakers were passing on, as its one-line summary (D-074). Scenes about no news, and those published before, have none. */
+  about: text(BOUNDS.summaryChars).optional(),
 });
 export type PublishedScene = z.infer<typeof PublishedSceneSchema>;
 
@@ -115,6 +117,10 @@ export const PublishedStorylineSchema = z.strictObject({
   tension: PercentSchema,
   subjectIds: z.array(EntityIdSchema).min(1),
   openedHour: HourIdSchema,
+  /** For a rumor about someone not in the village: which subject they are, and the name the news gave them (D-074). */
+  stranger: z.strictObject({ id: EntityIdSchema, name: text(80) }).optional(),
+  /** For a rumor: the real news behind it, as its one-line summary (D-074). */
+  about: text(BOUNDS.summaryChars).optional(),
 });
 export type PublishedStoryline = z.infer<typeof PublishedStorylineSchema>;
 
@@ -191,6 +197,8 @@ export const PublishedTickerItemSchema = z.strictObject({
   text: text(200),
   placeId: PlaceIdSchema.nullable(),
   citizenIds: z.array(CitizenIdSchema),
+  /** The real news the item follows from, as its one-line summary (D-074). Items that follow from no news have none. */
+  about: text(BOUNDS.summaryChars).optional(),
 });
 export type PublishedTickerItem = z.infer<typeof PublishedTickerItemSchema>;
 

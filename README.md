@@ -45,7 +45,8 @@ An isometric village, drawn live in the browser:
   friends and rivals.
 - **Conversations.** Several times an hour two citizens meet, and a language model writes what
   they say. Their lines appear as speech bubbles over their heads and in the **Chronicle** beside
-  the village.
+  the village. The villagers talk as villagers. Under each entry, "In the news: …" says what real
+  news they are reacting to, so you follow both the story and the AI news behind it.
 - **Small talk.** Between the written scenes, citizens greet friends, needle rivals, gossip about
   the news and grumble about the weather. These lines come from templates and cost nothing.
 - **The news, as weather for the soul.** A model praised in the news walks taller. A rumour

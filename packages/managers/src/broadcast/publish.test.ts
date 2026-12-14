@@ -44,6 +44,20 @@ function redaction(targetEventId: string, lineIndex: number | null, replacement:
   return { id: sampleHash(0x3000 + stored), seq: stored, hourId: SAMPLE_HOUR, at: `${SAMPLE_HOUR}:59Z`, type: 'moderation.redacted', schemaVersion: 1, rulesVersion: rules.version, causes: [targetEventId], payload: { targetEventId, lineIndex, reason: 'owner request', replacement } };
 }
 
+function gossip(signalId: string, fromId: string | null, toIds: string[], given: { minute?: number; placeId?: string; hourId?: string } = {}): Extract<StoredEvent, { type: 'gossip.spread' }> {
+  stored += 1;
+  const hourId = given.hourId ?? SAMPLE_HOUR;
+  const at = `${hourId}:${String(given.minute ?? 10).padStart(2, '0')}Z`;
+  return { id: sampleHash(0x4000 + stored), seq: stored, hourId, at, type: 'gossip.spread', schemaVersion: 1, rulesVersion: rules.version, causes: [sampleHash(0x02)], payload: { signalId, fromId, toIds, placeId: given.placeId ?? 'square' } };
+}
+
+/** A piece of news the village holds, brought by the event `eventId`. */
+function newsItem(signalId: string, loudness: number, summary: string, eventId = sampleHash(0x5000 + loudness)): VillageState['news'][string] {
+  return { signalId, eventId, kind: 'update', subjectId: 'oakhouse.ember.2', houseId: 'oakhouse', valence: 0, loudness, heard: loudness, summary, applyAt: SAMPLE_HOUR };
+}
+
+const newsBy = (...items: VillageState['news'][string][]): VillageState['news'] => Object.fromEntries(items.map((item) => [item.signalId, item]));
+
 describe('the season of an hour', () => {
   it('refuses a calendar in which a month belongs to no season', () => {
     const broken = rulesWith((edited) => {
@@ -131,7 +145,21 @@ describe('the village as an hour begins: states/{hourId}', () => {
     expect(published.places.map((place) => place.id)).toEqual(['gate', 'oakhouse-hall', 'tavern']);
     expect(published.storylines.map((storyline) => storyline.id)).toEqual([sampleHash(0x51), sampleHash(0x55), sampleHash(0x59)]);
     expect(published.storylines[0]).toEqual({ id: sampleHash(0x51), type: 'rivalry', stage: 'spark', tension: 55, subjectIds: ['oakhouse.ember.2', 'oakhouse.flint.1'], openedHour: SAMPLE_HOUR });
-    expect(publishedStoryline(sampleStoryline())).toEqual({ id: sampleHash(0x51), type: 'newcomer', stage: 'arrival', tension: 40, subjectIds: ['oakhouse.ember.2'], openedHour: SAMPLE_HOUR });
+    expect(publishedStoryline(sampleStoryline(), {})).toEqual({ id: sampleHash(0x51), type: 'newcomer', stage: 'arrival', tension: 40, subjectIds: ['oakhouse.ember.2'], openedHour: SAMPLE_HOUR });
+  });
+
+  it("names the stranger a rumor is about and says what news is behind it, while the rumor goes round (D-074)", () => {
+    const rumor: VillageState['rumors'][string] = { id: sampleHash(0x61), signalId: sampleHash(0x62), stranger: { id: 'stranger.showhnwren', name: 'Show HN: Wren', houseId: null }, summary: 'A small tool called Wren is shown to the town.', startedHour: SAMPLE_HOUR, fadesAt: '2027-01-05T14' };
+    const story = sampleStoryline({ id: sampleHash(0x52), type: 'rumor', stage: 'whispers', subjectIds: ['stranger.showhnwren'], anchorId: rumor.id });
+    const plain = { id: sampleHash(0x52), type: 'rumor', stage: 'whispers', tension: 40, subjectIds: ['stranger.showhnwren'], openedHour: SAMPLE_HOUR };
+    expect(publishedStoryline(story, { [rumor.id]: rumor })).toEqual({ ...plain, stranger: { id: 'stranger.showhnwren', name: 'Show HN: Wren' }, about: 'A small tool called Wren is shown to the town.' });
+    // A rumor that names nobody still says what it is about.
+    expect(publishedStoryline(story, { [rumor.id]: { ...rumor, stranger: null } })).toEqual({ ...plain, about: 'A small tool called Wren is shown to the town.' });
+    // Once the rumor has faded, nothing is said of it.
+    expect(publishedStoryline(story, {})).toEqual(plain);
+    // Only a rumor's storyline speaks for its anchor.
+    expect(publishedStoryline({ ...story, type: 'decline' }, { [rumor.id]: rumor })).toEqual({ ...plain, type: 'decline' });
+    expect(publish(sampleState({ storylines: keyed(story), rumors: { [rumor.id]: rumor } })).storylines).toEqual([{ ...plain, stranger: { id: 'stranger.showhnwren', name: 'Show HN: Wren' }, about: 'A small tool called Wren is shown to the town.' }]);
   });
 
   it('gives the geometry of a place on a plot, which only the engine knows, and none for the fixed places of the map', () => {
@@ -176,7 +204,7 @@ describe('a narrated scene as published', () => {
   const told = scene(sampleHash(0x81), sampleHash(0x82));
 
   it('carries the scene as it was told', () => {
-    expect(publishedScene(told, [told])).toEqual({
+    expect(publishedScene(told, [told], {})).toEqual({
       id: sampleHash(0x82),
       hourId: SAMPLE_HOUR,
       atMinute: 10,
@@ -188,12 +216,46 @@ describe('a narrated scene as published', () => {
   });
 
   it('replaces one line, or all of them, when the owner redacts (15.4)', () => {
-    expect(publishedScene(told, [told, redaction(told.id, 1, '[removed]')]).lines).toEqual([{ speakerId: 'oakhouse.ember.2', text: 'A fine day.' }, { speakerId: 'oakhouse.flint.1', text: '[removed]' }]);
-    expect(publishedScene(told, [told, redaction(told.id, null, '[removed]')]).lines).toEqual([{ speakerId: 'oakhouse.ember.2', text: '[removed]' }, { speakerId: 'oakhouse.flint.1', text: '[removed]' }]);
+    expect(publishedScene(told, [told, redaction(told.id, 1, '[removed]')], {}).lines).toEqual([{ speakerId: 'oakhouse.ember.2', text: 'A fine day.' }, { speakerId: 'oakhouse.flint.1', text: '[removed]' }]);
+    expect(publishedScene(told, [told, redaction(told.id, null, '[removed]')], {}).lines).toEqual([{ speakerId: 'oakhouse.ember.2', text: '[removed]' }, { speakerId: 'oakhouse.flint.1', text: '[removed]' }]);
     // A redaction of another scene changes nothing here.
-    expect(publishedScene(told, [told, redaction(sampleHash(0x83), null, '[removed]')]).lines.map((line) => line.text)).toEqual(['A fine day.', 'It is.']);
+    expect(publishedScene(told, [told, redaction(sampleHash(0x83), null, '[removed]')], {}).lines.map((line) => line.text)).toEqual(['A fine day.', 'It is.']);
     // Redactions add up, the later over the earlier.
-    expect(publishedScene(told, [redaction(told.id, 0, '[first]'), redaction(told.id, 0, '[second]'), redaction(told.id, 1, '[other]')]).lines.map((line) => line.text)).toEqual(['[second]', '[other]']);
+    expect(publishedScene(told, [redaction(told.id, 0, '[first]'), redaction(told.id, 0, '[second]'), redaction(told.id, 1, '[other]')], {}).lines.map((line) => line.text)).toEqual(['[second]', '[other]']);
+  });
+
+  describe('what the scene is about (D-074)', () => {
+    const EMBER = 'oakhouse.ember.2';
+    const FLINT = 'oakhouse.flint.1';
+    const WREN = 'oakhouse.wren.1';
+    const pair = { ...told, payload: { ...told.payload, participantIds: [EMBER, FLINT] } };
+    const [quiet, loud, alsoLoud] = [sampleHash(0x91), sampleHash(0x93), sampleHash(0x92)];
+    const news = newsBy(newsItem(quiet, 2, 'A quiet piece of news.'), newsItem(loud, 6, 'A loud piece of news.'), newsItem(alsoLoud, 6, 'Another loud piece of news.'));
+    const aboutOf = (events: StoredEvent[]): string | undefined => publishedScene(pair, [pair, ...events], news).about;
+
+    it('is the news one speaker told another where and when they met', () => {
+      expect(aboutOf([gossip(quiet, EMBER, [FLINT])])).toBe('A quiet piece of news.');
+      expect(aboutOf([gossip(quiet, FLINT, [WREN, EMBER])])).toBe('A quiet piece of news.');
+    });
+
+    it('is the loudest of what they told each other, then the first by id', () => {
+      expect(aboutOf([gossip(quiet, EMBER, [FLINT]), gossip(loud, FLINT, [EMBER])])).toBe('A loud piece of news.');
+      expect(aboutOf([gossip(loud, EMBER, [FLINT]), gossip(alsoLoud, FLINT, [EMBER])])).toBe('Another loud piece of news.');
+    });
+
+    it('is nothing they did not tell each other there and then, nor news the village no longer holds', () => {
+      const elsewhere = [
+        gossip(loud, EMBER, [FLINT], { minute: 11 }),
+        gossip(loud, EMBER, [FLINT], { placeId: 'market' }),
+        gossip(loud, EMBER, [FLINT], { hourId: '2026-12-22T15' }),
+        gossip(loud, WREN, [FLINT]),
+        gossip(loud, EMBER, [WREN]),
+        gossip(loud, null, [FLINT]),
+        gossip(sampleHash(0x99), EMBER, [FLINT]),
+      ];
+      expect(aboutOf(elsewhere)).toBeUndefined();
+      expect(publishedScene(pair, [pair, ...elsewhere], news)).not.toHaveProperty('about');
+    });
   });
 });
 
@@ -332,6 +394,26 @@ describe('the script of an hour: hours/{hourId}', () => {
     const arrived: StoredEvent = { id: sampleHash(0xb1), seq: stored, hourId: SAMPLE_HOUR, at: `${SAMPLE_HOUR}:07Z`, type: 'citizen.arrived', schemaVersion: 1, rulesVersion: rules.version, causes: [sampleHash(0x02)], payload: { citizen: newcomer, rumorId: null } };
     const hour = script([arrived, action({ citizenId: newcomer.id, verb: 'arrive', path: [[0, 5], [4, 5]] })]);
     expect(hour.ticker).toEqual([{ id: sampleHash(0xb1), atMinute: 7, kind: 'citizen.arrived', text: 'Wren 1 arrived at the gate.', placeId: null, citizenIds: [newcomer.id] }]);
+  });
+
+  it('says what news a ticker item follows from, and what news a told scene is about (D-074)', () => {
+    const fresh = newsItem(sampleHash(0x95), 5, 'A tool for the town is shown.', sampleHash(0xc0));
+    const after = sampleState({ news: { ...before.news, [fresh.signalId]: fresh } });
+    const rumor = { id: sampleHash(0xc2), signalId: fresh.signalId, stranger: null, summary: fresh.summary, startedHour: SAMPLE_HOUR, fadesAt: '2027-01-05T14' };
+    stored += 1;
+    const started: StoredEvent = { id: sampleHash(0xc1), seq: stored, hourId: SAMPLE_HOUR, at: `${SAMPLE_HOUR}:03Z`, type: 'rumor.started', schemaVersion: 1, rulesVersion: rules.version, causes: [sampleHash(0x02), fresh.eventId], payload: { rumor, placeId: 'square' } };
+    stored += 1;
+    const faded: StoredEvent = { id: sampleHash(0xc3), seq: stored, hourId: SAMPLE_HOUR, at: `${SAMPLE_HOUR}:04Z`, type: 'rumor.faded', schemaVersion: 1, rulesVersion: rules.version, causes: [sampleHash(0x02)], payload: { rumorId: sampleHash(0x61) } };
+    const base = scene(sampleHash(0xc4), sampleHash(0xc5));
+    const told = { ...base, payload: { ...base.payload, participantIds: [EMBER, FLINT] } };
+    // The news held as the hour began counts too: the sample village has heard Ember praised (signal 0x71).
+    const hour = script([started, faded, gossip(sampleHash(0x71), EMBER, [FLINT]), told], { after });
+    expect(hour.ticker.map((item) => [item.kind, item.about])).toEqual([
+      ['rumor.started', 'A tool for the town is shown.'],
+      ['rumor.faded', undefined],
+    ]);
+    expect(hour.ticker[1]).not.toHaveProperty('about');
+    expect(hour.scenes[0]?.about).toBe('Ember 2 is being praised for careful, patient work.');
   });
 });
 

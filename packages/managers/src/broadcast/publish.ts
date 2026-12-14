@@ -3,7 +3,8 @@
  * pure: the Broadcast manager reads the log and writes the result.
  *
  * Nothing published holds a headline, a feed URL or a feed item id: only what the rules wrote, what
- * the narrator wrote and the filter passed, and numbers.
+ * the narrator wrote and the filter passed, the interpreter's checked one-line summaries of the news
+ * (the notice board's, and since D-074 what a scene, an item or a rumor is about), and numbers.
  */
 import { DAY_PHASES, SEASONS, dateOfHour, dayNumber, daysBetween, hourOfDay, monthOf } from '@modelora/contracts';
 import type { Citizen, Founding, HourId, Place, Rules, SimulatingEngine, StoredEvent, VillageState } from '@modelora/contracts';
@@ -24,6 +25,7 @@ import { compareText, hashValue, InvariantError } from '@modelora/utilities';
 
 import { Teller, fillSlots } from '../telling.ts';
 import { chatterOf, outdoorPlaces } from './chatter.ts';
+import { causedBy, newsOf, sceneNews } from './news.ts';
 import type { Telling } from '../telling.ts';
 
 const FESTIVE = new Set(['festival', 'founders_festival', 'feast']);
@@ -56,8 +58,20 @@ function shownEmotion(citizen: Citizen): Pick<PublishedCitizenSummary, 'dominant
   return { dominantEmotion: dominant, emotionStrength: dominant === null ? 0 : emotions[dominant] };
 }
 
-export function publishedStoryline(storyline: VillageState['storylines'][string]): PublishedStoryline {
-  return { id: storyline.id, type: storyline.type, stage: storyline.stage, tension: storyline.tension, subjectIds: storyline.subjectIds, openedHour: storyline.openedHour };
+/** A storyline as the viewer shows it. A rumor's carries the name of the stranger it is about and the news behind it (D-074), while the rumor goes round. */
+export function publishedStoryline(storyline: VillageState['storylines'][string], rumors: VillageState['rumors']): PublishedStoryline {
+  const rumor = storyline.type === 'rumor' && storyline.anchorId !== null ? rumors[storyline.anchorId] : undefined;
+  const stranger = rumor?.stranger ?? null;
+  return {
+    id: storyline.id,
+    type: storyline.type,
+    stage: storyline.stage,
+    tension: storyline.tension,
+    subjectIds: storyline.subjectIds,
+    openedHour: storyline.openedHour,
+    ...(stranger === null ? {} : { stranger: { id: stranger.id, name: stranger.name } }),
+    ...(rumor === undefined ? {} : { about: rumor.summary }),
+  };
 }
 
 /** `states/{hourId}`: the village as the hour begins (9.4). `state` is the state after the hour before. */
@@ -93,7 +107,9 @@ export function publishedState(input: { hourId: HourId; state: VillageState; fou
     places: Object.values(state.places)
       .sort(byId)
       .map((place) => ({ id: place.id, type: place.type, state: place.state, houseId: place.houseId, geometry: geometryOf(place) })),
-    storylines: Object.values(state.storylines).sort(byId).map(publishedStoryline),
+    storylines: Object.values(state.storylines)
+      .sort(byId)
+      .map((storyline) => publishedStoryline(storyline, state.rumors)),
     headstones: state.graveyard.map((stone) => ({ citizenId: stone.citizenId, name: stone.name, houseId: stone.houseId, bornHour: stone.bornHour, diedHour: stone.diedHour })),
     notices: [
       ...Object.values(state.rumors)
@@ -117,9 +133,20 @@ function redactedLines(scene: Extract<StoredEvent, { type: 'scene.narrated' }>, 
   return lines;
 }
 
-export function publishedScene(scene: Extract<StoredEvent, { type: 'scene.narrated' }>, events: readonly StoredEvent[]): PublishedScene {
+/** A told scene as published. `news` is the news the village held around its hour, to say what the scene is about (D-074). */
+export function publishedScene(scene: Extract<StoredEvent, { type: 'scene.narrated' }>, events: readonly StoredEvent[], news: VillageState['news']): PublishedScene {
   const { payload } = scene;
-  return { id: scene.id, hourId: scene.hourId, atMinute: payload.atMinute, placeId: payload.placeId, participantIds: payload.participantIds, lines: redactedLines(scene, events), score: payload.score };
+  const about = sceneNews(scene, events, news);
+  return {
+    id: scene.id,
+    hourId: scene.hourId,
+    atMinute: payload.atMinute,
+    placeId: payload.placeId,
+    participantIds: payload.participantIds,
+    lines: redactedLines(scene, events),
+    score: payload.score,
+    ...(about === undefined ? {} : { about }),
+  };
 }
 
 function ambientOf(after: VillageState, rules: Rules, hourId: HourId): PublishedAmbient {
@@ -187,6 +214,9 @@ function addToHint(hints: Map<string, PublishedHint>, sceneKey: string, payload:
 export function publishedHour(input: { hourId: HourId; founding: Founding; before: VillageState; after: VillageState; events: readonly StoredEvent[]; rules: Rules }): PublishedHour {
   const { hourId, before, after, events, rules } = input;
   const names = new Teller(rules, after);
+  const news = newsOf(before, after);
+  const newsBehind = causedBy(news);
+  const byId = new Map(events.map((event) => [event.id, event] as const));
   const where = new Map<string, Point | null>(Object.values(before.citizens).map((citizen) => [citizen.id, citizen.residence === 'town' ? citizen.position : null]));
   const sceneIdOf = new Map<string, string>();
   for (const event of events) if (event.type === 'scene.narrated') sceneIdOf.set(event.payload.sceneKey, event.id);
@@ -214,8 +244,12 @@ export function publishedHour(input: { hourId: HourId; founding: Founding; befor
     rev: 1,
     day: Math.max(1, dayNumber(input.founding.hour, hourId)),
     actions,
-    scenes: events.flatMap((event) => (event.type === 'scene.narrated' ? [publishedScene(event, events)] : [])),
-    ticker: new Teller(rules, before).tellAll(events).map(({ id, atMinute, kind, text, placeId, citizenIds }) => ({ id, atMinute, kind, text, placeId, citizenIds })),
+    scenes: events.flatMap((event) => (event.type === 'scene.narrated' ? [publishedScene(event, events, news)] : [])),
+    ticker: new Teller(rules, before).tellAll(events).map(({ id, atMinute, kind, text, placeId, citizenIds }) => {
+      const told = byId.get(id);
+      const about = told === undefined ? undefined : newsBehind(told);
+      return { id, atMinute, kind, text, placeId, citizenIds, ...(about === undefined ? {} : { about }) };
+    }),
     ambient: ambientOf(after, rules, hourId),
     hints: [...hints.values()].sort((a, b) => a.fromMinute - b.fromMinute || b.score - a.score || (a.placeId < b.placeId ? -1 : 1)),
   };

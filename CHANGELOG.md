@@ -6,6 +6,9 @@ All notable changes to Modelora. Dates are UTC. The decisions behind each change
 ## [Unreleased]
 
 ### Added
+- What the village is reacting to (D-074). Under a Chronicle entry, "In the news: …" gives the
+  real news a scene or event follows from. A rumor in the Storylines panel shows the news behind
+  it. Hours published before this have no news line.
 - A contact form (D-073): visitors report problems or suggest improvements, emailed to the
   maintainer through Resend. Nothing is stored.
 - Search and sharing:
@@ -34,6 +37,8 @@ All notable changes to Modelora. Dates are UTC. The decisions behind each change
 
 ### Fixed
 - A paused run no longer needs the model key. Before, `MODELORA_PAUSED=true` failed every run.
+- A rumor in the Storylines panel shows the stranger's name as the news gave it, for example "Show
+  HN: Time Tracker", not the squashed id "Showhntimetracker" (D-074).
 
 ## 2026-12-13: the village goes live
 
