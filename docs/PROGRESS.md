@@ -1,5 +1,7 @@
 # PROGRESS.md
 
+> Picking the work up? Read `docs/NEXT_STEPS.md` first: where the build stands, what is left, and exactly how to finish it.
+
 One entry per checklist item of MODELORA.md Section 16: the item ID, the date, the command run,
 and the result. An item is ticked only after its check passed. Secret values never appear here.
 
@@ -952,3 +954,13 @@ start them from now on (D-072).
   `log/days/2026-12-12.jsonl.gz` beside 2026-12-13 (backups commit fd6d955). Restored from the
   branch: 2 days, 11 ticks, 1,087 events, equal to production. `replay --verify`: "every
   checkpoint matches", state `5d3a76479628`.
+- **Rollback drill (PRODUCTION_READINESS O-03), 2026-12-14.**
+  - The owner pushed the MIT licence (f53d99f), then in Vercel used Instant Rollback to the
+    previous production deployment (8f96ed7, reason left empty).
+  - Against the rolled-back site: `check:live smoke` passed (drawn 98 %, no console error, every
+    request on the site) and `check:live headers` passed.
+  - The owner promoted f53d99f again; both checks passed again (08:54 UTC).
+  - The two builds had the same viewer code (the pushes between them changed documents and the job
+    only), so from outside the site looked the same, with the same ETag.
+  - Readiness verdict: READY WITH RISKS (`docs/PRODUCTION_READINESS_REPORT.md`).
+

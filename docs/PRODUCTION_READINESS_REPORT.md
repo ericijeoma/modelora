@@ -4,18 +4,20 @@ Run of 2026-12-13, against the owner's `PRODUCTION_READINESS.md` playbook, on co
 plus the changes of this run (listed under "Fixed this run"). The ledger, one line per check, is
 `docs/PRODUCTION_READINESS_STATUS.md`.
 
-## 1. Verdict: NOT VERIFIED
+## 1. Verdict: READY WITH RISKS
 
-**No blocker fails.** One blocker is UNKNOWN: **O-03**, the owner trying a Vercel rollback. S-18
-(backup and restore) passed on 2026-12-14.
+**No blocker fails or is unknown.**
+- S-18 (backup and restore) passed on 2026-12-14.
+- O-03 (rollback) passed on 2026-12-14: the owner rolled production back in Vercel, the live checks
+  passed, the owner promoted the latest deployment again, and the live checks passed again.
 
-Once O-03 passes, the verdict is **READY WITH RISKS**, the risks being the majors listed under 4.
+The risks are the majors listed under 4.
 
 | Result | Count |
 |---|---|
-| PASS | 95 |
+| PASS | 96 |
 | FAIL | 3 (all [M]) |
-| UNKNOWN | 3 (1 [B], 2 [M]) |
+| UNKNOWN | 2 (both [M]) |
 | Not applicable | sections D, L, M, N, Z, and the authentication checks S-06 to S-12 |
 
 ## 2. Discovery
@@ -52,7 +54,7 @@ Once O-03 passes, the verdict is **READY WITH RISKS**, the risks being the major
 
 | ID | Result | What is missing | Who supplies it |
 |---|---|---|---|
-| O-03 | UNKNOWN | The rollback procedure is now written (`docs/RUNBOOK.md` "Rolling back"). It has not been exercised on Vercel, which needs the owner's Vercel account | The owner: Vercel → Deployments → the previous deployment → Instant Rollback. Then `pnpm check:live smoke`. Then promote the latest deployment again |
+| — | — | None | — |
 
 ## 4. Majors
 
@@ -201,7 +203,7 @@ Once O-03 passes, the verdict is **READY WITH RISKS**, the risks being the major
 |---|---|---|
 | O-01 [B] | PASS | Vercel deploys `main` automatically; the job runs `main` from the workflow; no manual server |
 | O-02 [B] | PASS* | `post-deploy.yml` runs `check:live smoke` and `headers` against the production address once CI passes on `main` (Vercel has deployed by then); a failure fails the run and emails the owner. First written for `deployment_status`, which never fired because Vercel does not report deployments to the repository; changed 2026-12-14. Both checks passed by hand on the deployed 2fc084f (07:25 UTC) |
-| O-03 [B] | UNKNOWN | See 3 |
+| O-03 [B] | PASS | Procedure in RUNBOOK "Rolling back". Drill 2026-12-14 08:50 to 08:54 UTC: the owner chose Instant Rollback to the previous production deployment (8f96ed7); `check:live smoke` and `headers` passed against it; the owner promoted the latest (f53d99f, "MIT licence"); both passed again. Data stays compatible: the API and the database were untouched. The two deployments were built from the same viewer code, so the site looked the same throughout |
 | O-04 [B] | PASS | `docs/RUNBOOK.md` and `docs/WHERE_TO_FIX.md`, one entry per alert and failure mode; the owner is the named owner and receiver |
 | O-05 [M] | FAIL | See 4 |
 | O-06 [M] | PASS | `vercel.json`, workflows, migrations and config are in git. The two outside services (cron-job.org, healthchecks.io) are configured by hand and documented in RUNBOOK |
@@ -212,7 +214,7 @@ Once O-03 passes, the verdict is **READY WITH RISKS**, the risks being the major
 
 ## 6. Needs human confirmation
 
-- **O-03:** a Vercel Instant Rollback drill, then a roll forward.
+- **O-03:** done 2026-12-14.
 - **U-07:** branch protection on `main`.
 - **U-32:** done 2026-12-14 (MIT).
 - **O-10:** launch timing.

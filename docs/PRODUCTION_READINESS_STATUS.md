@@ -99,7 +99,7 @@ X-04 [M] | PASS | One schema package, `@modelora/contracts/published`, is import
 X-05 [M] | PASS | `runId` across a run (S-34). Viewer requests carry Vercel's `x-vercel-id` | c3774a7+
 O-01 [B] | PASS | Vercel deploys `main` automatically; the job runs `main` from the workflow; no manual server | c3774a7+
 O-02 [B] | PASS | post-deploy.yml runs check:live smoke and headers once CI passes on main (deployment_status never fired: Vercel does not report deployments); both passed by hand on 2fc084f, 2026-12-14 07:25 UTC | 2fc084f+
-O-03 [B] | UNKNOWN | Rollback written (RUNBOOK 'Rolling back'); a Vercel Instant Rollback drill needs the owner | c3774a7+
+O-03 [B] | PASS | Owner rolled production back to 8f96ed7 and promoted f53d99f again (2026-12-14 08:50 to 08:54 UTC); check:live smoke and headers passed on both | f53d99f
 O-04 [B] | PASS | `docs/RUNBOOK.md` and `docs/WHERE_TO_FIX.md`, one entry per alert and failure mode; the owner is the named owner and receiver | c3774a7+
 O-05 [M] | FAIL | No canary; atomic Vercel deployments, post-deploy checks and instant rollback instead | c3774a7+
 O-06 [M] | PASS | `vercel.json`, workflows, migrations and config are in git. The two outside services (cron-job.org, healthchecks.io) are configured by hand and documented in RUNBOOK | c3774a7+

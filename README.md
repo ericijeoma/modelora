@@ -445,6 +445,7 @@ docs/             architecture, decisions, runbook, progress, audits
 
 | Document | For |
 |---|---|
+| [`docs/NEXT_STEPS.md`](docs/NEXT_STEPS.md) | **Start here when picking the work up:** where the build stands, what is left, exactly how |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Layers, rules, use cases, layout |
 | [`docs/RUNBOOK.md`](docs/RUNBOOK.md) | Running and operating the village: every command, every alert |
 | [`docs/WHERE_TO_FIX.md`](docs/WHERE_TO_FIX.md) | Symptom → where to look |
