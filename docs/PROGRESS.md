@@ -976,6 +976,15 @@ start them from now on (D-072).
     fix.
   - Afterwards: typecheck, lint, SonarJS and the complexity check clean; `pnpm test` 129 files,
     2,134 tests passed.
+- [x] **S10.9** Budget in production: a day of `llm_usage` within Section 8.5. 2026-12-14, read
+  at 13:25 UTC (24 hours after the founding) with the read-only token (the query in
+  `docs/NEXT_STEPS.md`). The limits are 90 requests and 150,000 tokens a model a day
+  (`config/budgets.json`).
+  - 2026-12-13 (founding at 13:00 to midnight): `gpt-oss-120b` 10 requests, 21,431 tokens;
+    `gpt-oss-20b` 6 requests, 10,182 tokens; no fallbacks.
+  - 2026-12-14 (to 13:25): `gpt-oss-120b` 13 requests, 26,830 tokens; `gpt-oss-20b` 10 requests,
+    7,390 tokens, 2 fallbacks (scenes kept by the per-scene fallback, as designed).
+  - The highest is 14 % of the request limit and 18 % of the token limit.
 - [x] **S10.10** Nightly checks run. 2026-12-14. Nightly run 49237357753 (started by the owner
   07:41 UTC, ended 10:38 UTC, commit 2cd50ba): success. Its steps: the thirty-day scenario, the
   soak of one year, the replay of the production log, the full mutation run. (The cron-job.org test
@@ -984,8 +993,10 @@ start them from now on (D-072).
   - What was added: About → "Write to the maintainer", which opens the form; `POST /api/v1/contact`, emailed through Resend
     with `RESEND_API_KEY` and `CONTACT_TO` set on Vercel by the owner; `ContactMessageSchema`; the
     local server forwards a POST body and can write to an outbox.
-  - Tests: `contact.test.ts` (14), `resend.test.ts` (3), a server test of a forwarded POST,
+  - Tests: `contact.test.ts` (16), `resend.test.ts` (3), a server test of a forwarded POST,
     `ui/contact.test.ts` (8), and `tests/e2e/contact.spec.ts` (under the production headers, axe
     clean, the message read back from the outbox).
   - `pnpm build:api` was rebuilt.
+  - In production: commit 4ea60cd, CI and the post-deploy check green (11:41 and 11:43 UTC). The
+    owner sent a message from the live site, and it arrived by email (12:20 UTC).
 

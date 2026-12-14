@@ -11,7 +11,7 @@ owner's machine only (P-001), and its Section 16 is the checklist.
 |---|---|
 | 0 to 8 | Done; Gate 8 passed 2026-12-12 |
 | 9, production | Done; Gate 9 passed 2026-12-13. The village was founded at 2026-12-13T13 and has been live since |
-| 10, autonomy drills | S10.1 to S10.8 and S10.10 done (PROGRESS "Stage 10"). **S10.9 open** (below) |
+| 10, autonomy drills | S10.1 to S10.10 done (PROGRESS "Stage 10"); CI runs `gate:10`. **Gate 10 to record** once that CI run is green (below) |
 | 11, go-live | Open: the 7-day hands-off run ends at about **13:00 UTC on 2026-12-20** |
 
 **Human gates:**
@@ -41,7 +41,7 @@ accepted majors remain: U-07, S-04, O-05, F-11.
 Tick each item in `docs/PROGRESS.md` as `- [x] **S10.9** …` with its evidence: commands, run ids,
 figures and dates. The gate checks look for exactly that form (`scripts/gate.ts`, `recorded()`).
 
-### S10.9: the model budget in production (after 13:23 UTC on 2026-12-14)
+### S10.9: the model budget in production (done 2026-12-14 at 13:25 UTC)
 
 24 hours after the founding, `llm_usage` must be within Section 8.5 for each model and day:
 - at most 90 requests a day (`config/budgets.json`);
