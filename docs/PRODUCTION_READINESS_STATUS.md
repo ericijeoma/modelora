@@ -48,7 +48,7 @@ S-14 [B] | PASS | HTTPS only, with HSTS `max-age=63072000; includeSubDomains; pr
 S-15 [M] | PASS | `nosniff`, HSTS, no CORS headers (same origin), no cookies (`vercel.json`, `tests/deploy/headers.test.ts`) | c3774a7+
 S-16 [B] | PASS | Migrations in git; a fresh file migrates to exactly the tables of 9.3 (gate S2.17) | c3774a7+
 S-17 [B] | PASS | `0002` is additive, dry-run on a copy of production, and has a written rollback (D-069). Each migration runs in one transaction with its record (`db/index.ts`) | c3774a7+
-S-18 [B] | UNKNOWN | RPO 24 h / RTO 4 h defined (RUNBOOK); restore proven in rehearsal; first production backup at 03:23 UTC 2026-12-14, restore to be tested then (S10.1) | c3774a7+
+S-18 [B] | PASS | Backup branch export restored and replayed (every checkpoint matches, state = production's); pre-founding events were missing from the export: fixed, 1,087/1,087 events restored (PROGRESS S10.1) | 2cd50ba+
 S-19 [M] | PASS | STRICT tables, unique and check constraints, append-only triggers. Hot reads indexed and bounded (`docs/DATABASE_AUDIT_REPORT.md`) | c3774a7+
 S-20 [M] | PASS | No sensitive data (section 2). TLS to Turso | c3774a7+
 S-21 [B] | PASS | Timeouts: feeds `timeoutSeconds`; the model `requestTimeoutSeconds`; the database `DATABASE_REQUEST_TIMEOUT_MS` 30 s (new; test with a silent server); the viewer's fetches `AbortSignal.timeout` | c3774a7+

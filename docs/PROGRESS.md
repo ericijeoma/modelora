@@ -913,3 +913,34 @@ of `scenarios/thirty-days`.
   - Page vitals with a GPU: LCP 0.9 to 2.0 s, CLS at most 0.016, slowest interaction at most
     144 ms.
 
+**Stage 10, 2026-12-14.** GitHub's schedule did not start `nightly.yml` (02:41 UTC) or
+`daily.yml` (03:23 UTC), so the owner ran both by hand at 07:41 UTC. Two more cron-job.org jobs
+start them from now on (D-072).
+
+- [x] **S10.2** Keep-alive. 2026-12-14. Daily run 49237338716 (07:41 UTC, 2cd50ba): the step "Keep
+  the scheduled workflows enabled" succeeded, like every other step of the run.
+- [x] **S10.1** Backup and restore. 2026-12-14.
+  - The `backups` branch has the export of the day before: commit 09efaf7 "Log export up to
+    2026-12-13", holding `log/genesis.json.gz` and `log/days/2026-12-13.jsonl.gz`.
+  - Taken from the branch (`git archive origin/backups`), `pnpm db:restore` rebuilt a new local
+    file: 1 day, 11 ticks, 1,085 events, 1 checkpoint.
+  - `pnpm job replay --verify` on it: "every checkpoint matches", exit 0, state `5d3a76479628`.
+    Production's own checkpoint of 2026-12-13T23 has the same hash, `5d3a764796287760…`.
+  - **Found by comparing with production:** production holds 1,087 events before 2026-12-14, the
+    restore 1,085. The two missing were `identity.unclassified` events at 2026-12-12T21, written
+    by a run before the founding. The export began at the founding day, so the log's earlier days
+    were never backed up.
+  - **Fixed** in `apps/job/src/backup.ts`:
+    - the export starts at the day of the log's first event, and `genesis.json.gz` records it as
+      `firstDay`, only when it is before the founding day, so the file is otherwise unchanged;
+    - the restore starts there, still refusing a missing day;
+    - a test fails without the fix.
+  - **Re-checked:** a copy of production exported with the fix (`pnpm job daily --backups` on the
+    copy) and restored gives 2 days (12 and 13 December), 1,087 events (equal to production), and
+    "every checkpoint matches", state `5d3a76479628`. The next daily run writes the 12 December
+    file to the branch.
+
+- **O-02 (post-deploy check), 2026-12-14.** After the trigger moved to `workflow_run` (D-072), CI
+  passed on 2cd50ba and `post-deploy.yml` started on its own: run 49239469453 (07:56 UTC),
+  success. Before that, `check:live smoke` and `headers` passed by hand against the deployed
+  2fc084f, the new security headers included.

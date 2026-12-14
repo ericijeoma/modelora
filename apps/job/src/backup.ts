@@ -22,7 +22,12 @@ const DAYS_FOLDER = 'days';
 
 const FoundingSchema = z.strictObject({ hour: HourIdSchema, seed: z.string().min(1) });
 const CheckpointSchema = z.strictObject({ hourId: HourIdSchema, state: VillageStateSchema, stateHash: HashSchema });
-const GenesisSchema = z.strictObject({ format: z.literal(FORMAT), version: z.literal(VERSION), founding: FoundingSchema, checkpoint: CheckpointSchema });
+/**
+ * `firstDay`: the day of the first event of the log, written only when the log begins before the
+ * founding day (a run before the founding records what it saw of the catalog). Without it the
+ * backup begins on the founding day, as every backup made before 2026-12-14 does.
+ */
+const GenesisSchema = z.strictObject({ format: z.literal(FORMAT), version: z.literal(VERSION), founding: FoundingSchema, checkpoint: CheckpointSchema, firstDay: DateIdSchema.optional() });
 const LineSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('day'), format: z.literal(FORMAT), version: z.literal(VERSION), date: DateIdSchema, founding: FoundingSchema, events: z.number().int().min(0) }),
   z.strictObject({ kind: z.literal('tick'), hourId: HourIdSchema, seed: z.string().min(1) }),
@@ -111,12 +116,20 @@ function lastClosedDayOf(founding: Founding, latestHour: HourId, now: Date): Dat
   return daysBetween(dateOfHour(founding.hour), candidate) >= 0 ? candidate : null;
 }
 
-/** Writes `genesis.json.gz`: the founding and the genesis checkpoint. True when the file changed. */
-async function writeGenesis(eventLog: EventLogAccess, founding: Founding, directory: string): Promise<boolean> {
+/** The first day the backup holds: the day of the log's first event, when that is before the founding day. */
+async function firstDayOf(eventLog: EventLogAccess, founding: Founding): Promise<DateId> {
+  const foundingDay = dateOfHour(founding.hour);
+  const [first] = await eventLog.readAfter(0, 1);
+  return first !== undefined && daysBetween(dateOfHour(first.hourId), foundingDay) > 0 ? dateOfHour(first.hourId) : foundingDay;
+}
+
+/** Writes `genesis.json.gz`: the founding, the genesis checkpoint, and the first day when it is before the founding's. True when the file changed. */
+async function writeGenesis(eventLog: EventLogAccess, founding: Founding, directory: string, firstDay: DateId): Promise<boolean> {
   const genesisHour = previousHour(founding.hour);
   const genesis = await eventLog.loadCheckpoint(genesisHour);
   if (genesis?.hourId !== genesisHour) throw new InvariantError('the genesis checkpoint is missing', { hourId: genesisHour });
-  const genesisText = `${JSON.stringify({ format: FORMAT, version: VERSION, founding, checkpoint: genesis })}\n`;
+  const before = firstDay === dateOfHour(founding.hour) ? {} : { firstDay };
+  const genesisText = `${JSON.stringify({ format: FORMAT, version: VERSION, founding, checkpoint: genesis, ...before })}\n`;
   return writeCompressed(join(directory, GENESIS_FILE), genesisText);
 }
 
@@ -143,7 +156,8 @@ export async function exportBackups(eventLog: EventLogAccess, input: { now: Date
   const daysFolder = join(input.directory, DAYS_FOLDER);
   mkdirSync(daysFolder, { recursive: true });
   const written: string[] = [];
-  if (await writeGenesis(eventLog, founding, input.directory)) written.push(GENESIS_FILE);
+  const firstDay = await firstDayOf(eventLog, founding);
+  if (await writeGenesis(eventLog, founding, input.directory, firstDay)) written.push(GENESIS_FILE);
 
   const lastClosedDay = latest === null ? null : lastClosedDayOf(founding, latest.hourId, input.now);
   if (lastClosedDay === null || latest === null) return { founding, lastClosedDay: null, written, dayFiles: 0 };
@@ -151,7 +165,7 @@ export async function exportBackups(eventLog: EventLogAccess, input: { now: Date
   const genesisHour = previousHour(founding.hour);
   const redacted = new Set((await eventLog.readByType('moderation.redacted', founding.hour, latest.hourId)).map((event) => dateOfHour(event.hourId)));
   const checkpointHours = (await eventLog.listCheckpoints()).map((checkpoint) => checkpoint.hourId).filter((hourId) => hourId !== genesisHour);
-  const firstDay = dateOfHour(founding.hour);
+  // From the log's first day: events a run wrote before the founding are part of the log too.
   const days = daysBetween(firstDay, lastClosedDay) + 1;
   const dates = Array.from({ length: days }, (_, index) => addDays(firstDay, index));
   // One day at a time, so only one day of the log is held in memory and read from the database at once.
@@ -244,7 +258,7 @@ export async function restoreBackups(eventLog: EventLogAccess, directory: string
   const report: RestoreReport = { founding: genesis.founding, days: 0, ticks: 0, events: 0, checkpoints: 0 };
   const daysFolder = join(directory, DAYS_FOLDER);
   const files = existsSync(daysFolder) ? readdirSync(daysFolder).filter((name) => name.endsWith('.jsonl.gz')).sort(compareText) : [];
-  const firstDay = dateOfHour(genesis.founding.hour);
+  const firstDay = genesis.firstDay ?? dateOfHour(genesis.founding.hour);
   // Day by day and hour by hour, in order: the log is rebuilt in the order it was written, and each
   // day file is read and checked only once the days before it are restored.
   await eachInOrder(files, async (name, index) => {

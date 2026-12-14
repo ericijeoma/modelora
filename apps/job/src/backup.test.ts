@@ -4,7 +4,8 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 
-import { TemporaryFolders, cannedReply, repoPath, sampleCatalog, shippedRules } from '@modelora/testkit';
+import type { NewEvent } from '@modelora/contracts';
+import { TemporaryFolders, cannedReply, repoPath, sampleActionEvent, sampleCatalog, sampleHash, shippedRules } from '@modelora/testkit';
 import { ConfigError, InvariantError, ManualClock, eachInOrder, loadConfig } from '@modelora/utilities';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -27,9 +28,13 @@ function emptyVillage(start: string): { system: TownSystem<FakeAccess>; clock: M
   return { system, clock };
 }
 
-/** A village founded at 20:07 on 10 December that has lived the given number of hourly runs. */
-async function village(runs: number): Promise<{ system: TownSystem<FakeAccess>; clock: ManualClock }> {
+/**
+ * A village founded at 20:07 on 10 December that has lived the given number of hourly runs. Events
+ * given as `before` are in the log before the founding, as a run before it leaves them.
+ */
+async function village(runs: number, before: readonly NewEvent[] = []): Promise<{ system: TownSystem<FakeAccess>; clock: ManualClock }> {
   const { system, clock } = emptyVillage('2026-12-10T20:07:00.000Z');
+  if (before.length > 0) await system.eventLog.appendOutsideTick([...before]);
   const context = { runId: 'found', now: clock.now() };
   await system.town.found(context, { cast: (await system.news.proposeFoundingCast(context)).cast, seed: 'backup-test' });
   // Run by run, in order: each lives on from the village the run before it left.
@@ -146,6 +151,35 @@ describe('a village of thirty hours', () => {
     expect(error).toBeInstanceOf(InvariantError);
     expect(error.message).toContain('a backup is restored into an empty database only');
   });
+});
+
+describe('a log that begins before the founding day', () => {
+  /** What a run before the founding writes: a catalog id it could not place, the evening before. */
+  const early = { ...sampleActionEvent(), id: sampleHash(0x5e1), hourId: '2026-12-09T21', at: '2026-12-09T21:00Z', type: 'identity.unclassified', causes: [], payload: { catalogId: 'someone/odd-model', reason: 'no rule of identity.json matched' } } as unknown as NewEvent;
+
+  it('exports and restores those events too, from the day of the first one', async () => {
+    const original = (await village(6, [early])).system;
+    const directory = folders.create('backup-');
+    const report = await exportBackups(original.eventLog, { now: new Date('2026-12-11T03:23:00Z'), directory });
+    expect(report.written).toEqual(['genesis.json.gz', 'days/2026-12-09.jsonl.gz', 'days/2026-12-10.jsonl.gz']);
+    expect(JSON.parse(gunzipSync(readFileSync(join(directory, 'genesis.json.gz'))).toString('utf8'))).toMatchObject({ firstDay: '2026-12-09' });
+
+    const { system: restored } = emptyVillage('2026-12-11T03:23:00.000Z');
+    const restoredReport = await restoreBackups(restored.eventLog, directory);
+    expect(restoredReport.days).toBe(2);
+    // Every event of the days the backup holds (the 11th is not over yet), the one before the founding first.
+    const upTo = async (system: TownSystem<FakeAccess>): Promise<string[]> => (await system.eventLog.readAfter(0, 10_000)).filter((event) => event.hourId <= '2026-12-10T23').map((event) => event.id);
+    const restoredIds = await upTo(restored);
+    expect(restoredIds).toEqual(await upTo(original));
+    expect(restoredIds[0]).toBe(early.id);
+    expect((await restored.town.verifyReplay()).mismatches).toEqual([]);
+  }, SLOW);
+
+  it('leaves the founding file of a log that begins on the founding day as it always was, with no first day', async () => {
+    const directory = folders.create('backup-');
+    await exportBackups((await village(0)).system.eventLog, { now: new Date('2026-12-11T03:23:00Z'), directory });
+    expect(JSON.parse(gunzipSync(readFileSync(join(directory, 'genesis.json.gz'))).toString('utf8'))).not.toHaveProperty('firstDay');
+  }, SLOW);
 });
 
 describe('a backup folder that is not whole', () => {

@@ -6,18 +6,16 @@ plus the changes of this run (listed under "Fixed this run"). The ledger, one li
 
 ## 1. Verdict: NOT VERIFIED
 
-**No blocker fails.** Two blockers are UNKNOWN, because each needs an event that has not happened
-yet:
-- **S-18:** the first production backup is restored at 03:23 UTC.
-- **O-03:** the owner tries a Vercel rollback.
+**No blocker fails.** One blocker is UNKNOWN: **O-03**, the owner trying a Vercel rollback. S-18
+(backup and restore) passed on 2026-12-14.
 
-Once both pass, the verdict is **READY WITH RISKS**, the risks being the majors listed under 4.
+Once O-03 passes, the verdict is **READY WITH RISKS**, the risks being the majors listed under 4.
 
 | Result | Count |
 |---|---|
-| PASS | 93 |
+| PASS | 94 |
 | FAIL | 4 (all [M]) |
-| UNKNOWN | 4 (2 [B], 2 [M]) |
+| UNKNOWN | 3 (1 [B], 2 [M]) |
 | Not applicable | sections D, L, M, N, Z, and the authentication checks S-06 to S-12 |
 
 ## 2. Discovery
@@ -54,7 +52,6 @@ Once both pass, the verdict is **READY WITH RISKS**, the risks being the majors 
 
 | ID | Result | What is missing | Who supplies it |
 |---|---|---|---|
-| S-18 | UNKNOWN | RPO 24 h and RTO 4 h are now defined (`docs/RUNBOOK.md` "Targets"). A restore was proven in the Stage 8 rehearsal (`pnpm db:restore`, then `replay --verify` matched every checkpoint). But the first production backup is made at 03:23 UTC on 2026-12-14 | S10.1, by the agent, after the daily run: restore the `backups` branch export into a new file and run `replay --verify` |
 | O-03 | UNKNOWN | The rollback procedure is now written (`docs/RUNBOOK.md` "Rolling back"). It has not been exercised on Vercel, which needs the owner's Vercel account | The owner: Vercel → Deployments → the previous deployment → Instant Rollback. Then `pnpm check:live smoke`. Then promote the latest deployment again |
 
 ## 4. Majors
@@ -124,7 +121,7 @@ Once both pass, the verdict is **READY WITH RISKS**, the risks being the majors 
 | S-15 [M] | PASS* | `nosniff`, HSTS, no CORS headers (same origin), no cookies (`vercel.json`, `tests/deploy/headers.test.ts`) |
 | S-16 [B] | PASS | Migrations in git; a fresh file migrates to exactly the tables of 9.3 (gate S2.17) |
 | S-17 [B] | PASS | `0002` is additive, dry-run on a copy of production, and has a written rollback (D-069). Each migration runs in one transaction with its record (`db/index.ts`) |
-| S-18 [B] | UNKNOWN | See 3 |
+| S-18 [B] | PASS | RPO 24 h and RTO 4 h are defined (RUNBOOK "Targets"). Restored 2026-12-14 from the `backups` branch: `db:restore`, then `replay --verify` matched every checkpoint, state equal to production's. The comparison found the export skipped events from before the founding; fixed and re-checked (1,087 of 1,087 events). Restore time: seconds. PROGRESS S10.1 |
 | S-19 [M] | PASS | STRICT tables, unique and check constraints, append-only triggers. Hot reads indexed and bounded (`docs/DATABASE_AUDIT_REPORT.md`) |
 | S-20 [M] | PASS | No sensitive data (section 2). TLS to Turso |
 | S-21 [B] | PASS* | Timeouts: feeds `timeoutSeconds`; the model `requestTimeoutSeconds`; the database `DATABASE_REQUEST_TIMEOUT_MS` 30 s (new; test with a silent server); the viewer's fetches `AbortSignal.timeout` |
