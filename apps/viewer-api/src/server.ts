@@ -98,13 +98,50 @@ async function answer(options: ServerOptions, request: IncomingMessage, response
     await serveStatic(options.staticDir, url.pathname, response, extra);
     return;
   }
-  const answered = await options.handler(new Request(url, { method: request.method ?? 'GET' }));
+  const asked = await webRequest(url, request);
+  if (asked === null) {
+    response.writeHead(413, { 'content-type': 'text/plain; charset=utf-8', ...extra });
+    response.end('too large');
+    return;
+  }
+  const answered = await options.handler(asked);
   // The viewer reads the server's time from the Date header (10.5); Node adds one when none is given.
   const headers: Record<string, string> = { ...extra, ...Object.fromEntries(answered.headers) };
   if (options.now !== undefined) headers.date = options.now().toUTCString();
   response.writeHead(answered.status, headers);
   if (answered.body === null) response.end();
   else Readable.fromWeb(answered.body as WebReadableStream).pipe(response);
+}
+
+/** The largest request body passed on to the handler: far above any message the contact form accepts. */
+export const MAX_BODY_BYTES = 65_536;
+
+/** A request's body, read whole; null when it is larger than `MAX_BODY_BYTES`. */
+async function bodyOf(request: IncomingMessage): Promise<Buffer | null> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of request) {
+    const piece = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
+    size += piece.length;
+    if (size > MAX_BODY_BYTES) return null;
+    chunks.push(piece);
+  }
+  return Buffer.concat(chunks);
+}
+
+/** The request as the handler takes it: method, the headers it reads, and the body of a POST. */
+async function webRequest(url: URL, request: IncomingMessage): Promise<Request | null> {
+  const method = request.method ?? 'GET';
+  const headers = new Headers();
+  for (const name of ['content-type', 'content-length', 'x-forwarded-for']) {
+    const value = request.headers[name];
+    if (typeof value === 'string') headers.set(name, value);
+  }
+  // Vercel names the visitor's address in x-forwarded-for; here it is the socket's.
+  if (!headers.has('x-forwarded-for') && request.socket.remoteAddress !== undefined) headers.set('x-forwarded-for', request.socket.remoteAddress);
+  if (method !== 'POST') return new Request(url, { method, headers });
+  const body = await bodyOf(request);
+  return body === null ? null : new Request(url, { method, headers, body: new Uint8Array(body) });
 }
 
 /** Stops the server taking connections. Resolves once it has closed. */

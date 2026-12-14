@@ -6,10 +6,12 @@
 //   pnpm serve --database file:<path> another local file
 //   pnpm serve --port 4173
 //   pnpm serve --now <instant>        the time the server says it is (for tests)
-import { existsSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+//   pnpm serve --contact-outbox <file> the contact form writes its messages to this file, one JSON
+//                                     line each, instead of emailing them (for tests: D-073)
+import { appendFileSync, existsSync, mkdirSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 
-import { environmentHandler, startServer } from '@modelora/viewer-api';
+import { environmentHandler, startServer, type Sender } from '@modelora/viewer-api';
 
 import { demoDatabase } from '../tests/setup/demo-db.ts';
 
@@ -33,10 +35,23 @@ const stated = flag('--now');
 const now = stated === null ? null : new Date(stated);
 if (now !== null && Number.isNaN(now.getTime())) throw new Error('--now must be an instant such as 2026-12-10T12:20:00Z');
 
+// The contact form sends nothing from this machine: with an outbox it writes there, without one it is not set up.
+const outbox = flag('--contact-outbox');
+const contact: { send?: Sender } =
+  outbox === null
+    ? {}
+    : {
+        send: (email) => {
+          mkdirSync(dirname(resolve(outbox)), { recursive: true });
+          appendFileSync(resolve(outbox), `${JSON.stringify(email)}\n`);
+          return Promise.resolve({ sent: true });
+        },
+      };
+
 // The headers of vercel.json, the Content-Security-Policy among them, so the page is tried under them.
 const rules = repositoryHeaderRules(ROOT);
 const served = await startServer({
-  handler: environmentHandler({ TURSO_DATABASE_URL: database }),
+  handler: environmentHandler({ TURSO_DATABASE_URL: database }, undefined, contact),
   staticDir: DIST,
   port,
   headersFor: (pathname) => headersFor(rules, pathname),

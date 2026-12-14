@@ -6,6 +6,7 @@
 import {
   API_PREFIX,
   ApiErrorSchema,
+  CONTACT_PATH,
   HealthSchema,
   ManifestSchema,
   PublishedCitizenProfileSchema,
@@ -22,6 +23,7 @@ import {
   type PublishedHour,
   type PublishedState,
   type Recap,
+  type ContactMessage,
 } from '@modelora/contracts/published';
 
 import { clockOffsetMs } from '../clock/sync.ts';
@@ -68,7 +70,7 @@ export function failureMessage(error: unknown): string {
 
 type Parser<T> = { safeParse: (data: unknown) => { success: true; data: T } | { success: false; error: { issues: readonly { path: PropertyKey[]; message: string }[] } } };
 
-export type FetchLike = (input: string, init?: { signal?: AbortSignal }) => Promise<Response>;
+export type FetchLike = (input: string, init?: { signal?: AbortSignal; method?: string; headers?: Record<string, string>; body?: string }) => Promise<Response>;
 export type ClientOptions = {
   fetch: FetchLike;
   /** The visitor's clock. */
@@ -135,6 +137,28 @@ export class DataClient {
 
   async health(): Promise<Health> {
     return (await this.#get('/health', HealthSchema)).data;
+  }
+
+  /**
+   * Sends a message of the contact form (D-073). Resolves once the server says it was sent; a
+   * refusal is a `DataError` carrying the server's own words (too short, too many, not set up).
+   */
+  async contact(message: ContactMessage): Promise<void> {
+    const address = `${this.#options.base ?? ''}${API_PREFIX}${CONTACT_PATH}`;
+    const [answer] = await Promise.allSettled([
+      this.#options.fetch(address, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(message),
+        signal: AbortSignal.timeout(this.#options.timeoutMs ?? REQUEST_TIMEOUT_MS),
+      }),
+    ]);
+    if (answer.status === 'rejected') throw new DataError('network', CONTACT_PATH, 'the message could not reach the village; check the connection and try again', { cause: answer.reason });
+    const response = answer.value;
+    if (response.ok) return;
+    const [read] = await Promise.allSettled([response.json() as Promise<unknown>]);
+    const told = read.status === 'fulfilled' ? ApiErrorSchema.safeParse(read.value) : null;
+    throw new DataError(failureOf(response.status), CONTACT_PATH, told?.success === true ? told.data.error.message : `the message could not be sent (${String(response.status)})`);
   }
 
   #kept<T>(kept: Map<string, Promise<T>>, path: string, load: () => Promise<T>): Promise<T> {

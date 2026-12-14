@@ -433,6 +433,32 @@ export type PublishedEndpointName = keyof typeof PUBLISHED_ENDPOINTS;
 
 /** The body every endpoint returns for a 400 or a 404. */
 export const ApiErrorSchema = z.strictObject({
-  error: z.strictObject({ code: z.enum(['bad_request', 'not_found', 'unavailable']), message: text(200) }),
+  error: z.strictObject({ code: z.enum(['bad_request', 'not_found', 'unavailable', 'rate_limited']), message: text(200) }),
 });
 export type ApiError = z.infer<typeof ApiErrorSchema>;
+
+// ---- The contact form (D-073) ---------------------------------------------------------------
+
+/**
+ * `POST ${API_PREFIX}/contact`: a visitor's message, emailed to the maintainer. Nothing is stored.
+ * The only endpoint that is not a read of the published tables; it never touches the database.
+ */
+export const CONTACT_PATH = '/contact';
+export const CONTACT_KINDS = ['problem', 'idea', 'other'] as const;
+export type ContactKind = (typeof CONTACT_KINDS)[number];
+export const CONTACT_LIMITS = { messageMin: 10, messageMax: 4000, name: 100, email: 200, website: 200 } as const;
+
+export const ContactMessageSchema = z.strictObject({
+  kind: z.enum(CONTACT_KINDS),
+  message: z.string().trim().min(CONTACT_LIMITS.messageMin).max(CONTACT_LIMITS.messageMax),
+  /** Optional: how to address the sender. */
+  name: z.string().trim().max(CONTACT_LIMITS.name),
+  /** Optional: where a reply may go. Empty when the sender gives none. */
+  email: z.union([z.literal(''), z.email().max(CONTACT_LIMITS.email)]),
+  /** A field people never see and leave empty; a robot that fills in every field fills this one too. */
+  website: z.string().max(CONTACT_LIMITS.website),
+});
+export type ContactMessage = z.infer<typeof ContactMessageSchema>;
+
+export const ContactReceiptSchema = z.strictObject({ sent: z.literal(true) });
+export type ContactReceipt = z.infer<typeof ContactReceiptSchema>;

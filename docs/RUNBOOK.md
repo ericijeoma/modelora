@@ -195,6 +195,27 @@ pnpm db:restore <backup folder> .data/restored.db        # a new local file only
 pnpm job replay --verify --database file:.data/restored.db
 ```
 
+## The contact form
+
+Visitors write through **About → Write to the maintainer**. Each message is emailed to `CONTACT_TO` through
+Resend; nothing is stored (D-073).
+
+- **Settings (Vercel only):** `RESEND_API_KEY` and `CONTACT_TO`. Without both, the form answers
+  "the contact form is not set up". After changing either, redeploy, so the function reads the new
+  values.
+- **The sender** is `onboarding@resend.dev`. Resend delivers from it only to the address the
+  Resend account was opened with, so `CONTACT_TO` must be that address. To receive at another
+  address, verify a domain in Resend, then change `RESEND_FROM` in
+  `apps/viewer-api/src/resend.ts` to an address of it.
+- **If messages stop arriving:** check that the visitor saw "Thank you" (sent) and not "Not sent".
+  Then:
+  - look at the Resend dashboard (Emails, Logs);
+  - look at Vercel's function logs: `contact.not_sent` names Resend's status;
+  - the Resend free plan sends 100 emails a day.
+- **Spam:** robots that fill the hidden field are dropped silently, and an address may send 3
+  messages per 10 minutes. A flood needs a rate-limit rule on `/api/v1/contact` in Vercel →
+  Firewall.
+
 ## Targets: recovery, service levels, performance
 
 | Target | Value | How it is met, and checked |

@@ -1,18 +1,20 @@
 /**
  * The viewer API (MODELORA.md 9.4): seven read-only endpoints under `/api/v1`, as one
- * web-standard handler that routes by pathname (V-14.3b).
+ * web-standard handler that routes by pathname (V-14.3b). Beside them, `POST /api/v1/contact`
+ * (D-073) emails a visitor's message to the maintainer: it never touches the database.
  *
  * Cache rules: each answer names its CDN lifetime in `Cache-Control`. An hour is immutable only
  * under the address that names its current `rev`; asked for without a `rev`, or with a stale one,
  * it is given a short life so a redaction is never pinned in a cache for a year.
  */
-import { API_PREFIX, PUBLISHED_ENDPOINTS, PublishedCitizenProfileSchema, isDateId, isHourId, type ApiError } from '@modelora/contracts/published';
+import { API_PREFIX, CONTACT_PATH, PUBLISHED_ENDPOINTS, PublishedCitizenProfileSchema, isDateId, isHourId, type ApiError } from '@modelora/contracts/published';
 import type { Logger } from '@modelora/utilities';
 
 import type { PublishedReader, Stored } from './reader.ts';
 
 export type Handler = (request: Request) => Promise<Response>;
-export type HandlerOptions = { reader: PublishedReader; logger: Logger };
+/** `contact`: the contact form's route, or null when the form is not set up (no email service configured). */
+export type HandlerOptions = { reader: PublishedReader; logger: Logger; contact?: ((request: Request) => Promise<Response>) | null };
 
 const JSON_TYPE = 'application/json; charset=utf-8';
 /** A missing hour is usually one that is about to be published, so its absence is not kept long. */
@@ -114,14 +116,17 @@ function answerFor(reader: PublishedReader, url: URL, resource: string | undefin
 
 export function createHandler(options: HandlerOptions): Handler {
   const { reader, logger } = options;
+  const contact = options.contact ?? null;
 
   async function route(request: Request): Promise<Response> {
     const url = new URL(request.url);
     const parts = routeOf(url);
     if (parts === null) return noSuchEndpoint();
-    if (request.method !== 'GET' && request.method !== 'HEAD') return failure(405, 'bad_request', 'only GET is supported', 'no-store', { allow: 'GET, HEAD' });
-
     const [resource, id, ...rest] = parts;
+    if (resource === CONTACT_PATH.slice(1) && id === undefined) {
+      return contact === null ? failure(503, 'unavailable', 'the contact form is not set up', 'no-store') : contact(request);
+    }
+    if (request.method !== 'GET' && request.method !== 'HEAD') return failure(405, 'bad_request', 'only GET is supported', 'no-store', { allow: 'GET, HEAD' });
     if (rest.length > 0) return noSuchEndpoint();
     return (await answerFor(reader, url, resource, id)) ?? noSuchEndpoint();
   }

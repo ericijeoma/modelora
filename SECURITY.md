@@ -10,7 +10,8 @@ within seven days. Please give the owner a reasonable time to fix it before you 
 
 ## What is in scope
 
-- The live site and its API: https://modelora-umber.vercel.app (pages, `/api/v1/*`).
+- The live site and its API: https://modelora-umber.vercel.app (pages, `/api/v1/*`, including the
+  contact form's `POST /api/v1/contact`).
 - The code in this repository: the hourly job, the viewer, the viewer API, the workflows.
 
 Out of scope: denial-of-service tests against the live site, social engineering, and findings in
@@ -18,6 +19,10 @@ third-party services (GitHub, Vercel, Turso, Groq, cron-job.org, healthchecks.io
 to them.
 
 ## How the system is protected
+
+- **The contact form** emails the message as plain text and stores nothing. It is limited in
+  size, checked against a schema, guarded by a hidden field for robots, and limited to a few
+  messages per address. The maintainer's address and the email key stay on the server.
 
 - **Two tokens.** The public side holds only a read-only database token, and it may query only the
   `published_*` tables. The read-write token is a GitHub Actions secret, used by the hourly job

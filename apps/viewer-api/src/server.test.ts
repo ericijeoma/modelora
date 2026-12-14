@@ -6,7 +6,7 @@ import { TemporaryFolders } from '@modelora/testkit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { Handler } from './handler.ts';
-import { fileFor, startServer } from './server.ts';
+import { MAX_BODY_BYTES, fileFor, startServer } from './server.ts';
 
 const folders = new TemporaryFolders();
 let site = '';
@@ -39,6 +39,29 @@ beforeAll(async () => {
 afterAll(async () => {
   await close();
   await folders.removeAll();
+});
+
+describe('a POST passed on to the handler (D-073)', () => {
+  it('passes the body, its type and the sender\'s address, and refuses a body that is too large', async () => {
+    const received: { method: string; type: string | null; from: string | null; body: string }[] = [];
+    const echo: Handler = async (request) => {
+      received.push({ method: request.method, type: request.headers.get('content-type'), from: request.headers.get('x-forwarded-for'), body: await request.text() });
+      return new Response('{"sent":true}', { status: 200, headers: { 'content-type': 'application/json' } });
+    };
+    const started = await startServer({ handler: echo, port: 0 });
+    try {
+      const answer = await fetch(`${started.url}/api/v1/contact`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"message":"hello"}' });
+      expect(answer.status).toBe(200);
+      const [first] = received;
+      expect(first?.from).toMatch(/127\.0\.0\.1/);
+      expect(received).toEqual([{ method: 'POST', type: 'application/json', from: first?.from ?? null, body: '{"message":"hello"}' }]);
+      const tooLarge = await fetch(`${started.url}/api/v1/contact`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: 'x'.repeat(MAX_BODY_BYTES + 1) });
+      expect(tooLarge.status).toBe(413);
+      expect(received).toHaveLength(1);
+    } finally {
+      await started.close();
+    }
+  });
 });
 
 describe('the headers the host adds (vercel.json)', () => {

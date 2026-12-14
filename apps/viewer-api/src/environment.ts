@@ -5,8 +5,10 @@
  */
 import { ConfigError, createLogger, type LogSink } from '@modelora/utilities';
 
+import { contactRoute, type Sender } from './contact.ts';
 import { createHandler, type Handler } from './handler.ts';
 import { openReader, type PublishedReader, type ReaderOptions } from './reader.ts';
+import { resendSender } from './resend.ts';
 
 export type ApiEnvironment = Readonly<Record<string, string | undefined>>;
 
@@ -40,10 +42,23 @@ export function lazyReader(open: () => PublishedReader): PublishedReader {
   };
 }
 
-/** The handler for an environment. Whatever is wrong with the environment is answered as 503 and logged. */
-export function environmentHandler(environment: ApiEnvironment, sink?: LogSink): Handler {
-  // The values are cut out of every log line, should one ever find its way into an error message.
-  const scrub = [environment.TURSO_READONLY_TOKEN, environment.TURSO_DATABASE_URL].filter(set);
+/** How the contact form sends its email: through Resend when both its key and the maintainer's address are set (D-073); otherwise it is not set up. */
+export function contactSender(environment: ApiEnvironment): Sender | null {
+  const apiKey = environment.RESEND_API_KEY;
+  const to = environment.CONTACT_TO;
+  return set(apiKey) && set(to) ? resendSender({ apiKey: apiKey.trim(), to: to.trim() }) : null;
+}
+
+/**
+ * The handler for an environment. Whatever is wrong with the environment is answered as 503 and
+ * logged. `send` replaces the email service, for a local server that must send nothing.
+ */
+export function environmentHandler(environment: ApiEnvironment, sink?: LogSink, options: { send?: Sender } = {}): Handler {
+  // The values are cut out of every log line, should one ever find its way into an error message:
+  // the database's address and token, the email service's key, and the maintainer's address.
+  const scrub = [environment.TURSO_READONLY_TOKEN, environment.TURSO_DATABASE_URL, environment.RESEND_API_KEY, environment.CONTACT_TO].filter(set);
   const logger = createLogger({ runId: 'viewer-api', component: 'viewer-api', scrub, ...(sink === undefined ? {} : { sink }) });
-  return createHandler({ reader: lazyReader(() => openReader(readerOptions(environment)).reader), logger });
+  const send = options.send ?? contactSender(environment);
+  const contact = send === null ? null : contactRoute({ send, logger, now: () => Date.now() });
+  return createHandler({ reader: lazyReader(() => openReader(readerOptions(environment)).reader), logger, contact });
 }

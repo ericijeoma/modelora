@@ -976,3 +976,16 @@ start them from now on (D-072).
     fix.
   - Afterwards: typecheck, lint, SonarJS and the complexity check clean; `pnpm test` 129 files,
     2,134 tests passed.
+- [x] **S10.10** Nightly checks run. 2026-12-14. Nightly run 49237357753 (started by the owner
+  07:41 UTC, ended 10:38 UTC, commit 2cd50ba): success. Its steps: the thirty-day scenario, the
+  soak of one year, the replay of the production log, the full mutation run. (The cron-job.org test
+  run 49246442227 followed it.)
+- **The contact form (D-073), 2026-12-14.**
+  - What was added: About → "Write to the maintainer", which opens the form; `POST /api/v1/contact`, emailed through Resend
+    with `RESEND_API_KEY` and `CONTACT_TO` set on Vercel by the owner; `ContactMessageSchema`; the
+    local server forwards a POST body and can write to an outbox.
+  - Tests: `contact.test.ts` (14), `resend.test.ts` (3), a server test of a forwarded POST,
+    `ui/contact.test.ts` (8), and `tests/e2e/contact.spec.ts` (under the production headers, axe
+    clean, the message read back from the outbox).
+  - `pnpm build:api` was rebuilt.
+

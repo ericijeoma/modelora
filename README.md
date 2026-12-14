@@ -178,6 +178,8 @@ colour tokens; there are no image files to load.
   redaction), its `rev` goes up, so caches fetch the new text.
 - **Read-only API.** It answers 7 endpoints from single-row reads of the `published_*` tables,
   behind Vercel's CDN.
+- **The contact form.** `POST /api/v1/contact` emails a visitor's message to the maintainer
+  through Resend. It stores nothing and never touches the database (D-073).
 
 ---
 
@@ -276,6 +278,8 @@ Secrets come from the environment, or from a `.env` file that git ignores. Copy
 | `TURSO_AUTH_TOKEN` | The job only: read and write. **Never on Vercel** | In production |
 | `TURSO_READONLY_TOKEN` | The viewer API: read only | In production |
 | `HEALTHCHECK_URL` | The job pings it after every completed run (dead-man switch) | No |
+| `RESEND_API_KEY` | The contact form (D-073): the Resend key. **Vercel only** | For the contact form |
+| `CONTACT_TO` | The contact form: the address messages go to. Never shown on the page. **Vercel only** | For the contact form |
 
 Everything that is not a secret is committed and validated at start-up:
 

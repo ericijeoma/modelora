@@ -6,6 +6,8 @@ All notable changes to Modelora. Dates are UTC. The decisions behind each change
 ## [Unreleased]
 
 ### Added
+- A contact form (D-073): visitors report problems or suggest improvements, emailed to the
+  maintainer through Resend. Nothing is stored.
 - Search and sharing:
   - a canonical address, structured data (JSON-LD), `robots.txt` and `sitemap.xml`;
   - icons drawn from the theme: `favicon.svg`, `favicon.ico`, `apple-touch-icon.png`;

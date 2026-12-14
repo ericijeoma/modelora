@@ -5,7 +5,7 @@
  * also asked that the panel list no news sources (they are in docs/CREDITS.md) and that the
  * contact stay anonymous for now: with no address, the panel has no contact section at all.
  */
-import { el } from './dom.ts';
+import { button, el } from './dom.ts';
 
 /** Section 15.3, sentence by sentence. The first sentence stays visible under the title at all times. */
 export const DISCLAIMER = [
@@ -30,7 +30,11 @@ export const CREDITS: readonly { what: string; who: string; licence: string }[] 
   { what: 'Pictures', who: 'Drawn by the page itself, in code', licence: 'Part of Modelora' },
 ];
 
-export function aboutPanel(contact: string | null = CONTACT_ADDRESS): HTMLElement {
+/**
+ * `onWrite`: opens the contact form (D-073). The form lets a visitor write without the
+ * maintainer's address ever being shown: the contact stays anonymous (HG-3).
+ */
+export function aboutPanel(contact: string | null = CONTACT_ADDRESS, onWrite: (() => void) | null = null): HTMLElement {
   return el('div', { class: 'about' }, [
     el('h3', { text: 'What Modelora is' }),
     el('p', { text: 'Modelora is a small village that runs by itself. Each of its citizens is an imaginary portrait of a real AI model: when a model is released, a newcomer walks in at the gate; when one learns something new, so does its citizen; when one is retired, the village holds a funeral. Every hour the village lives one more hour, and this page shows it as it happens.' }),
@@ -39,6 +43,13 @@ export function aboutPanel(contact: string | null = CONTACT_ADDRESS): HTMLElemen
     el('h3', { text: 'Credits' }),
     el('ul', { class: 'credits' }, CREDITS.map((credit) => el('li', {}, [el('strong', { text: credit.what }), `: ${credit.who}. `, el('span', { class: 'soft', text: credit.licence })]))),
     ...(contact === null ? [] : [el('h3', { text: 'Contact' }), el('p', { id: 'contact' }, [el('a', { text: contact.replace(/^mailto:/, ''), attrs: { href: contact, rel: 'noopener' } })])]),
+    ...(onWrite === null
+      ? []
+      : [
+          el('h3', { text: 'Write to the maintainer' }),
+          el('p', { text: 'Found something wrong, or have an idea to make the village better?' }),
+          button('Write to the maintainer', onWrite, { id: 'open-contact' }),
+        ]),
     el('p', {}, [el('a', { text: 'Village status', attrs: { href: '/status/' } })]),
   ]);
 }

@@ -776,3 +776,80 @@ dialog > header {
     animation: none !important;
   }
 }
+
+/* The contact panel (D-073). */
+.contact {
+  display: grid;
+  gap: 12px;
+}
+
+.contact .field {
+  display: grid;
+  gap: 4px;
+}
+
+.contact label {
+  font-weight: 600;
+}
+
+.contact input[type='text'],
+.contact input[type='email'],
+.contact textarea {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--parchment);
+  color: var(--ink);
+  font: inherit;
+}
+
+.contact textarea {
+  resize: vertical;
+}
+
+.contact-kinds {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.contact-kinds legend {
+  padding: 0 4px;
+  font-weight: 600;
+}
+
+.contact-kinds .choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.contact-kinds .choice label {
+  font-weight: 400;
+}
+
+/* Out of sight and out of reach for people; a robot that fills in every field fills this one too. */
+.contact-trap {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.contact #contact-send {
+  justify-self: start;
+}
+
+.contact-status:empty {
+  display: none;
+}
+
+.contact-thanks {
+  font-weight: 600;
+}
+

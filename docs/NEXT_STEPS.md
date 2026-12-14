@@ -11,7 +11,7 @@ owner's machine only (P-001), and its Section 16 is the checklist.
 |---|---|
 | 0 to 8 | Done; Gate 8 passed 2026-12-12 |
 | 9, production | Done; Gate 9 passed 2026-12-13. The village was founded at 2026-12-13T13 and has been live since |
-| 10, autonomy drills | S10.1 to S10.8 done (PROGRESS "Stage 10"). **S10.9 and S10.10 open** (below) |
+| 10, autonomy drills | S10.1 to S10.8 and S10.10 done (PROGRESS "Stage 10"). **S10.9 open** (below) |
 | 11, go-live | Open: the 7-day hands-off run ends at about **13:00 UTC on 2026-12-20** |
 
 **Human gates:**
@@ -62,20 +62,11 @@ At 07:30 UTC on 2026-12-14, 2026-12-13 read: `gpt-oss-120b` 10 requests and 21,4
 
 ### S10.10: one green Nightly
 
-The owner started it by hand: run **49237357753** (07:41 UTC, 2026-12-14). A second, from the
-cron-job.org test, is queued behind it (49246442227). Check:
-
-```
-curl -s -A "status-check" "https://api.github.com/repos/ericijeoma/modelora/actions/runs/49237357753" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const r=JSON.parse(s);console.log(r.status,r.conclusion,r.updated_at)})'
-```
-
-`completed success` closes S10.10. On a failure, the workflow opens an issue holding the failing
-output; read it, fix the cause, and run Nightly again. The GitHub API allows 60 anonymous
-requests an hour: poll sparingly.
+Done 2026-12-14: run 49237357753, success (PROGRESS).
 
 ### Gate 10
 
-Once S10.9 and S10.10 are ticked, every item of Stage 10 is recorded:
+Once S10.9 is ticked, every item of Stage 10 is recorded:
 1. Change `pnpm gate:9` to `pnpm gate:10` in `.github/workflows/ci.yml`.
 2. When that CI run is green, run the owner-machine checks on the owner's machine (they need
    `.env`): `node scripts/gate.ts 10 --only S10.1`, and so on. Stage 10's checks are records, so

@@ -1377,6 +1377,52 @@ scene comes a few times an hour; between them the village was silent.
   the repository (`deployment_status` never fires). It now runs when CI passes on `main`
   (`workflow_run`). Vercel has deployed by then.
 
+### D-073 A contact form, emailed through Resend (2026-12-14)
+
+- **Asked by the owner:** "add a contact form so that users can reach out to me with their issues
+  or improvements". The owner set two Vercel environment variables: `RESEND_API_KEY` (the Resend
+  key) and `CONTACT_TO` (the address that receives the messages).
+- **Design:**
+  - The About panel has a "Write to the maintainer" button that opens the form. A visitor
+    chooses a kind (something is wrong, an idea, something else), writes 10 to 4,000 characters,
+    and may add a name and a reply address.
+  - The way in is About, not the control bar. A fourth button in the bar's last group made the
+    bar wrap to three rows on a 390 px phone (141 px against the 120 px of the e2e check of 10.4),
+    and that check stayed as it is.
+  - The HG-3 test of the About panel had checked that the panel never says "contact". It now
+    checks what HG-3 decided: no address anywhere (no `mailto:` and no `@`), with the form
+    offered only when the page wires it.
+  - The panel posts JSON to `POST /api/v1/contact`, served by the same Vercel function as the
+    seven read endpoints. The contact route never touches the database, so R9 (only
+    `published_*`, read-only token) still holds.
+  - The contract is `ContactMessageSchema` in `@modelora/contracts/published`, shared by the page
+    and the function.
+- **Sending.** The function sends one plain-text email through Resend's API: the kind in the
+  subject, the visitor's words only in the body, and the visitor's address as `reply_to`.
+  - The sender is `onboarding@resend.dev`, which Resend allows without a verified domain. It
+    delivers only to the address the Resend account was opened with, so `CONTACT_TO` must be
+    that address until a domain is verified. Then `RESEND_FROM` in
+    `apps/viewer-api/src/resend.ts` changes to an address of that domain.
+- **Privacy:**
+  - Nothing is stored. The page says so.
+  - `CONTACT_TO` and the key never reach the page, an answer or a log line: both are cut out of
+    every log line, as the database's secrets are.
+  - The About panel still shows no address (HG-3).
+- **Abuse:**
+  - JSON only, at most 16 KB, validated against the schema.
+  - A hidden field (`website`): a robot that fills it in is told "sent" and nothing is sent.
+  - At most 3 messages per address per 10 minutes, counted in each instance of the function. A
+    determined flood needs a Vercel Firewall rule too (PRODUCTION_READINESS S-04).
+  - A failure of Resend is a 503 with "please try again later", and its status is logged.
+- **Tests:**
+  - `apps/viewer-api/src/contact.test.ts`, `resend.test.ts`, and the server forwarding a POST body;
+  - `apps/viewer/src/ui/contact.test.ts`;
+  - `tests/e2e/contact.spec.ts`, under the production headers, with axe on the panel. The local
+    server writes to an outbox file (`--contact-outbox`) instead of emailing, so no test sends
+    mail.
+- **Contract change.** `ApiErrorSchema` gains the code `rate_limited`. The seven endpoints of 9.4
+  are unchanged.
+
 ## Proposed changes
 
 ### P-001 `MODELORA.md` is git-ignored, but S0.7 and S8.1 assume it is in the repository

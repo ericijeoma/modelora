@@ -23,8 +23,9 @@ import { Player, quietSinceMs, type LoadedHour, type PlayerView } from '../playb
 import { poseAt } from '../playback/timeline.ts';
 import { Stage, type Life } from '../render/stage.ts';
 import { readStored, writeStored, type StorageSource } from '../storage/safe-storage.ts';
-import { DISCLAIMER_FIRST_SENTENCE, aboutPanel } from '../ui/about.ts';
+import { CONTACT_ADDRESS, DISCLAIMER_FIRST_SENTENCE, aboutPanel } from '../ui/about.ts';
 import { citizenCard } from '../ui/card.ts';
+import { contactPanel } from '../ui/contact.ts';
 import { portraitCanvas } from '../ui/portrait.ts';
 import { ChronicleView, chronicleEntries, type ChronicleEntry } from '../ui/chronicle.ts';
 import { el, need, needOf } from '../ui/dom.ts';
@@ -722,7 +723,11 @@ class Village {
       this.#openFollowList();
     });
     click('open-about', () => {
-      this.#panel.show('about', 'About Modelora', [aboutPanel()]);
+      this.#panel.show('about', 'About Modelora', [
+        aboutPanel(CONTACT_ADDRESS, () => {
+          this.#panel.show('contact', 'Write to the maintainer', [contactPanel({ send: (message) => this.#client.contact(message) })]);
+        }),
+      ]);
     });
     click('open-sound', () => {
       this.#lastHud = 0;

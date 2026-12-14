@@ -1012,7 +1012,7 @@ const uuid = (version) => {
 	if (!version) return /^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/;
 	return new RegExp(`^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-${version}[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$`);
 };
-const email = /^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$/;
+const email$1 = /^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$/;
 const _emoji$1 = `^(?=[\\s\\S]*[\\p{Extended_Pictographic}\\p{Regional_Indicator}\\u20E3])[\\p{Extended_Pictographic}\\p{Emoji_Component}]+$`;
 function emoji() {
 	return new RegExp(_emoji$1, "u");
@@ -1542,7 +1542,7 @@ const $ZodUUID = $constructor("$ZodUUID", (inst, def) => {
 	$ZodStringFormat.init(inst, def);
 });
 const $ZodEmail = $constructor("$ZodEmail", (inst, def) => {
-	def.pattern ?? (def.pattern = email);
+	def.pattern ?? (def.pattern = email$1);
 	$ZodStringFormat.init(inst, def);
 });
 function canParseURL(input) {
@@ -5087,6 +5087,9 @@ const ZodEmail = $constructor("ZodEmail", (inst, def) => {
 	$ZodEmail.init(inst, def);
 	ZodStringFormat.init(inst, def);
 });
+function email(params) {
+	return _email(ZodEmail, params);
+}
 const ZodGUID = $constructor("ZodGUID", (inst, def) => {
 	$ZodGUID.init(inst, def);
 	ZodStringFormat.init(inst, def);
@@ -7830,10 +7833,31 @@ strictObject({ error: strictObject({
 	code: _enum([
 		"bad_request",
 		"not_found",
-		"unavailable"
+		"unavailable",
+		"rate_limited"
 	]),
 	message: text$1(200)
 }) });
+const CONTACT_KINDS = [
+	"problem",
+	"idea",
+	"other"
+];
+const CONTACT_LIMITS = {
+	messageMin: 10,
+	messageMax: 4e3,
+	name: 100,
+	email: 200,
+	website: 200
+};
+const ContactMessageSchema = strictObject({
+	kind: _enum(CONTACT_KINDS),
+	message: string$1().trim().min(CONTACT_LIMITS.messageMin).max(CONTACT_LIMITS.messageMax),
+	name: string$1().trim().max(CONTACT_LIMITS.name),
+	email: union([literal(""), email().max(CONTACT_LIMITS.email)]),
+	website: string$1().max(CONTACT_LIMITS.website)
+});
+strictObject({ sent: literal(true) });
 // node_modules/.pnpm/pino-std-serializers@7.1.0/node_modules/pino-std-serializers/lib/err-helpers.js
 var require_err_helpers = __commonJSMin(((exports, module) => {
 	const isErrorLike = (err) => {
@@ -11416,6 +11440,102 @@ function createLogger(options) {
 		component: options.component
 	});
 }
+const CONTACT_RATE = {
+	messages: 3,
+	windowMs: 6e5
+};
+const KIND_LABELS = {
+	problem: "A problem",
+	idea: "An idea",
+	other: "A message"
+};
+const NO_STORE = {
+	"content-type": "application/json; charset=utf-8",
+	"cache-control": "no-store",
+	"x-content-type-options": "nosniff"
+};
+function answer(status, body, extra = {}) {
+	return new Response(JSON.stringify(body), {
+		status,
+		headers: {
+			...NO_STORE,
+			...extra
+		}
+	});
+}
+const refuse = (status, code, message, extra = {}) => answer(status, { error: {
+	code,
+	message
+} }, extra);
+function senderOf(request) {
+	const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "";
+	return forwarded === "" ? request.headers.get("x-real-ip") ?? "unknown" : forwarded;
+}
+function emailOf(message) {
+	const from = message.name === "" ? "someone who left no name" : message.name;
+	const reply = message.email === "" ? "No reply address was given." : `Reply to: ${message.email}`;
+	const text = [
+		`${KIND_LABELS[message.kind]} from ${from}, through the contact form of Modelora.`,
+		reply,
+		"",
+		message.message,
+		""
+	].join("\n");
+	return {
+		subject: `Modelora: ${KIND_LABELS[message.kind].toLowerCase()} from a visitor`,
+		text,
+		replyTo: message.email === "" ? null : message.email
+	};
+}
+function parsedJson(text) {
+	try {
+		return JSON.parse(text);
+	} catch (error) {
+		if (error instanceof SyntaxError) return void 0;
+		throw error;
+	}
+}
+var RateLimit = class {
+	#sent = new Map();
+	take(address, nowMs) {
+		const recent = (this.#sent.get(address) ?? []).filter((at) => nowMs - at < CONTACT_RATE.windowMs);
+		if (recent.length >= CONTACT_RATE.messages) {
+			this.#sent.set(address, recent);
+			return false;
+		}
+		this.#sent.set(address, [...recent, nowMs]);
+		for (const [known, times] of this.#sent) if (times.every((at) => nowMs - at >= CONTACT_RATE.windowMs)) this.#sent.delete(known);
+		return true;
+	}
+};
+function contactRoute(options) {
+	const limit = new RateLimit();
+	return async (request) => {
+		if (request.method !== "POST") return refuse(405, "bad_request", "send a message with POST", { allow: "POST" });
+		if (!(request.headers.get("content-type") ?? "").startsWith("application/json")) return refuse(415, "bad_request", "the message must be sent as JSON");
+		if (Number(request.headers.get("content-length") ?? "0") > 16384) return refuse(413, "bad_request", "the message is too long");
+		const text = await request.text();
+		if (new TextEncoder().encode(text).length > 16384) return refuse(413, "bad_request", "the message is too long");
+		const checked = ContactMessageSchema.safeParse(parsedJson(text));
+		if (!checked.success) return refuse(400, "bad_request", `the message needs a kind (${CONTACT_KINDS.join(", ")}) and 10 to 4,000 characters of text; a reply address, when given, must be an email address`);
+		const message = checked.data;
+		if (message.website !== "") {
+			options.logger.info("contact.robot");
+			return answer(200, { sent: true });
+		}
+		if (!limit.take(senderOf(request), options.now())) {
+			options.logger.warn("contact.rate_limited");
+			return refuse(429, "rate_limited", "too many messages from here; please try again in a few minutes", { "retry-after": String(CONTACT_RATE.windowMs / 1e3) });
+		}
+		const outcome = await options.send(emailOf(message));
+		if (!outcome.sent) {
+			options.logger.error("contact.not_sent", { reason: outcome.reason });
+			return refuse(503, "unavailable", "the message could not be sent just now; please try again later", { "retry-after": "60" });
+		}
+		options.logger.info("contact.sent", { kind: message.kind });
+		return answer(200, { sent: true });
+	};
+}
 // apps/viewer-api/src/handler.ts
 const JSON_TYPE = "application/json; charset=utf-8";
 function cacheControl(seconds, immutable = false) {
@@ -11494,12 +11614,14 @@ function answerFor(reader, url, resource, id) {
 }
 function createHandler(options) {
 	const { reader, logger } = options;
+	const contact = options.contact ?? null;
 	async function route(request) {
 		const url = new URL(request.url);
 		const parts = routeOf(url);
 		if (parts === null) return noSuchEndpoint();
-		if (request.method !== "GET" && request.method !== "HEAD") return failure(405, "bad_request", "only GET is supported", "no-store", { allow: "GET, HEAD" });
 		const [resource, id, ...rest] = parts;
+		if (resource === "/contact".slice(1) && id === void 0) return contact === null ? failure(503, "unavailable", "the contact form is not set up", "no-store") : contact(request);
+		if (request.method !== "GET" && request.method !== "HEAD") return failure(405, "bad_request", "only GET is supported", "no-store", { allow: "GET, HEAD" });
 		if (rest.length > 0) return noSuchEndpoint();
 		return await answerFor(reader, url, resource, id) ?? noSuchEndpoint();
 	}
@@ -18140,6 +18262,42 @@ var SqlPublishedReader = class {
 		}
 	}
 };
+// apps/viewer-api/src/resend.ts
+const RESEND_URL = "https://api.resend.com/emails";
+const RESEND_FROM = "Modelora contact form <onboarding@resend.dev>";
+const RESEND_TIMEOUT_MS = 1e4;
+function resendSender(options) {
+	const fetchOf = options.fetch ?? ((input, init) => fetch(input, init));
+	return async (email) => {
+		const body = JSON.stringify({
+			from: RESEND_FROM,
+			to: [options.to],
+			subject: email.subject,
+			text: email.text,
+			...email.replyTo === null ? {} : { reply_to: email.replyTo }
+		});
+		const [sent] = await Promise.allSettled([fetchOf(RESEND_URL, {
+			method: "POST",
+			headers: {
+				authorization: `Bearer ${options.apiKey}`,
+				"content-type": "application/json"
+			},
+			body,
+			signal: AbortSignal.timeout(options.timeoutMs ?? RESEND_TIMEOUT_MS)
+		})]);
+		if (sent.status === "rejected") {
+			const reason = sent.reason;
+			return {
+				sent: false,
+				reason: reason instanceof Error && reason.name === "TimeoutError" ? "resend: no answer in time" : "resend: unreachable"
+			};
+		}
+		return sent.value.ok ? { sent: true } : {
+			sent: false,
+			reason: `resend: answered ${String(sent.value.status)}`
+		};
+	};
+}
 // apps/viewer-api/src/environment.ts
 const LOCAL_DATABASE = "file:./.data/modelora.db";
 const set = (value) => value !== void 0 && value.trim() !== "";
@@ -18167,16 +18325,36 @@ function lazyReader(open) {
 		health: async () => reader().health()
 	};
 }
-function environmentHandler(environment, sink) {
+function contactSender(environment) {
+	const apiKey = environment.RESEND_API_KEY;
+	const to = environment.CONTACT_TO;
+	return set(apiKey) && set(to) ? resendSender({
+		apiKey: apiKey.trim(),
+		to: to.trim()
+	}) : null;
+}
+function environmentHandler(environment, sink, options = {}) {
 	const logger = createLogger({
 		runId: "viewer-api",
 		component: "viewer-api",
-		scrub: [environment.TURSO_READONLY_TOKEN, environment.TURSO_DATABASE_URL].filter(set),
+		scrub: [
+			environment.TURSO_READONLY_TOKEN,
+			environment.TURSO_DATABASE_URL,
+			environment.RESEND_API_KEY,
+			environment.CONTACT_TO
+		].filter(set),
 		...sink === void 0 ? {} : { sink }
+	});
+	const send = options.send ?? contactSender(environment);
+	const contact = send === null ? null : contactRoute({
+		send,
+		logger,
+		now: () => Date.now()
 	});
 	return createHandler({
 		reader: lazyReader(() => openReader(readerOptions(environment)).reader),
-		logger
+		logger,
+		contact
 	});
 }
 // apps/viewer-api/src/vercel.ts

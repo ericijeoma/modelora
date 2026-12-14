@@ -36,10 +36,19 @@ describe('the About panel (S7.23, S7.25, 15.3)', () => {
   });
 
   it('keeps the contact anonymous until the owner gives an address, and shows it once given', () => {
-    // HG-3: the owner keeps the contact anonymous for now; there is no contact section at all.
+    // HG-3: the owner keeps the contact anonymous: no address anywhere in the panel. The contact
+    // form of D-073 lets a visitor write without one; it is offered only when the page wires it.
     expect(CONTACT_ADDRESS).toBeNull();
     expect(aboutPanel().querySelector('#contact')).toBeNull();
-    expect(aboutPanel().textContent).not.toMatch(/contact/i);
+    expect(aboutPanel().textContent).not.toMatch(/contact|maintainer/i);
+    let opened = 0;
+    const withForm = aboutPanel(CONTACT_ADDRESS, () => {
+      opened += 1;
+    });
+    expect(withForm.querySelector('a[href^="mailto:"]')).toBeNull();
+    expect(withForm.textContent).not.toMatch(/@/);
+    withForm.querySelector<HTMLButtonElement>('#open-contact')?.click();
+    expect(opened).toBe(1);
     const link = aboutPanel('mailto:keeper@example.test').querySelector('#contact a');
     expect([link?.getAttribute('href'), link?.textContent]).toEqual(['mailto:keeper@example.test', 'keeper@example.test']);
     expect(aboutPanel('https://example.test/contact').querySelector('#contact a')?.textContent).toBe('https://example.test/contact');

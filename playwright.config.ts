@@ -2,6 +2,8 @@ import { defineConfig, devices } from '@playwright/test';
 
 /** The instant the end-to-end tests hold the village at: twenty minutes into the demo village's last seeded hour. */
 export const E2E_NOW = '2026-12-10T12:20:00Z';
+/** Where the local server writes the contact form's messages instead of emailing them (D-073). */
+export const E2E_CONTACT_OUTBOX = '.data/e2e/contact-outbox.jsonl';
 const PORT = 4173;
 
 // End-to-end tests (MODELORA.md 11.2): the built viewer and the viewer API on this machine,
@@ -28,7 +30,7 @@ export default defineConfig({
   },
   webServer: {
     // Building, and seeding the demo village the first time, take a few minutes on a slow machine.
-    command: `pnpm --filter @modelora/viewer build && pnpm exec node scripts/serve.ts --port ${String(PORT)} --now ${E2E_NOW}`,
+    command: `pnpm --filter @modelora/viewer build && pnpm exec node scripts/serve.ts --port ${String(PORT)} --now ${E2E_NOW} --contact-outbox ${E2E_CONTACT_OUTBOX}`,
     url: `http://127.0.0.1:${String(PORT)}/api/v1/manifest`,
     reuseExistingServer: false,
     timeout: 600_000,
