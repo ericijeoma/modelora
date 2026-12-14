@@ -964,3 +964,15 @@ start them from now on (D-072).
     only), so from outside the site looked the same, with the same ETag.
   - Readiness verdict: READY WITH RISKS (`docs/PRODUCTION_READINESS_REPORT.md`).
 
+- **No request for a day before the founding, 2026-12-14.**
+  - The owner saw `GET /api/v1/days/2026-12-12 404` in the console. The village was founded on
+    the 13th, and the stack showed the player loading an hour of the 12th.
+  - Not reproduced from outside: a fresh visit with the recap tour, Episodes, replaying day 1 and
+    the scrubber all asked for the 13th and 14th only. Whatever the path, the request was for
+    something that never existed.
+  - The player now knows the founding hour, and takes any earlier hour as unpublished without
+    asking the API. The Chronicle does not fetch a day before the founding day.
+  - Test: `player.test.ts` "asks nothing for an hour before the founding", which fails without the
+    fix.
+  - Afterwards: typecheck, lint, SonarJS and the complexity check clean; `pnpm test` 129 files,
+    2,134 tests passed.

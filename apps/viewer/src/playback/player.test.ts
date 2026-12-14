@@ -28,7 +28,7 @@ function day(date: DateId, hours: [HourId, number][], closed = false): Published
 
 type World = { days: Map<DateId, PublishedDay | Error>; hours: Map<HourId, PublishedHour | Error>; states: Map<HourId, PublishedState | Error>; asked: string[]; now: number };
 
-function setup(latestHour: HourId | null = '2026-12-22T14'): { world: World; player: Player } {
+function setup(latestHour: HourId | null = '2026-12-22T14', foundingHour: HourId | null = null): { world: World; player: Player } {
   const world: World = { days: new Map(), hours: new Map(), states: new Map(), asked: [], now: at('2026-12-22T14:10:00Z') };
   const give = <T,>(found: T | Error | undefined, path: string): Promise<T> => {
     if (found === undefined) return Promise.reject(new DataError('not_found', path, `${path} is not published`));
@@ -37,6 +37,7 @@ function setup(latestHour: HourId | null = '2026-12-22T14'): { world: World; pla
   const player = new Player({
     map: MAP,
     latestHour,
+    foundingHour,
     now: () => world.now,
     data: {
       day: (date) => { world.asked.push(`day ${date}`); return give(world.days.get(date), `/days/${date}`); },
@@ -287,6 +288,21 @@ describe('the player (10.6)', () => {
     const fromState = stateFails.player.view(at('2026-12-22T14:10:00Z')).failure;
     expect(fromState).toMatchObject({ failure: 'invalid', path: '/hours/2026-12-22T14', message: 'the hour could not be prepared' });
     expect(fromState?.cause).toBe(boom);
+  });
+
+  it('asks nothing for an hour before the founding: it was never published (no 404 in the console)', async () => {
+    const { world, player } = setup('2026-12-13T13', '2026-12-13T13');
+    publish(world, '2026-12-13T13');
+    // An hour of the day before the founding, and one of the founding day before its hour.
+    for (const instant of ['2026-12-12T23:30:00Z', '2026-12-13T05:00:00Z']) {
+      player.view(at(instant));
+      await settle();
+    }
+    // Nothing was asked of the day before the founding, nor of an hour before it. (The village is
+    // shown as it last was meanwhile: the founding hour, which is asked for as usual.)
+    expect(world.asked.filter((asked) => asked.includes('2026-12-12') || asked.includes('T05'))).toEqual([]);
+    expect(world.asked).toContain('hour 2026-12-13T13@1');
+    expect(player.view(at('2026-12-13T05:00:00Z')).outOfScript).toBe(true);
   });
 
   it('takes a day that is not published at all for a day with no hours', async () => {

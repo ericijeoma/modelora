@@ -57,12 +57,15 @@ export class Player {
   #failure: DataError | null = null;
   /** Shown while nothing else is: the last hour the village published. */
   #fallback: HourId | null;
+  /** The first hour the village lived. Nothing before it was ever published, so nothing before it is asked for. */
+  readonly #foundingHour: HourId | null;
 
-  constructor(options: { data: PlayerData; map: PublishedMap; latestHour: HourId | null; now: () => number }) {
+  constructor(options: { data: PlayerData; map: PublishedMap; latestHour: HourId | null; foundingHour: HourId | null; now: () => number }) {
     this.#data = options.data;
     this.#map = options.map;
     this.#now = options.now;
     this.#fallback = options.latestHour;
+    this.#foundingHour = options.foundingHour;
   }
 
   /** Tells the player of a newer last published hour, from a fresh manifest. */
@@ -121,6 +124,11 @@ export class Player {
 
   #want(hourId: HourId): void {
     if (this.#ready.has(hourId) || this.#loading.has(hourId)) return;
+    // An hour before the founding is known to be unpublished: the API is not asked, so it never answers 404.
+    if (this.#foundingHour !== null && hourId < this.#foundingHour) {
+      this.#missing.set(hourId, this.#now());
+      return;
+    }
     const missedAt = this.#missing.get(hourId);
     if (missedAt !== undefined && this.#now() - missedAt < RETRY_MS) return;
     const settled = this.#load(hourId).then(

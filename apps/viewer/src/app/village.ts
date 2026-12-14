@@ -210,6 +210,7 @@ class Village {
       data: { day: (date) => client.day(date), hour: (hourId, rev) => client.hour(hourId, rev), state: (hourId) => client.state(hourId) },
       map,
       latestHour: manifest.latestHour,
+      foundingHour: manifest.foundingHour,
       now: deps.now,
     });
     this.#dayHours = new DayHours((hourId, rev) => client.hour(hourId, rev));
@@ -628,7 +629,10 @@ class Village {
   /** The Chronicle and the Storylines. */
   #story(realMs: number, reading: ClockReading, scene: HourScene): void {
     const date = dateIdAt(reading.townMs);
-    if (this.#dayAsked.date !== date || realMs - this.#dayAsked.at > MANIFEST_EVERY_MS) {
+    // No day before the founding day was ever published: it is not asked for (it would answer 404).
+    const founding = this.#manifest.foundingHour;
+    const beforeFounding = founding !== null && date < dateIdAt(hourStartMs(founding));
+    if (!beforeFounding && (this.#dayAsked.date !== date || realMs - this.#dayAsked.at > MANIFEST_EVERY_MS)) {
       this.#dayAsked = { date, at: realMs };
       void this.#client.day(date).then(
         (day) => {
