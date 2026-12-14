@@ -944,3 +944,11 @@ start them from now on (D-072).
   passed on 2cd50ba and `post-deploy.yml` started on its own: run 49239469453 (07:56 UTC),
   success. Before that, `check:live smoke` and `headers` passed by hand against the deployed
   2fc084f, the new security headers included.
+- **D-072 in place, 2026-12-14.** The owner made the cron-job.org jobs "Modelora daily" (every
+  day 04:23 Africa/Lagos, 03:23 UTC) and "Modelora nightly" (03:41 Lagos, 02:41 UTC). Both test
+  runs answered 204 and started runs: daily 49245079064 (08:32 UTC, success) and nightly
+  49246442227.
+- **The backup fix, proven on the real branch.** That daily run, on ac99ea9, wrote
+  `log/days/2026-12-12.jsonl.gz` beside 2026-12-13 (backups commit fd6d955). Restored from the
+  branch: 2 days, 11 ticks, 1,087 events, equal to production. `replay --verify`: "every
+  checkpoint matches", state `5d3a76479628`.
