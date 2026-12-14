@@ -36,7 +36,7 @@ U-28 [M] | PASS | API errors are short JSON (`{"error":{"code":"bad_request",...
 U-29 [M] | PASS | Threat model: section 9 below | c3774a7+
 U-30 [B] | PASS | `README.md`: purpose, environments, build, test, run, deploy, configure. Following it in a fresh clone: section 7 | c3774a7+
 U-31 [M] | PASS | `docs/ARCHITECTURE.md`; the README's diagrams and known limitations* | c3774a7+
-U-32 [M] | FAIL | SECURITY.md added; no LICENSE: the owner chooses one (package.json says UNLICENSED) | c3774a7+
+U-32 [M] | PASS | SECURITY.md; LICENSE (MIT, chosen by the owner 2026-12-14); package.json license MIT | ac99ea9+
 S-01 [B] | PASS | Every endpoint has a zod schema in `PUBLISHED_ENDPOINTS` (`@modelora/contracts/published`), and answers are validated against it in tests and by `check:live headers` | c3774a7+
 S-02 [B] | PASS | GET only; no request body is read. Vercel limits request size at the edge | c3774a7+
 S-03 [M] | PASS | Invalid paths answer a documented 400 or 404 with no state change (read-only). No list endpoint | c3774a7+

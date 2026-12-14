@@ -13,8 +13,8 @@ Once O-03 passes, the verdict is **READY WITH RISKS**, the risks being the major
 
 | Result | Count |
 |---|---|
-| PASS | 94 |
-| FAIL | 4 (all [M]) |
+| PASS | 95 |
+| FAIL | 3 (all [M]) |
 | UNKNOWN | 3 (1 [B], 2 [M]) |
 | Not applicable | sections D, L, M, N, Z, and the authentication checks S-06 to S-12 |
 
@@ -59,7 +59,6 @@ Once O-03 passes, the verdict is **READY WITH RISKS**, the risks being the major
 | ID | Result | What | Fix or owner |
 |---|---|---|---|
 | U-07 | UNKNOWN | Actions are pinned by commit hash ✔. Whether `main` requires a passing CI before merge is a repository setting the agent cannot read; the owner pushes to `main` directly | The owner: Settings → Branches → a rule for `main` requiring the `CI` check (it would mean working through pull requests) |
-| U-32 | FAIL | `SECURITY.md` is added ✔. There is no `LICENSE`: choosing one is the owner's legal decision (`package.json` says `UNLICENSED`, all rights reserved) | The owner chooses a licence (for example MIT, or keep it proprietary and say so) |
 | S-04 | FAIL | No rate limit at the origin. Every endpoint is a single-row read cached by Vercel's CDN (60 s to a year), so a burst is served from the cache; an uncached flood would reach Turso's read allowance | The owner can add a Vercel Firewall rate-limit rule on `/api/` (dashboard → Firewall) |
 | O-05 | FAIL | No canary or staged rollout. Vercel swaps a deployment atomically and can roll back at once (O-03); the hourly job has no traffic to split | Accepted for a one-page site: post-deploy checks (O-02) plus instant rollback |
 | F-11 | FAIL | Supported browsers are now written down (README). The browser tests run only in Chromium, at a wide and a narrow viewport | Add Firefox and WebKit projects to `playwright.config.ts` if they matter more than CI time |
@@ -104,7 +103,7 @@ Once O-03 passes, the verdict is **READY WITH RISKS**, the risks being the major
 | U-29 [M] | PASS* | Threat model: section 9 below |
 | U-30 [B] | PASS* | `README.md`: purpose, environments, build, test, run, deploy, configure. Following it in a fresh clone: section 7 |
 | U-31 [M] | PASS | `docs/ARCHITECTURE.md`; the README's diagrams and known limitations* |
-| U-32 [M] | FAIL | See 4 |
+| U-32 [M] | PASS | `SECURITY.md`; `LICENSE` (MIT, the owner's choice on 2026-12-14: "Add the license"), `package.json` `"license": "MIT"`; third-party fonts and sounds keep theirs (`docs/CREDITS.md`) |
 
 **S: backend (the viewer API)**
 
@@ -215,7 +214,7 @@ Once O-03 passes, the verdict is **READY WITH RISKS**, the risks being the major
 
 - **O-03:** a Vercel Instant Rollback drill, then a roll forward.
 - **U-07:** branch protection on `main`.
-- **U-32:** a licence.
+- **U-32:** done 2026-12-14 (MIT).
 - **O-10:** launch timing.
 - **S-04:** a Vercel Firewall rate limit, if wanted.
 - **S-18:** confirmed by the agent after tonight's backup (S10.1), not by a person.

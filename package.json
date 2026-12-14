@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "description": "An autonomous village whose citizens are portraits of real AI models.",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "packageManager": "pnpm@11.1.0",
   "engines": {
     "node": ">=24.0.0"

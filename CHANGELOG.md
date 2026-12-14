@@ -15,7 +15,7 @@ All notable changes to Modelora. Dates are UTC. The decisions behind each change
   script and no `eval`, `nosniff`, `X-Frame-Options: DENY`, a referrer policy and a permissions
   policy. Hashed build files are cached for a year as immutable. The local server sends the same
   headers, so the browser tests run under them.
-- `README.md`, `SECURITY.md`, this changelog, and the production-readiness report.
+- `README.md`, `SECURITY.md`, `LICENSE` (MIT), this changelog, and the production-readiness report.
 - `pnpm gate:9`, `gate:10` and `gate:11`, and `pnpm check:production founded|uptime|storage`
   (read-only).
 - An alert-drill switch on the Tick workflow.

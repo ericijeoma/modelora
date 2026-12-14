@@ -458,6 +458,7 @@ docs/             architecture, decisions, runbook, progress, audits
 
 ## License
 
-No open-source licence has been chosen yet. Until one is, the code is **all rights reserved**
-(`"license": "UNLICENSED"` in `package.json`). Fonts and sounds keep their own licences; see
-[`docs/CREDITS.md`](docs/CREDITS.md).
+The code is released under the [MIT License](LICENSE). The fonts (Fraunces and Inter, SIL Open
+Font License 1.1) and the sounds keep their own licences, listed in
+[`docs/CREDITS.md`](docs/CREDITS.md). The village's citizens are fiction: the names of AI models
+belong to their makers, and nothing here is endorsed by them.
