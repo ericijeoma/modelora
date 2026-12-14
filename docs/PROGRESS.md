@@ -1000,3 +1000,9 @@ start them from now on (D-072).
   - In production: commit 4ea60cd, CI and the post-deploy check green (11:41 and 11:43 UTC). The
     owner sent a message from the live site, and it arrived by email (12:20 UTC).
 
+**Gate 10:** passed 2026-12-14.
+- CI ran `pnpm gate:10` on 1f7520c and passed (run 49297214861, finished 13:44 UTC). That covers
+  stages 0 to 9 and every Stage 10 item.
+- Each Stage 10 check also passed here at 13:26 UTC (`node scripts/gate.ts 10 --only S10.n`,
+  S10.1 to S10.10).
+- Next: Stage 11, from about 13:00 UTC on 2026-12-20, when the seven hands-off days are over.

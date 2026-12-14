@@ -1,6 +1,6 @@
 # Next steps: where the build stands, and how to finish it
 
-Written 2026-12-14 at 09:00 UTC for whoever picks the work up: the owner, a new session, or
+Written 2026-12-14 at 09:00 UTC, brought up to date at 13:50 UTC, for whoever picks the work up: the owner, a new session, or
 another agent. Read this first, then `docs/PROGRESS.md` (the evidence, stage by stage) and
 `docs/RUNBOOK.md` (how to operate the village). The specification is `MODELORA.md`. It is on the
 owner's machine only (P-001), and its Section 16 is the checklist.
@@ -11,7 +11,7 @@ owner's machine only (P-001), and its Section 16 is the checklist.
 |---|---|
 | 0 to 8 | Done; Gate 8 passed 2026-12-12 |
 | 9, production | Done; Gate 9 passed 2026-12-13. The village was founded at 2026-12-13T13 and has been live since |
-| 10, autonomy drills | S10.1 to S10.10 done (PROGRESS "Stage 10"); CI runs `gate:10`. **Gate 10 to record** once that CI run is green (below) |
+| 10, autonomy drills | Done; Gate 10 passed 2026-12-14 (CI run 49297214861) |
 | 11, go-live | Open: the 7-day hands-off run ends at about **13:00 UTC on 2026-12-20** |
 
 **Human gates:**
@@ -64,9 +64,9 @@ At 07:30 UTC on 2026-12-14, 2026-12-13 read: `gpt-oss-120b` 10 requests and 21,4
 
 Done 2026-12-14: run 49237357753, success (PROGRESS).
 
-### Gate 10
+### Gate 10 (done 2026-12-14, CI run 49297214861)
 
-Once S10.9 is ticked, every item of Stage 10 is recorded:
+How it was done, for the record:
 1. Change `pnpm gate:9` to `pnpm gate:10` in `.github/workflows/ci.yml`.
 2. When that CI run is green, run the owner-machine checks on the owner's machine (they need
    `.env`): `node scripts/gate.ts 10 --only S10.1`, and so on. Stage 10's checks are records, so
