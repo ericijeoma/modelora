@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { ROOM_TYPES } from '../art/keys.ts';
-import { DOORWAY_MINUTES, inwardShare, isRoomType, onFloor, roomOf, wayIn, type RoomPlace } from './interiors.ts';
+import { DOOR_SHARES, type Wall } from '../art/painter.ts';
+import { DOORWAY_MINUTES, doorwayOf, inwardShare, isRoomType, onFloor, roomOf, thresholdOf, wayIn, type Room, type RoomPlace } from './interiors.ts';
 
 const place = (type: string, over: Partial<RoomPlace> = {}): RoomPlace => ({
   id: `${type}-1`,
@@ -45,7 +46,10 @@ describe('rooms (HG-3)', () => {
     for (const slot of tavern.slots) expect(onFloor(tavern, slot), JSON.stringify(slot)).toBe(true);
     expect(onFloor(tavern, tavern.door)).toBe(true);
     expect(onFloor(tavern, tavern.outside)).toBe(false);
-    expect(tavern.outside).toEqual({ x: 10, y: 24 });
+    // The entrance is at the corner of the front wall: the door is as near it as a whole door can be.
+    expect(tavern.doorway).toEqual({ wall: 'ws', share: DOOR_SHARES.min });
+    expect(tavern.outside.x).toBeCloseTo(10.28, 9);
+    expect(tavern.outside.y).toBeCloseTo(23.9, 9);
   });
 
   it('takes the work, the seats and the stage indoors, and leaves the entrance and the gathering outside', () => {
@@ -60,8 +64,65 @@ describe('rooms (HG-3)', () => {
     const room = roomOf(place('home', { geometry: { ...place('home').geometry, width: 1, height: 1, spots: [{ id: 'bed-1', kind: 'bed', x: 10, y: 21 }] } }));
     expect(room?.slots.length).toBeGreaterThan(0);
     expect(room?.indoor.get('bed-1')).toBeDefined();
-    // With no entrance, the door is on the near side.
-    expect(room?.outside).toEqual({ x: 10.5, y: 21 });
+    // With no entrance, the door is in the middle of the left front wall.
+    expect(room?.doorway).toEqual({ wall: 'ws', share: 0.5 });
+    expect(room?.outside.x).toBeCloseTo(10, 9);
+    expect(room?.outside.y).toBeCloseTo(20.9, 9);
+  });
+});
+
+describe('the door (D-075)', () => {
+  /** A 6 by 4 building at (10, 20) whose entrance and yard are at `entrance`, beyond one of its walls. */
+  const facing = (entrance: { x: number; y: number }, yard: { x: number; y: number }): RoomPlace =>
+    place('school', { geometry: { ...place('school').geometry, spots: [{ id: 'entrance', kind: 'entrance', ...entrance }, { id: 'work-1', kind: 'work', ...yard }] } });
+  const SIDES: readonly { wall: Wall; entrance: { x: number; y: number }; yard: { x: number; y: number } }[] = [
+    { wall: 'ws', entrance: { x: 13, y: 24 }, yard: { x: 11, y: 25 } },
+    { wall: 'se', entrance: { x: 16, y: 21 }, yard: { x: 17, y: 23 } },
+    { wall: 'ne', entrance: { x: 12, y: 19 }, yard: { x: 15, y: 18 } },
+    { wall: 'wn', entrance: { x: 9, y: 22 }, yard: { x: 8, y: 20 } },
+  ];
+
+  it('is in the wall the entrance is beyond, as near the entrance as a whole door can be', () => {
+    for (const { wall, entrance, yard } of SIDES) expect(doorwayOf(facing(entrance, yard).geometry).wall, wall).toBe(wall);
+    // Along a wall from the first corner of its name: the left front wall runs from the west corner.
+    expect(doorwayOf(facing({ x: 13, y: 24 }, { x: 11, y: 25 }).geometry).share).toBeCloseTo(0.58, 9);
+    // The right front wall runs from the south corner, so up the map.
+    expect(doorwayOf(facing({ x: 16, y: 23 }, { x: 17, y: 23 }).geometry).share).toBeCloseTo(DOOR_SHARES.min, 9);
+    // An entrance past a corner is brought back onto the wall.
+    expect(doorwayOf(facing({ x: 30, y: 24 }, { x: 11, y: 25 }).geometry)).toEqual({ wall: 'ws', share: DOOR_SHARES.max });
+    // An entrance on the footprint itself, which no map makes, still gets a door at the front.
+    expect(doorwayOf(facing({ x: 12, y: 21 }, { x: 11, y: 25 }).geometry).wall).toBe('ws');
+  });
+
+  it('has its threshold either side of its wall, at the same point along it', () => {
+    const box = { x: 10, y: 20, width: 6, height: 4 };
+    const floor = { footprint: box };
+    for (const wall of ['ws', 'se', 'ne', 'wn'] as const) {
+      const { door, outside } = thresholdOf(box, { wall, share: 0.5 });
+      expect(onFloor(floor, door), wall).toBe(true);
+      expect(onFloor(floor, outside), wall).toBe(false);
+      // Straight through the wall: the two points differ in one direction only.
+      expect(Math.min(Math.abs(door.x - outside.x), Math.abs(door.y - outside.y)), wall).toBeLessThan(1e-9);
+    }
+  });
+
+  it('is the only way through the walls: walking in from the yard and out again never crosses a wall anywhere else', () => {
+    for (const { wall, entrance, yard } of SIDES) {
+      const room: Room | null = roomOf(facing(entrance, yard));
+      if (room === null) throw new Error('no room');
+      const slot = room.indoor.get('work-1') ?? room.door;
+      const { door, outside } = room;
+      let before = wayIn(room, yard, slot, 0);
+      for (let step = 1; step <= 600; step += 1) {
+        const now = wayIn(room, yard, slot, step / 600);
+        // Stepping onto the floor happens only between the two points of the threshold.
+        if (!onFloor(room, before) && onFloor(room, now)) {
+          const between = Math.min(door.x, outside.x) - 0.01 <= now.x && now.x <= Math.max(door.x, outside.x) + 0.01 && Math.min(door.y, outside.y) - 0.01 <= now.y && now.y <= Math.max(door.y, outside.y) + 0.01;
+          expect(between, `${wall}: onto the floor at ${JSON.stringify(now)}`).toBe(true);
+        }
+        before = now;
+      }
+    }
   });
 });
 

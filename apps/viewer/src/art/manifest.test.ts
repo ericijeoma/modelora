@@ -3,12 +3,12 @@ import { EMBLEMS, EMOTIONS, PLACE_STATES, PLACE_TYPES, VERBS } from '@modelora/c
 import { describe, expect, it } from 'vitest';
 
 import { compareText } from '../order.ts';
-import { COLOURS, EYE_WHITE, HOUSE_COLOURS } from '../theme/tokens.ts';
+import { COLOURS, EYE_WHITE, HOUSE_COLOURS, mix, shade } from '../theme/tokens.ts';
 import { BODY_VARIANTS, EXTRA_KEYS, FURNITURE, FX_KEYS, PROP_KEYS, ROOM_TYPES, TILE_KEYS, TILE_VARIANTS, allArtKeys, buildingKey, characterKey, emblemKey, iconKey, tileKey } from './keys.ts';
 import { GENERATORS, UnknownArtKeyError, artCacheKey, resolveArt } from './manifest.ts';
 import { chimneyTop, shapeOf } from './generators/buildings.ts';
 import { HEAD_ROOM, LOOKS, PORTRAIT_SIZE, lookOf, poseOf } from './generators/people.ts';
-import type { ArtOptions, Drawing, Painter } from './painter.ts';
+import { DOOR_SHARES, type ArtOptions, type Doorway, type Drawing, type Painter } from './painter.ts';
 
 /** A painter that draws nothing and writes down everything it was asked to draw. */
 function recorder(): { painter: Painter; calls: string[]; fills: string[] } {
@@ -122,7 +122,9 @@ describe('the art manifest (S7.9, 10.2)', () => {
   });
 
   it('tells made pictures apart by key and by what they were drawn with', () => {
-    expect(artCacheKey('prop.tree')).toBe('prop.tree||||');
+    expect(artCacheKey('prop.tree')).toBe('prop.tree|||||');
+    expect(artCacheKey('building.home.open', { door: { wall: 'ws', share: 0.5 } })).not.toBe(artCacheKey('building.home.open', { door: { wall: 'se', share: 0.5 } }));
+    expect(artCacheKey('building.home.open', { door: { wall: 'ws', share: 0.5 } })).not.toBe(artCacheKey('building.home.open', { door: { wall: 'ws', share: 0.3 } }));
     expect(artCacheKey('char.0.walk.se.0', { colour: HOUSE_COLOURS.sun, job: 'bard' })).not.toBe(artCacheKey('char.0.walk.se.0', { colour: HOUSE_COLOURS.sun, job: 'scribe' }));
     expect(artCacheKey('building.home.open', { footprint: { width: 7, height: 5 } })).not.toBe(artCacheKey('building.home.open', { footprint: { width: 5, height: 7 } }));
     expect(artCacheKey('tile.grass', { tint: HOUSE_COLOURS.leaf })).not.toBe(artCacheKey('tile.grass'));
@@ -226,6 +228,35 @@ describe('the art asked for at HG-3', () => {
     for (const piece of FURNITURE) expect(painted(`furn.${piece}`).calls.length, piece).toBeGreaterThan(5);
     // A library is lined with books; a school has its blackboard.
     expect(painted('building.library.interior', { footprint: { width: 5, height: 4 } }).calls.length).toBeGreaterThan(painted('building.home.interior', { footprint: { width: 5, height: 4 } }).calls.length);
+  });
+
+  it('draws the door on the wall it is given, where people go in and out (D-075)', () => {
+    const footprint = { width: 4, height: 2 };
+    const at = (state: string, door: Doorway): ReturnType<typeof painted> => painted(`building.tavern.${state}`, { footprint, door });
+    const openDoor = shade(COLOURS.timber, -0.45);
+    const outdoors = mix(COLOURS.moss, COLOURS.parchment, 0.45);
+    // A door in a front wall is drawn on the building; one in a back wall is not seen from outside.
+    expect(at('open', { wall: 'ws', share: 0.5 }).fills).toContain(openDoor);
+    expect(at('open', { wall: 'se', share: 0.5 }).fills).toContain(openDoor);
+    expect(at('open', { wall: 'wn', share: 0.5 }).fills).not.toContain(openDoor);
+    expect(at('open', { wall: 'ne', share: 0.5 }).fills).not.toContain(openDoor);
+    // It moves with its wall, and along it.
+    expect(at('open', { wall: 'ws', share: 0.5 }).calls).not.toEqual(at('open', { wall: 'se', share: 0.5 }).calls);
+    expect(at('open', { wall: 'ws', share: 0.3 }).calls).not.toEqual(at('open', { wall: 'ws', share: 0.6 }).calls);
+    // Seen inside, a door in a back wall is a doorway in that wall, with the day showing through.
+    expect(at('interior', { wall: 'wn', share: 0.5 }).fills).toContain(outdoors);
+    expect(at('interior', { wall: 'ne', share: 0.5 }).fills).toContain(outdoors);
+    expect(at('interior', { wall: 'ws', share: 0.5 }).fills).not.toContain(outdoors);
+    // The stub of the front walls leaves a gap for a front door, and stands whole when the door is at the back.
+    const pieces = (door: Doorway): number => at('front', door).calls.filter((call) => call === 'fill()').length;
+    expect(pieces({ wall: 'ws', share: 0.5 })).toBe(3);
+    expect(pieces({ wall: 'se', share: 0.5 })).toBe(3);
+    expect(pieces({ wall: 'wn', share: 0.5 })).toBe(2);
+    // A door asked for at a corner is drawn whole on its wall.
+    expect(at('open', { wall: 'ws', share: 0 }).calls).toEqual(at('open', { wall: 'ws', share: DOOR_SHARES.min }).calls);
+    expect(at('open', { wall: 'ws', share: 1 }).calls).toEqual(at('open', { wall: 'ws', share: DOOR_SHARES.max }).calls);
+    // Drawn with no door given, the door is in the middle of the right front wall.
+    expect(painted('building.tavern.open', { footprint }).calls).toEqual(at('open', { wall: 'se', share: 0.51 }).calls);
   });
 
   it('puts up a building by stages: a pegged plot, foundations, a frame in its scaffold, walls under rafters', () => {

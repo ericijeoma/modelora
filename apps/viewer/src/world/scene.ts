@@ -13,7 +13,7 @@ import type { Pose, Track } from '../playback/timeline.ts';
 import { directionOf, poseAt } from '../playback/timeline.ts';
 import { COLOURS, mix } from '../theme/tokens.ts';
 import { inDrawOrder, type Drawable } from './depth.ts';
-import { inwardShare, onFloor, roomOf, wayIn, type Room } from './interiors.ts';
+import { doorwayOf, inwardShare, onFloor, roomOf, wayIn, type Room } from './interiors.ts';
 import { hashOf } from './random.ts';
 import type { Townsperson } from './townsfolk.ts';
 
@@ -136,7 +136,7 @@ function buildingItem(place: PlaceView, shown: PlaceState, colour: string | unde
     id: `place:${place.id}`,
     kind: 'building',
     art: buildingKey(place.type, shown),
-    options: { footprint: { width: geometry.width, height: geometry.height }, ...(colour === undefined ? {} : { colour }) },
+    options: { footprint: { width: geometry.width, height: geometry.height }, door: doorwayOf(geometry), ...(colour === undefined ? {} : { colour }) },
     at: { x: geometry.x, y: geometry.y },
     footprint: { x: geometry.x, y: geometry.y, width: geometry.width, height: geometry.height },
     placeId: place.id,
@@ -258,9 +258,9 @@ export function withOpenRooms(scenery: readonly SceneItem[], rooms: ReadonlyMap<
     const keys = roomKeys(room.type);
     const size = { width: item.footprint.width, height: item.footprint.height };
     return [
-      { ...item, id: `${item.id}:room`, art: keys.interior, options: { footprint: size }, layer: 'room', glows: true },
+      { ...item, id: `${item.id}:room`, art: keys.interior, options: { footprint: size, door: room.doorway }, layer: 'room', glows: true },
       ...room.furniture.map((piece, index): SceneItem => ({ id: `${item.id}:furn-${String(index)}`, kind: 'prop', art: furnitureKey(piece.name), options: {}, at: piece.at })),
-      { ...item, id: `${item.id}:front`, art: keys.front, options: { footprint: size }, glows: false },
+      { ...item, id: `${item.id}:front`, art: keys.front, options: { footprint: size, door: room.doorway }, glows: false },
     ];
   });
 }

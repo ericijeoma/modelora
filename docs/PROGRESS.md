@@ -1026,3 +1026,28 @@ start them from now on (D-072).
   - `pnpm build:api` rebuilt;
   - `pnpm test` 132 files, 2,170 tests passed; `pnpm test:e2e` 34 passed;
   - the docs and foundation tests passed (56); the secrets scan found nothing.
+
+**People go in and out through the door (D-075), 2026-12-15.**
+- Reported by the owner: people walked through the walls of houses.
+- Found:
+  - The engine's paths are sound: six real hours, 385 walks, none on a building tile.
+  - Three real hours played through the viewer's frame code every 3 seconds, rooms shut and open:
+    nobody drawn inside a building but their own room.
+  - The cause was the art. The door was always on the right front wall, but the entrance people
+    walk through is beyond the left front wall for 57 of 61 buildings, and beyond a back wall for
+    the school, the infirmary and the workshop row.
+- Fixed in the viewer only: the door is drawn on the entrance's wall, and the walk goes through it.
+- Tests:
+  - `world/interiors.test.ts`: 3 new, and 2 changed from the entrance spot to the door.
+  - `art/manifest.test.ts`: 1 new, and the cache key gained the door.
+  - With the old door put back, 5 fail.
+- Reference pictures:
+  - `tests/e2e/snapshots/noon-calm.png` and `festival.png` were remade, because the doors moved.
+  - Checked first: on the code before this change, with no tolerance, `noon-calm` already differed
+    from its picture of the first commit by 2,282 pixels, all of them people. That is under the 1 %
+    the test allows. The change adds only the doors and the windows beside them.
+- Afterwards:
+  - typecheck, lint, arch and knip clean; SonarJS clean on every changed file; no function over
+    15 in complexity;
+  - `pnpm test` 132 files, 2,174 tests passed; `pnpm test:e2e` 34 passed;
+  - the docs and foundation tests passed (56); the secrets scan found nothing.

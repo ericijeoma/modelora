@@ -39,6 +39,9 @@ All notable changes to Modelora. Dates are UTC. The decisions behind each change
 - A paused run no longer needs the model key. Before, `MODELORA_PAUSED=true` failed every run.
 - A rumor in the Storylines panel shows the stranger's name as the news gave it, for example "Show
   HN: Time Tracker", not the squashed id "Showhntimetracker" (D-074).
+- People no longer walk through walls. Each building's door is drawn on the wall people actually
+  go in and out by, and they walk through it. Before, the door was always on the right front wall,
+  and at the school, the infirmary and the workshop people left through the back wall (D-075).
 
 ## 2026-12-13: the village goes live
 

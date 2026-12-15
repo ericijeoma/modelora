@@ -50,5 +50,6 @@ export function resolveArt(key: string, options: ArtOptions = {}, overrides: Rea
 /** What tells one made picture from another: the key and whatever it was drawn with. */
 export function artCacheKey(key: string, options: ArtOptions = {}): string {
   const footprint = options.footprint === undefined ? '' : `${String(options.footprint.width)}x${String(options.footprint.height)}`;
-  return [key, options.colour ?? '', footprint, options.job ?? '', options.tint ?? ''].join('|');
+  const door = options.door === undefined ? '' : `${options.door.wall}@${String(options.door.share)}`;
+  return [key, options.colour ?? '', footprint, options.job ?? '', options.tint ?? '', door].join('|');
 }

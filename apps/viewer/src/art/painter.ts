@@ -16,6 +16,18 @@ export type Drawing = {
   paint: (painter: Painter) => void;
 };
 
+/**
+ * The four walls of a building, named by the corners of its drawing they run between: `ws` and
+ * `se` face the viewer, `wn` and `ne` are the back walls.
+ */
+export type Wall = 'ws' | 'se' | 'wn' | 'ne';
+
+/** Where a building's door is: on which wall, and how far along it from its first corner, 0 to 1. */
+export type Doorway = { wall: Wall; share: number };
+
+/** How far along its wall a door may be: far enough from the corners to be drawn whole. */
+export const DOOR_SHARES = { min: 0.13, max: 0.87 } as const;
+
 /** What a generator may be told about the thing it draws. */
 export type ArtOptions = {
   /** The house colour, for a roof or a body. */
@@ -26,6 +38,8 @@ export type ArtOptions = {
   job?: string | null;
   /** A tint for grass and trees, by season. */
   tint?: string;
+  /** Where a building's door is, so people walk in and out through it. */
+  door?: Doorway;
 };
 
 export type Generator = (parts: readonly string[], options: ArtOptions) => Drawing;

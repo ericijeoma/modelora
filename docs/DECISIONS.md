@@ -1473,6 +1473,45 @@ scene comes a few times an hour; between them the village was silent.
   interpreter's prompt (6.4). Changing it changes what the village hears, so it waits until after
   the seven hands-off days.
 
+### D-075 People go in and out through the door (2026-12-15)
+
+- **Reported by the owner:** "models walking through the wall of the house … they stand inside a
+  house and next thing, they appear directly at the other side."
+- **What it was not.** I checked six real hours (385 walks) against the map: no path from the
+  engine steps on a building, none runs past its hour, none jumps. I then played three real hours
+  through the viewer's own frame code, every 3 seconds, with every room shut and then every room
+  open. Nobody is drawn inside a building other than the room they are in.
+- **What it was: the door was painted on the wrong wall.**
+  - The art put every building's door in the middle of its right front wall (`se`).
+  - The walk in and out goes through the entrance spot of the map. For 57 of the 61 buildings that
+    entrance is beyond the left front wall (`ws`). The school and the infirmary have it beyond the
+    left back wall (`wn`), and the workshop row beyond the right back wall (`ne`).
+  - So people walked into a wall with no door in it. With the roof on, they vanished into the wall.
+    Seen inside, those of the school, the infirmary and the workshop walked out through the whole
+    height of a back wall and reappeared behind the building.
+- **The fix (viewer only):**
+  - `doorwayOf` names the wall a building's entrance is beyond, and how far along it the door is:
+    as near the entrance as a whole door can be (13 to 87 % of the wall).
+  - The art takes that doorway as an option, part of the picture's cache key:
+    - a front door is drawn on the building, as the gap in the stub of an open room, and as the
+      light spilling from a crowded place;
+    - a back door is a doorway in that wall of the room, with the day showing through it, and is
+      not drawn from outside because that wall is out of sight.
+  - The walk in goes from the yard to just outside the door, through it, and across the floor
+    (`thresholdOf`). The yard spots of every building are on the side of its entrance, so the walk
+    up to the door cannot cross the building.
+  - Drawn without a doorway, a building keeps the old door, so other pictures are unchanged.
+- **Nothing in the published data changes,** and nothing in the engine. The village's script is
+  the same; only how it is drawn changes.
+- **Tests:**
+  - `world/interiors.test.ts`: the wall and share of the door from the entrance, on each side;
+    the threshold either side of the wall; and, on each side, that walking in from the yard and
+    out again steps onto the floor only between the two points of the threshold.
+  - `art/manifest.test.ts`: the door is drawn on the wall given and moves along it; a back door
+    is a doorway inside and is not seen outside; the stub keeps the door's gap; a door asked for
+    at a corner is drawn whole.
+  - With the old door put back, five of these fail.
+
 ## Proposed changes
 
 ### P-001 `MODELORA.md` is git-ignored, but S0.7 and S8.1 assume it is in the repository

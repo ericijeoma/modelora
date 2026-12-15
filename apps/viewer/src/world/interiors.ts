@@ -14,6 +14,7 @@
 import type { PlaceType } from '@modelora/contracts/published';
 
 import type { Furniture } from '../art/generators/furniture.ts';
+import { DOOR_SHARES, type Doorway } from '../art/painter.ts';
 import { ROOM_TYPES, type RoomType } from '../art/keys.ts';
 import type { Point } from '../iso/projection.ts';
 import type { Footprint } from './depth.ts';
@@ -29,8 +30,10 @@ export type Room = {
   footprint: Footprint;
   /** The point just inside the door, in tiles. */
   door: Point;
-  /** The point just outside the door: the place's entrance. */
+  /** The point just outside the door, on the side of the entrance. */
   outside: Point;
+  /** Where the door is drawn: the wall the entrance is at, and how far along it (D-075). */
+  doorway: Doorway;
   furniture: { name: Furniture; at: Point }[];
   /** Where people stand or sit inside, the most visible first. */
   slots: Point[];
@@ -67,6 +70,55 @@ const inside = (box: Footprint, point: Point): Point => ({
   y: Math.min(box.y + box.height - 0.65, Math.max(box.y - 0.35, point.y)),
 });
 
+/** The place's entrance: its entrance spot, or the middle of its front when it has none. */
+function entranceOf(geometry: Footprint & Pick<RoomPlace['geometry'], 'spots'>): Point {
+  const entrance = geometry.spots.find((spot) => spot.kind === 'entrance');
+  return entrance === undefined ? { x: geometry.x + (geometry.width - 1) / 2, y: geometry.y + geometry.height } : { x: entrance.x, y: entrance.y };
+}
+
+/** How far inside a wall the point just inside a door is, and how far out the point just outside it. */
+const STEP_IN = 0.35;
+const STEP_OUT = 0.4;
+
+/**
+ * Where a building's door is (D-075): on the wall its entrance is beyond, as near the entrance as
+ * a whole door can be. Shares run along a wall from the first corner of its name (see `Wall`);
+ * the edges of a footprint are half a tile out from the middles of its tiles.
+ */
+export function doorwayOf(geometry: Footprint & Pick<RoomPlace['geometry'], 'spots'>): Doorway {
+  const box: Footprint = { x: geometry.x, y: geometry.y, width: geometry.width, height: geometry.height };
+  const entrance = entranceOf(geometry);
+  const along = (entrance.x - (box.x - 0.5)) / box.width;
+  const down = (box.y + box.height - 0.5 - entrance.y) / box.height;
+  const share = (value: number): number => Math.round(Math.min(DOOR_SHARES.max, Math.max(DOOR_SHARES.min, value)) * 100) / 100;
+  if (entrance.y >= box.y + box.height) return { wall: 'ws', share: share(along) };
+  if (entrance.x >= box.x + box.width) return { wall: 'se', share: share(down) };
+  if (entrance.y < box.y) return { wall: 'ne', share: share(along) };
+  if (entrance.x < box.x) return { wall: 'wn', share: share(down) };
+  // An entrance on the footprint itself: the door goes in the left front wall.
+  return { wall: 'ws', share: share(along) };
+}
+
+/** The points just inside and just outside a door, in tiles: whoever goes in or out passes through it. */
+export function thresholdOf(box: Footprint, doorway: Doorway): { door: Point; outside: Point } {
+  const acrossX = box.x - 0.5 + doorway.share * box.width;
+  const downY = box.y + box.height - 0.5 - doorway.share * box.height;
+  const front = box.y + box.height - 0.5;
+  const right = box.x + box.width - 0.5;
+  const back = box.y - 0.5;
+  const left = box.x - 0.5;
+  switch (doorway.wall) {
+    case 'ws':
+      return { door: { x: acrossX, y: front - STEP_IN }, outside: { x: acrossX, y: front + STEP_OUT } };
+    case 'se':
+      return { door: { x: right - STEP_IN, y: downY }, outside: { x: right + STEP_OUT, y: downY } };
+    case 'ne':
+      return { door: { x: acrossX, y: back + STEP_IN }, outside: { x: acrossX, y: back - STEP_OUT } };
+    case 'wn':
+      return { door: { x: left + STEP_IN, y: downY }, outside: { x: left - STEP_OUT, y: downY } };
+  }
+}
+
 /** The room of a place, when the place is a finished building one can look into. */
 export function roomOf(place: RoomPlace): Room | null {
   if (place.geometry.form !== 'building' || !isRoomType(place.type) || place.state.startsWith('construction')) return null;
@@ -91,9 +143,8 @@ export function roomOf(place: RoomPlace): Room | null {
   });
 
   const spots = place.geometry.spots;
-  const entrance = spots.find((spot) => spot.kind === 'entrance');
-  const outside = entrance === undefined ? { x: box.x + box.width / 2, y: box.y + box.height } : { x: entrance.x, y: entrance.y };
-  const door = inside(box, outside);
+  const doorway = doorwayOf(place.geometry);
+  const { door, outside } = thresholdOf(box, doorway);
   const held = slots.map((slot) => inside(box, slot));
   const indoor = new Map<string, Point>();
   let next = 0;
@@ -103,7 +154,7 @@ export function roomOf(place: RoomPlace): Room | null {
     indoor.set(spot.id, slot);
     next += 1;
   }
-  return { placeId: place.id, type: place.type, footprint: box, door, outside, furniture, slots: held, indoor };
+  return { placeId: place.id, type: place.type, footprint: box, door, outside, doorway, furniture, slots: held, indoor };
 }
 
 /** Whether a point is on the floor of a room: inside its walls. */

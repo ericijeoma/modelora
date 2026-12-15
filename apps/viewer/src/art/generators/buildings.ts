@@ -11,9 +11,13 @@
  * `building.<type>.interior` is the same building with its roof and front walls taken away: the
  * floor, and the two back walls with what hangs on them. `building.<type>.front` is the stub of
  * the front walls, drawn in front of whoever is inside.
+ *
+ * The door is where people go in and out (D-075): on a front wall it is drawn on the building, in
+ * the gap of the stub, and in the light that spills from a crowded place; on a back wall, which
+ * the viewer sees only from inside, it is a doorway in that wall of the room.
  */
 import { COLOURS, mix, shade } from '../../theme/tokens.ts';
-import { disc, line, polygon, type Drawing, type Generator, type Painter } from '../painter.ts';
+import { DOOR_SHARES, disc, line, polygon, type Doorway, type Drawing, type Generator, type Painter, type Wall } from '../painter.ts';
 
 type Shape = { wall: number; roof: number; walls: string; chimney: boolean };
 
@@ -52,6 +56,30 @@ type Corners = { n: Pt; e: Pt; s: Pt; w: Pt };
 function corners(width: number, height: number): Corners {
   return { n: [0, -16], e: [width * 32, (width - 1) * 16], s: [(width - height) * 32, (width + height - 1) * 16], w: [-height * 32, (height - 1) * 16] };
 }
+
+/** The door of a building drawn without one given: in the middle of the right front wall. */
+const DEFAULT_DOOR: Doorway = { wall: 'se', share: 0.51 };
+/** Half the width of a door, and of the gap left around it, as shares of its wall. */
+const DOOR_HALF = 0.07;
+const DOOR_ROOM = 0.09;
+
+/** The two corners a wall runs between, in the order its share is measured. */
+const WALL_ENDS: Readonly<Record<Wall, (c: Corners) => [Pt, Pt]>> = {
+  ws: (c) => [c.w, c.s],
+  se: (c) => [c.s, c.e],
+  wn: (c) => [c.w, c.n],
+  ne: (c) => [c.n, c.e],
+};
+
+const facesViewer = (wall: Wall): boolean => wall === 'ws' || wall === 'se';
+
+/** Whether a patch of a wall, from one share to another, would be over the door or right beside it. */
+function byTheDoor(door: Doorway, wall: Wall, from: number, to: number): boolean {
+  return door.wall === wall && from < door.share + DOOR_ROOM && to > door.share - DOOR_ROOM;
+}
+
+/** The height of a door in a wall of this height. */
+const doorHeight = (shape: Shape): number => Math.min(40, shape.wall - 8);
 
 const lift = (point: Pt, by: number): [number, number] => [point[0], point[1] - by];
 const between = (a: Pt, b: Pt, share = 0.5): [number, number] => [a[0] + (b[0] - a[0]) * share, a[1] + (b[1] - a[1]) * share];
@@ -283,7 +311,7 @@ function backWallThings(painter: Painter, type: string, c: Corners, wall: number
 }
 
 /** A building seen inside: the floor, and its two back walls. One looks inside only while it is in use, so its windows are lit. */
-function interior(painter: Painter, type: string, c: Corners, shape: Shape): void {
+function interior(painter: Painter, type: string, c: Corners, shape: Shape, door: Doorway): void {
   const floor = mix(COLOURS.timber, COLOURS.path, 0.55);
   polygon(painter, [c.n, c.e, c.s, c.w], floor, shade(floor, -0.3));
   // Floorboards along the length of the room.
@@ -294,23 +322,35 @@ function interior(painter: Painter, type: string, c: Corners, shape: Shape): voi
   // The thickness of the walls, seen from above.
   line(painter, lift(c.w, shape.wall), lift(c.n, shape.wall), shade(shape.walls, -0.2), 3);
   line(painter, lift(c.n, shape.wall), lift(c.e, shape.wall), shade(shape.walls, -0.2), 3);
-  windowIn(painter, { a: c.w, b: c.n, from: 0.72, to: 0.86, bottom: shape.wall * 0.45, top: shape.wall * 0.75 }, COLOURS.lantern);
-  windowIn(painter, { a: c.n, b: c.e, from: 0.86, to: 0.95, bottom: shape.wall * 0.45, top: shape.wall * 0.75 }, COLOURS.lantern);
+  if (!byTheDoor(door, 'wn', 0.72, 0.86)) windowIn(painter, { a: c.w, b: c.n, from: 0.72, to: 0.86, bottom: shape.wall * 0.45, top: shape.wall * 0.75 }, COLOURS.lantern);
+  if (!byTheDoor(door, 'ne', 0.86, 0.95)) windowIn(painter, { a: c.n, b: c.e, from: 0.86, to: 0.95, bottom: shape.wall * 0.45, top: shape.wall * 0.75 }, COLOURS.lantern);
   backWallThings(painter, type, c, shape.wall);
+  if (!facesViewer(door.wall)) backDoorway(painter, c, shape, door);
 }
 
-/** The front walls of a building seen inside, cut down to a stub, with the gap of the door. */
-function frontStub(painter: Painter, c: Corners, shape: Shape): void {
+/** A doorway in a back wall of a room, with the day outside showing through it. */
+function backDoorway(painter: Painter, c: Corners, shape: Shape, door: Doorway): void {
+  const [a, b] = WALL_ENDS[door.wall](c);
+  const height = doorHeight(shape);
+  opening(painter, { a, b, from: door.share - DOOR_HALF, to: door.share + DOOR_HALF, bottom: -1, top: height + 2 }, shade(COLOURS.timber, -0.2), shade(COLOURS.timber, -0.5));
+  opening(painter, { a, b, from: door.share - DOOR_HALF + 0.015, to: door.share + DOOR_HALF - 0.015, bottom: 0, top: height }, mix(COLOURS.moss, COLOURS.parchment, 0.45), shade(COLOURS.timber, -0.5));
+}
+
+/** One front wall of a room cut down to a stub: whole, or in two pieces either side of the door. */
+function stubWall(painter: Painter, ends: [Pt, Pt], fill: string, edge: string, gap: [number, number] | null): void {
+  const [a, b] = ends;
+  const pieces: [Pt, Pt][] = gap === null ? [[a, b]] : [[a, between(a, b, gap[0])], [between(a, b, gap[1]), b]];
+  for (const [from, to] of pieces) polygon(painter, [from, to, lift(to, STUB), lift(from, STUB)], fill, shade(edge, -0.35));
+  // The cut top of the wall.
+  for (const [from, to] of pieces) line(painter, lift(from, STUB), lift(to, STUB), shade(edge, 0.2), 3);
+}
+
+/** The front walls of a building seen inside, cut down to a stub, with the gap of the door when it is in one of them. */
+function frontStub(painter: Painter, c: Corners, shape: Shape, door: Doorway): void {
   const colour = shape.walls;
-  polygon(painter, [c.w, c.s, lift(c.s, STUB), lift(c.w, STUB)], shade(colour, -0.12), shade(colour, -0.35));
-  const doorFrom = between(c.s, c.e, 0.42);
-  const doorTo = between(c.s, c.e, 0.58);
-  polygon(painter, [c.s, doorFrom, lift(doorFrom, STUB), lift(c.s, STUB)], colour, shade(colour, -0.35));
-  polygon(painter, [doorTo, c.e, lift(c.e, STUB), lift(doorTo, STUB)], colour, shade(colour, -0.35));
-  // The cut top of the walls.
-  line(painter, lift(c.w, STUB), lift(c.s, STUB), shade(colour, 0.2), 3);
-  line(painter, lift(c.s, STUB), lift(doorFrom, STUB), shade(colour, 0.2), 3);
-  line(painter, lift(doorTo, STUB), lift(c.e, STUB), shade(colour, 0.2), 3);
+  const gapIn = (wall: Wall): [number, number] | null => (door.wall === wall ? [door.share - DOOR_ROOM, door.share + DOOR_ROOM] : null);
+  stubWall(painter, WALL_ENDS.ws(c), shade(colour, -0.12), colour, gapIn('ws'));
+  stubWall(painter, WALL_ENDS.se(c), colour, colour, gapIn('se'));
 }
 
 /** The colours a landmark takes: the owning house's, and its canopy's (grey while the place is shut). */
@@ -422,25 +462,42 @@ function construction(painter: Painter, c: Corners, shape: Shape, stage: number)
   if (stage <= 2) lumber(painter, [c.s[0] + 18, c.s[1] + 4]);
 }
 
-/** The door and the windows of the front walls: lit while the place is open, boarded up when it is shuttered. */
-function doorAndWindows(painter: Painter, c: Corners, shape: Shape, state: string): void {
-  const lit = state === 'open' || state === 'crowded' || state === 'decorated';
+/** The windows of the front walls, by wall: where each begins along it, and how wide it is. */
+const FRONT_WINDOWS: readonly (readonly [Wall, number, number])[] = [
+  ['se', 0.1, 0.14],
+  ['se', 0.74, 0.14],
+  ['ws', 0.18, 0.18],
+  ['ws', 0.62, 0.18],
+];
+
+/** A door in a front wall, with its frame and handle; boarded up when the place is shuttered. */
+function frontDoor(painter: Painter, c: Corners, shape: Shape, door: Doorway, state: string): void {
+  const [a, b] = WALL_ENDS[door.wall](c);
+  const height = doorHeight(shape);
   const shut = state === 'closed' || state === 'shuttered';
+  opening(painter, { a, b, from: door.share - DOOR_HALF, to: door.share + DOOR_HALF, bottom: FOOTING - 1, top: height + 2 }, shade(COLOURS.timber, -0.2), shade(COLOURS.timber, -0.5));
+  opening(painter, { a, b, from: door.share - 0.055, to: door.share + 0.055, bottom: FOOTING, top: height }, shut ? COLOURS.timber : shade(COLOURS.timber, -0.45));
+  const handle = between(a, b, door.share + 0.03);
+  disc(painter, handle[0], handle[1] - height * 0.45, 0.9, COLOURS.lantern);
+  if (state !== 'shuttered') return;
+  // Boards across the door.
+  const low = between(a, b, door.share - 0.06);
+  const high = between(a, b, door.share + 0.06);
+  line(painter, lift(low, 4), lift(high, height - 2), COLOURS.ink, 2);
+  line(painter, lift(low, height - 2), lift(high, 4), COLOURS.ink, 2);
+}
+
+/** The door and the windows of the front walls: lit while the place is open, boarded up when it is shuttered. A door at the back is not seen from outside. */
+function doorAndWindows(painter: Painter, c: Corners, shape: Shape, state: string, door: Doorway): void {
+  const lit = state === 'open' || state === 'crowded' || state === 'decorated';
   const glass = lit ? COLOURS.lantern : shade(COLOURS.dusk, -0.2);
-  const door = Math.min(40, shape.wall - 8);
-  opening(painter, { a: c.s, b: c.e, from: 0.44, to: 0.58, bottom: FOOTING - 1, top: door + 2 }, shade(COLOURS.timber, -0.2), shade(COLOURS.timber, -0.5));
-  opening(painter, { a: c.s, b: c.e, from: 0.455, to: 0.565, bottom: FOOTING, top: door }, shut ? COLOURS.timber : shade(COLOURS.timber, -0.45));
-  disc(painter, between(c.s, c.e, 0.54)[0], between(c.s, c.e, 0.54)[1] - door * 0.45, 0.9, COLOURS.lantern);
   const windowGlass = state === 'shuttered' ? COLOURS.timber : glass;
-  for (const from of [0.1, 0.74]) windowIn(painter, { a: c.s, b: c.e, from, to: from + 0.14, bottom: shape.wall * 0.42, top: shape.wall * 0.72 }, windowGlass);
-  for (const from of [0.18, 0.62]) windowIn(painter, { a: c.w, b: c.s, from, to: from + 0.18, bottom: shape.wall * 0.42, top: shape.wall * 0.72 }, windowGlass);
-  if (state === 'shuttered') {
-    // Boards across the door.
-    const low = between(c.s, c.e, 0.45);
-    const high = between(c.s, c.e, 0.57);
-    line(painter, lift(low, 4), lift(high, door - 2), COLOURS.ink, 2);
-    line(painter, lift(low, door - 2), lift(high, 4), COLOURS.ink, 2);
+  for (const [wall, from, width] of FRONT_WINDOWS) {
+    if (byTheDoor(door, wall, from, from + width)) continue;
+    const [a, b] = WALL_ENDS[wall](c);
+    windowIn(painter, { a, b, from, to: from + width, bottom: shape.wall * 0.42, top: shape.wall * 0.72 }, windowGlass);
   }
+  if (facesViewer(door.wall)) frontDoor(painter, c, shape, door, state);
 }
 
 /** Bunting along the eaves, for a festival. */
@@ -451,10 +508,12 @@ function bunting(painter: Painter, c: Corners, shape: Shape): void {
   }
 }
 
-/** Light and voices spilling from the open door of a crowded place. */
-function spill(painter: Painter, c: Corners): void {
+/** Light and voices spilling from the open door of a crowded place, when the door faces the viewer. */
+function spill(painter: Painter, c: Corners, door: Doorway): void {
+  if (!facesViewer(door.wall)) return;
+  const [a, b] = WALL_ENDS[door.wall](c);
   painter.globalAlpha = 0.5;
-  const doorway = between(c.s, c.e, 0.51);
+  const doorway = between(a, b, door.share);
   painter.beginPath();
   painter.ellipse(doorway[0] + 4, doorway[1] + 5, 12, 4, 0, 0, Math.PI * 2);
   painter.fillStyle = COLOURS.lantern;
@@ -463,21 +522,23 @@ function spill(painter: Painter, c: Corners): void {
 }
 
 /** What a building generator was asked for: its type, its state, its shape and footprint, and its roof colour. */
-type BuildingLook = { type: string; state: string; shape: Shape; c: Corners; footprint: { width: number; height: number }; roofColour: string };
+type BuildingLook = { type: string; state: string; shape: Shape; c: Corners; footprint: { width: number; height: number }; roofColour: string; door: Doorway };
 
 /** A finished building: its front walls with door and windows, its roof and chimney, its sign, and how its state dresses it. */
 function finished(painter: Painter, look: BuildingLook): void {
-  const { type, state, shape, c } = look;
+  const { type, state, shape, c, door } = look;
   // The two walls that face the viewer.
   wallFace(painter, c.w, c.s, shape.wall, shade(shape.walls, -0.12), true);
   wallFace(painter, c.s, c.e, shape.wall, shape.walls, true);
-  doorAndWindows(painter, c, shape, state);
+  doorAndWindows(painter, c, shape, state, door);
   roofOf(painter, c, shape.wall, shape.roof, look.roofColour, shape.walls);
   const stack = chimneyTop(type, look.footprint);
   if (stack !== null) chimneyOn(painter, stack, 16);
-  sign(painter, type, lift(between(c.s, c.e, 0.3), shape.wall * 0.62));
+  // The sign hangs on the right front wall, unless the door is where it would hang.
+  const signAt = byTheDoor(door, 'se', 0.22, 0.38) ? between(c.w, c.s, 0.45) : between(c.s, c.e, 0.3);
+  sign(painter, type, lift(signAt, shape.wall * 0.62));
   if (state === 'decorated') bunting(painter, c, shape);
-  if (state === 'crowded') spill(painter, c);
+  if (state === 'crowded') spill(painter, c, door);
 }
 
 /** The construction stage (1 to 4) a state names, or null for a building that stands finished. */
@@ -487,10 +548,10 @@ function stageOf(state: string): number | null {
 
 /** Draws whatever a building's state calls for: its room, the stub of its front, a landmark, the works, or the building itself. */
 function paintBuilding(painter: Painter, look: BuildingLook): void {
-  const { type, state, shape, c } = look;
+  const { type, state, shape, c, door } = look;
   const stage = stageOf(state);
-  if (state === 'interior') interior(painter, type, c, shape);
-  else if (state === 'front') frontStub(painter, c, shape);
+  if (state === 'interior') interior(painter, type, c, shape, door);
+  else if (state === 'front') frontStub(painter, c, shape, door);
   else if (!(ROOM_TYPES as readonly string[]).includes(type)) landmark(painter, type, c, shape, { house: look.roofColour, canopy: state === 'closed' || state === 'shuttered' ? COLOURS.stone : COLOURS.ember });
   else if (stage === null) finished(painter, look);
   else construction(painter, c, shape, stage);
@@ -504,7 +565,10 @@ export const buildingGenerator: Generator = (parts, options): Drawing => {
   const roomTop = state === 'front' ? STUB : shape.wall;
   const chimney = shape.chimney ? 18 : 0;
   const top = room ? roomTop : shape.wall + shape.roof + chimney;
-  const look: BuildingLook = { type, state, shape, c: corners(width, height), footprint: { width, height }, roofColour: options.colour ?? DEFAULT_ROOF };
+  const door = options.door ?? DEFAULT_DOOR;
+  // A door is kept whole on its wall, clear of the corners.
+  const share = Math.min(DOOR_SHARES.max, Math.max(DOOR_SHARES.min, door.share));
+  const look: BuildingLook = { type, state, shape, c: corners(width, height), footprint: { width, height }, roofColour: options.colour ?? DEFAULT_ROOF, door: { wall: door.wall, share } };
 
   return {
     width: (width + height) * 32 + 8,
