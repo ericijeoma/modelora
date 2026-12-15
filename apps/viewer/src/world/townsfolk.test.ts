@@ -92,6 +92,31 @@ describe('townsfolk (S7.14, 10.9)', () => {
   });
 });
 
+describe('where townsfolk stand (D-076)', () => {
+  it('gathers them outside the wall a building has its door in, where its yard is', () => {
+    // The workshop row's entrance is behind it: its yard is on the far side.
+    const row = place('workshop-row', { type: 'workshop', x: 10, y: 20, width: 9, height: 3, form: 'building', spots: [{ id: 'entrance', kind: 'entrance', x: 12, y: 19 }] });
+    const folk = townsfolkOf([{ placeId: 'workshop-row', count: 20 }], [row], 'seed');
+    expect(folk).toHaveLength(20);
+    for (const person of folk) expect(person.y).toBeLessThan(20 - 0.5);
+  });
+
+  it('offers someone another place when the first is not clear, and leaves out one who finds none', () => {
+    const crowds = [{ placeId: 'square', count: 30 }];
+    // Half the square has been built on since.
+    const clear = (point: { x: number; y: number }): boolean => point.x < 25;
+    const folk = townsfolkOf(crowds, PLACES, 'seed', new Map(), clear);
+    expect(folk.length).toBeGreaterThan(20);
+    expect(folk.every(clear)).toBe(true);
+    expect(townsfolkOf(crowds, PLACES, 'seed', new Map(), () => false)).toEqual([]);
+  });
+
+  it('keeps whoever stood clear exactly where they always stood', () => {
+    const crowds = [{ placeId: 'square', count: 30 }, { placeId: 'tavern', count: 10 }];
+    expect(townsfolkOf(crowds, PLACES, 'seed', new Map(), () => true)).toEqual(townsfolkOf(crowds, PLACES, 'seed'));
+  });
+});
+
 describe('seeded randomness', () => {
   it('draws the same numbers from the same seed, all from 0 up to 1', () => {
     const a = randomOf('seed');

@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { ROOM_TYPES } from '../art/keys.ts';
+import type { Point } from '../iso/projection.ts';
 import { DOOR_SHARES, type Wall } from '../art/painter.ts';
 import { DOORWAY_MINUTES, doorwayOf, inwardShare, isRoomType, onFloor, roomOf, thresholdOf, wayIn, type Room, type RoomPlace } from './interiors.ts';
 
@@ -68,6 +69,55 @@ describe('rooms (HG-3)', () => {
     expect(room?.doorway).toEqual({ wall: 'ws', share: 0.5 });
     expect(room?.outside.x).toBeCloseTo(10, 9);
     expect(room?.outside.y).toBeCloseTo(20.9, 9);
+  });
+});
+
+/** What is wrong with where people stand in a room: a place off the floor, or one on a piece of furniture where there is floor to spare. */
+function standingFaults(room: Room, label: string): string[] {
+  const faults = room.slots.filter((slot) => !onFloor(room, slot)).map((slot) => `${label}: ${JSON.stringify(slot)} off the floor`);
+  if (room.footprint.width * room.footprint.height === 1) return faults;
+  for (const slot of room.slots) {
+    const on = room.furniture.filter((piece) => Math.hypot(slot.x - piece.at.x, slot.y - piece.at.y) < 0.45 - 1e-9);
+    faults.push(...on.map((piece) => `${label}: ${JSON.stringify(slot)} on the ${piece.name}`));
+  }
+  return faults;
+}
+
+/** What is wrong with the walk from the yard through the door to a place: a step off the floor or through a piece of furniture. */
+function walkingFaults(room: Room, slot: Point, label: string): string[] {
+  const yard = { x: room.outside.x, y: room.outside.y + 1 };
+  const faults: string[] = [];
+  for (let step = 0; step <= 150; step += 1) {
+    const at = wayIn(room, yard, slot, 2 / 3 + step / 450);
+    if (!onFloor(room, at)) faults.push(`${label}: off the floor at ${JSON.stringify(at)}`);
+    const through = room.furniture.find((piece) => Math.hypot(at.x - piece.at.x, at.y - piece.at.y) < 0.45 - 1e-6);
+    if (through !== undefined) faults.push(`${label}: through the ${through.name}`);
+  }
+  return faults;
+}
+
+describe('room to stand and walk in (D-076)', () => {
+  it('puts nobody on a piece of furniture, in any room of any size', () => {
+    const faults: string[] = [];
+    for (const type of ROOM_TYPES) {
+      for (const [width, height] of [[1, 1], [2, 2], [3, 2], [5, 4], [9, 3]] as const) {
+        const room = roomOf(place(type, { geometry: { ...place(type).geometry, width, height } }));
+        if (room === null) throw new Error('no room');
+        if (room.slots.length === 0) faults.push(`${type} ${String(width)}x${String(height)}: nowhere to stand`);
+        faults.push(...standingFaults(room, `${type} ${String(width)}x${String(height)}`));
+      }
+    }
+    expect(faults.slice(0, 5)).toEqual([]);
+  });
+
+  it('walks from the door to each place round the furniture, never through a wall', () => {
+    const faults: string[] = [];
+    for (const type of ROOM_TYPES) {
+      const room = roomOf(place(type));
+      if (room === null) throw new Error('no room');
+      for (const slot of room.slots) faults.push(...walkingFaults(room, slot, `${type} to ${JSON.stringify(slot)}`));
+    }
+    expect(faults.slice(0, 5)).toEqual([]);
   });
 });
 

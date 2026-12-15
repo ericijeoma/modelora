@@ -9,7 +9,7 @@ import type { DateId, HourId, PublishedDay, PublishedHour, PublishedMap, Publish
 import { HOUR_MS, addHours, dateIdAt, hourIdAt, hourStartMs, minuteOfHour } from '../clock/town-time.ts';
 import { DataError } from '../data/client.ts';
 import type { Point } from '../iso/projection.ts';
-import { placesOf } from '../world/scene.ts';
+import { placesOf, walkingRound } from '../world/scene.ts';
 import { MINUTES_PER_HOUR, buildTracks, endPositions, spotFinder, type Track } from './timeline.ts';
 
 /** The next hour is fetched this many minutes before it starts (10.6). */
@@ -164,7 +164,7 @@ export class Player {
     const before = this.#ready.get(addHours(hourId, -1)) ?? (this.#loaded?.hourId === addHours(hourId, -1) ? this.#loaded : undefined);
     const carried: ReadonlyMap<string, Point> = before === undefined ? new Map() : endPositions(before.tracks);
     const places = placesOf(this.#map, state).map((place) => place.geometry);
-    return { hourId, state, hour, tracks: buildTracks(state, hour, spotFinder(places), carried) };
+    return { hourId, state, hour, tracks: buildTracks(state, hour, spotFinder(places), carried, walkingRound(this.#map, state)) };
   }
 
   /** The day's list of hours, asked for again when it is stale. Null when the day is not published. */

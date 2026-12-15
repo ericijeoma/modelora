@@ -18,6 +18,7 @@ import { DOOR_SHARES, type Doorway } from '../art/painter.ts';
 import { ROOM_TYPES, type RoomType } from '../art/keys.ts';
 import type { Point } from '../iso/projection.ts';
 import type { Footprint } from './depth.ts';
+import { aroundObstacles, clearanceOf, obstaclesOf, type Obstacle } from './obstacles.ts';
 
 /** The kinds of spot that are indoors when their place is a building. */
 const INDOOR_SPOT_KINDS: ReadonlySet<string> = new Set(['work', 'seat', 'stage', 'notice', 'bed']);
@@ -39,7 +40,12 @@ export type Room = {
   slots: Point[];
   /** The spots of the place that are indoors, by id, with the slot each leads to. */
   indoor: ReadonlyMap<string, Point>;
+  /** The way from just inside the door to each slot, round the furniture (D-076), by `slotKey`. */
+  routes: ReadonlyMap<string, readonly Point[]>;
 };
+
+/** How a slot is looked up among the routes of its room. */
+const slotKey = (slot: Point): string => `${String(slot.x)},${String(slot.y)}`;
 
 export type RoomPlace = {
   id: string;
@@ -145,7 +151,8 @@ export function roomOf(place: RoomPlace): Room | null {
   const spots = place.geometry.spots;
   const doorway = doorwayOf(place.geometry);
   const { door, outside } = thresholdOf(box, doorway);
-  const held = slots.map((slot) => inside(box, slot));
+  const pieces = obstaclesOf(furniture.map((piece) => ({ kind: 'prop', art: `furn.${piece.name}`, at: piece.at })));
+  const held = placesToStand(box, slots, pieces);
   const indoor = new Map<string, Point>();
   let next = 0;
   for (const spot of spots) {
@@ -154,7 +161,34 @@ export function roomOf(place: RoomPlace): Room | null {
     indoor.set(spot.id, slot);
     next += 1;
   }
-  return { placeId: place.id, type: place.type, footprint: box, door, outside, doorway, furniture, slots: held, indoor };
+  // From the door to each place, round the furniture, never through a wall.
+  const routes = new Map([...held, door].map((slot) => [slotKey(slot), aroundObstacles([door, slot], pieces, (point) => !onFloor({ footprint: box }, point))] as const));
+  return { placeId: place.id, type: place.type, footprint: box, door, outside, doorway, furniture, slots: held, indoor, routes };
+}
+
+/** How far apart two places to stand in a room are kept, in tiles. */
+const SLOT_SPACING = 0.45;
+
+/**
+ * Where people stand in a room (D-076): the places beside the furniture first, then any floor left
+ * clear on a half-tile grid, the nearest the viewer first; none on a piece of furniture, none on
+ * another place.
+ */
+function placesToStand(box: Footprint, beside: readonly Point[], pieces: readonly Obstacle[]): Point[] {
+  const grid: Point[] = [];
+  for (let x = box.x - 0.25; x <= box.x + box.width - 0.75; x += 0.5) for (let y = box.y - 0.25; y <= box.y + box.height - 0.75; y += 0.5) grid.push({ x, y });
+  grid.sort((a, b) => b.x + b.y - (a.x + a.y) || b.x - a.x);
+  const clear = (point: Point): boolean => pieces.every((piece) => Math.hypot(point.x - piece.x, point.y - piece.y) >= clearanceOf(piece));
+  const candidates = [...beside.map((slot) => inside(box, slot)), ...grid];
+  const held: Point[] = [];
+  for (const point of candidates) {
+    if (clear(point) && held.every((other) => Math.hypot(point.x - other.x, point.y - other.y) >= SLOT_SPACING)) held.push(point);
+  }
+  if (held.length > 0) return held;
+  // A room its furniture fills: the one place farthest from every piece.
+  const room = (point: Point): number => Math.min(...pieces.map((piece) => Math.hypot(point.x - piece.x, point.y - piece.y) - clearanceOf(piece)));
+  const best = candidates.toSorted((a, b) => room(b) - room(a))[0];
+  return best === undefined ? [] : [best];
 }
 
 /** Whether a point is on the floor of a room: inside its walls. */
@@ -169,13 +203,26 @@ function lerp(from: Point, to: Point, share: number): Point {
 
 /**
  * Where someone at an indoor spot is, `share` of the way from the spot in the yard (0) to their
- * place inside (1): to the entrance, through the door, then across the floor.
+ * place inside (1): to the door, through it, then across the floor round the furniture.
  */
 export function wayIn(room: Room, from: Point, slot: Point, share: number): Point {
   const k = Math.min(1, Math.max(0, share));
   if (k < 1 / 3) return lerp(from, room.outside, k * 3);
   if (k < 2 / 3) return lerp(room.outside, room.door, (k - 1 / 3) * 3);
-  return lerp(room.door, slot, (k - 2 / 3) * 3);
+  return along(room.routes.get(slotKey(slot)) ?? [room.door, slot], (k - 2 / 3) * 3);
+}
+
+/** The point a share of the way along a way of several stretches, by length. */
+function along(way: readonly Point[], share: number): Point {
+  const stretches = way.slice(1).map((point, index) => ({ from: way[index] ?? point, to: point }));
+  const total = stretches.reduce((sum, { from, to }) => sum + Math.hypot(to.x - from.x, to.y - from.y), 0);
+  let left = share * total;
+  for (const { from, to } of stretches) {
+    const length = Math.hypot(to.x - from.x, to.y - from.y);
+    if (left <= length && length > 0) return lerp(from, to, left / length);
+    left -= length;
+  }
+  return way.at(-1) ?? { x: 0, y: 0 };
 }
 
 /** How far in someone is, 0 to 1, from the minute of their action: in at its start, out at its end. */

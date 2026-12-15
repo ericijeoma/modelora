@@ -129,6 +129,25 @@ describe('a track (S7.12, 10.6)', () => {
   });
 });
 
+describe('a walk round what stands in its way (D-076)', () => {
+  // A step aside at the middle of the walk, as the scene's obstacles would ask for.
+  const aside = (way: readonly { x: number; y: number }[]): { x: number; y: number }[] => [way[0] ?? { x: 0, y: 0 }, { x: 7, y: 5 }, way.at(-1) ?? { x: 0, y: 0 }];
+
+  it('walks the way it is given round them, setting off and arriving when the script says', () => {
+    const walk = action({ startMinute: 10, walkMinutes: 1, durationMinutes: 20, path: path([4, 4], [10, 4]) });
+    const track = buildTrack('oak.ember.1', { x: 4, y: 4 }, [walk], () => null, aside);
+    // Standing until minute 10, then the walk round.
+    expect(track.steps.map(({ minute, x, y }) => [minute, x, y])).toEqual([[0, 4, 4], [10, 4, 4], [expect.closeTo(10.5, 9), 7, 5], [expect.closeTo(11, 9), 10, 4]]);
+    expect(poseAt(track, 30)).toMatchObject({ x: 10, y: 4, verb: 'work', moving: false });
+  });
+
+  it('passes the same way round to every walk of an hour', () => {
+    const state = { citizens: [{ id: 'oak.ember.1', status: 'alive', position: { placeId: 'workshop', spotId: 'work-1', x: 4, y: 4 } }] } as unknown as Parameters<typeof buildTracks>[0];
+    const tracks = buildTracks(state, { actions: [action({ walkMinutes: 1, path: path([4, 4], [10, 4]) })] }, () => null, new Map(), aside);
+    expect(tracks.get('oak.ember.1')?.steps.map(({ x, y }) => [x, y])).toEqual([[4, 4], [7, 5], [10, 4]]);
+  });
+});
+
 describe('the tracks of an hour (S7.12, 10.6)', () => {
   const citizen = (id: string, over: object = {}) => ({ id, name: id, houseId: 'oak', job: null, status: 'alive' as const, residence: 'town' as const, bornHour: '2026-12-01T00', position: { placeId: 'square', spotId: 'gather-1', x: 5, y: 5 }, dominantEmotion: null, emotionStrength: 0, bodyVariant: 0, ...over });
 

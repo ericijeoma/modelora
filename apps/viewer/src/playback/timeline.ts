@@ -23,6 +23,10 @@ export const WALK_FRAMES = 4;
 export const DIRECTIONS = ['se', 'sw', 'nw', 'ne'] as const;
 export type Direction = (typeof DIRECTIONS)[number];
 
+/** Bends a walk round what stands in its way (D-076); keeps it as it is by default. */
+export type Avoid = (way: readonly Point[]) => Point[];
+const asItIs: Avoid = (way) => [...way];
+
 /** One point of a citizen's way through the hour. Two steps at the same minute are a jump. */
 export type Step = { minute: number; x: number; y: number };
 
@@ -129,7 +133,7 @@ function pushWalk(steps: Step[], way: readonly Point[], from: Point, timing: Wal
 }
 
 /** Walks an action's route from where its citizen is (`here`), adding the steps; the minute they arrive. */
-function walkRoute(steps: Step[], action: PublishedAction, here: Point | null, route: readonly Point[]): number {
+function walkRoute(steps: Step[], action: PublishedAction, here: Point | null, route: readonly Point[], avoid: Avoid): number {
   const at = action.startMinute;
   const [first] = route;
   if (first === undefined) return at;
@@ -137,7 +141,7 @@ function walkRoute(steps: Step[], action: PublishedAction, here: Point | null, r
   const placed = here === null || action.teleport;
   const from = placed ? first : here;
   if (placed) steps.push({ minute: at, x: first.x, y: first.y });
-  const way = [from, ...route];
+  const way = avoid([from, ...route]);
   const length = lengthOf(way, from);
   // A way of no length (already there) takes no time.
   if (length > 0) {
@@ -152,9 +156,10 @@ function walkRoute(steps: Step[], action: PublishedAction, here: Point | null, r
  * The track of one citizen: from where they stand as the hour begins (null when they are not in
  * town), through their actions in order of start.
  *
- * `spotOf` says where the spot of an action is, for an action that comes without a path.
+ * `spotOf` says where the spot of an action is, for an action that comes without a path; `avoid`
+ * bends each walk round what stands in its way.
  */
-export function buildTrack(citizenId: string, start: Point | null, actions: readonly PublishedAction[], spotOf: (action: PublishedAction) => Point | null = () => null): Track {
+export function buildTrack(citizenId: string, start: Point | null, actions: readonly PublishedAction[], spotOf: (action: PublishedAction) => Point | null = () => null, avoid: Avoid = asItIs): Track {
   const steps: Step[] = start === null ? [] : [{ minute: 0, x: start.x, y: start.y }];
   const activities: Activity[] = [];
   const ordered = actions.map((action, index) => ({ action, index })).sort((a, b) => a.action.startMinute - b.action.startMinute || a.index - b.index);
@@ -163,7 +168,7 @@ export function buildTrack(citizenId: string, start: Point | null, actions: read
     const at = action.startMinute;
     const here = positionAt(steps, at);
     cutShortAt(steps, at, here);
-    const arriveMinute = walkRoute(steps, action, here, routeOf(action, spotOf));
+    const arriveMinute = walkRoute(steps, action, here, routeOf(action, spotOf), avoid);
     activities.push({ startMinute: at, arriveMinute, endMinute: arriveMinute + action.durationMinutes, action });
   }
   return { citizenId, steps, activities };
@@ -216,13 +221,14 @@ export function spotFinder(places: readonly { id: string; spots: readonly { id: 
 /**
  * The tracks of everyone in an hour. Each begins where the state of the hour puts them, or, when
  * the hour before was played, where that hour left them (`carried`), so nobody jumps at the turn
- * of the hour.
+ * of the hour. Each walk steps round what stands in its way (`avoid`).
  */
 export function buildTracks(
   state: Pick<PublishedState, 'citizens'>,
   hour: Pick<PublishedHour, 'actions'>,
   spotOf: (action: PublishedAction) => Point | null = () => null,
   carried: ReadonlyMap<string, Point> = new Map(),
+  avoid: Avoid = asItIs,
 ): Map<string, Track> {
   const actionsOf = new Map<string, PublishedAction[]>();
   for (const action of hour.actions) actionsOf.set(action.citizenId, [...(actionsOf.get(action.citizenId) ?? []), action]);
@@ -231,11 +237,11 @@ export function buildTracks(
   for (const citizen of state.citizens) {
     if (citizen.status === 'dead') continue;
     const start = carried.get(citizen.id) ?? (citizen.position === null ? null : { x: citizen.position.x, y: citizen.position.y });
-    tracks.set(citizen.id, buildTrack(citizen.id, start, actionsOf.get(citizen.id) ?? [], spotOf));
+    tracks.set(citizen.id, buildTrack(citizen.id, start, actionsOf.get(citizen.id) ?? [], spotOf, avoid));
   }
   // Someone who acts in the hour without being in its state yet: a newcomer walking in.
   for (const [citizenId, actions] of actionsOf) {
-    if (!tracks.has(citizenId) && !state.citizens.some((citizen) => citizen.id === citizenId)) tracks.set(citizenId, buildTrack(citizenId, null, actions, spotOf));
+    if (!tracks.has(citizenId) && !state.citizens.some((citizen) => citizen.id === citizenId)) tracks.set(citizenId, buildTrack(citizenId, null, actions, spotOf, avoid));
   }
   return tracks;
 }

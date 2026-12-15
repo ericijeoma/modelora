@@ -1051,3 +1051,23 @@ start them from now on (D-072).
     15 in complexity;
   - `pnpm test` 132 files, 2,174 tests passed; `pnpm test:e2e` 34 passed;
   - the docs and foundation tests passed (56); the secrets scan found nothing.
+
+**Nobody walks or stands through what stands on the ground (D-076), 2026-12-15.**
+- Asked by the owner: a full collision audit, after people were seen walking through trees.
+- The audit played 13 consecutive real hours through the viewer's own code, every 6 seconds of
+  town time, rooms shut and open. The hours were 2026-12-14T10 to T17 and 2026-12-15T06 to T10.
+  - Before the fix, walks went through trees 110 times, stalls 77, benches 57, notice boards 40,
+    and the stage and the well 12.
+  - People stood in furniture 251 times, and townsfolk in things 68 times. Townsfolk also stood
+    inside the walls of the new Xiaomi buildings (2,400 frames). Nobody walked through a
+    building or the water.
+  - After the fix, nothing, in either view.
+- Tests:
+  - `world/obstacles.test.ts` (12, new);
+  - `world/interiors.test.ts`: 2 new, every room type and size;
+  - `world/townsfolk.test.ts` (3 new) and `playback/timeline.test.ts` (2 new).
+- Afterwards:
+  - typecheck, lint, arch and knip clean; SonarJS clean on every changed file; no function over
+    15 in complexity;
+  - `pnpm test` 133 files, 2,193 tests passed; `pnpm test:e2e` 34 passed, the reference pictures
+    within their tolerance.

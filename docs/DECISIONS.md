@@ -1512,6 +1512,61 @@ scene comes a few times an hour; between them the village was silent.
     at a corner is drawn whole.
   - With the old door put back, five of these fail.
 
+### D-076 Nobody walks or stands through what stands on the ground (2026-12-15)
+
+- **Asked by the owner:** "models are passing through trees and passing through other obstacles …
+  do a full collision audit check".
+- **The audit.** A script played real published hours through the viewer's own code (the
+  tracks, the frame, the rooms, the townsfolk) every 6 seconds of town time, with every room
+  shut and then every room open. It counted each moment someone's feet were inside something,
+  by what they were doing and what they were in. It used the ground each thing is drawn on, a
+  person being 0.15 of a tile across the middle. It did not count the thing someone came to
+  use (a bench, a stall, the stage), set out from, or was left standing at.
+- **What it found** in 13 consecutive hours (2026-12-14T10 to T17, and 2026-12-15T06 to T10):
+  - The engine walks from tile middle to tile middle over every walkable tile (5.4). The viewer
+    stands its props on tile middles, and the engine knows nothing of them. So walks went
+    through trees 110 times, stalls 77, benches 57, notice boards 40, and the stage and the well 12.
+  - In rooms, 251 times someone stood in a piece of furniture. The places to stand were put
+    beside the middle pieces without looking at the pieces along the walls, and the walk from the
+    door went straight across the floor.
+  - Townsfolk stood in furniture, stalls, trees and benches 68 times. Since the Xiaomi house was
+    built, they also stood inside its walls: those of a building always gathered on its front
+    row, and the workshop row's front row is now built on.
+  - Nobody walked through a building wall or the water: the engine's paths avoid both (D-075).
+- **The fix (viewer only; the engine and the published script are unchanged):**
+  - `world/obstacles.ts`:
+    - Each thing drawn becomes a circle where it meets the ground: its foot, not its canopy.
+    - The market's canopy, which people walk under, is its four posts. The gate is walked
+      through.
+  - A walk that would pass through something steps aside, to the left or to the right, and back
+    to its line. It takes the nearer side if that side is clear of walls, the water and anything
+    else, and the other side if not. It keeps a little room to spare, and only brushes past where
+    there is no room. A corner of a walk that stands in something is moved out of it first.
+  - A walk too crowded for that is planned again with A* on a grid a quarter of a tile fine,
+    round everything, then straightened into the fewest straight stretches. This happens in the
+    market, where the stalls stand a tile apart.
+  - A walk keeps its timing: it sets off and arrives when the script says.
+  - Whatever a walk sets out from or goes to is left in its way: whoever walks to a bench sits
+    on it.
+  - Someone standing still who has been put in something they are not using is moved out to its
+    edge. Touching it is allowed; being moved through a wall is not. Townsfolk use nothing, so
+    they are always moved out.
+  - Rooms: no place to stand is on a piece of furniture. Free floor on a half-tile grid makes up
+    for places lost, so small rooms keep somewhere to stand. The walk from the door to each place
+    goes round the furniture.
+  - Townsfolk at a building gather outside the wall its door is in, where its yard is. Each
+    stands only on clear ground: someone whose first place is not clear is offered another, and
+    someone who finds none is not drawn. Whoever stood clear before stands exactly where they did.
+- **After:** the same 13 hours show nothing in anything, with rooms shut and open.
+- **Not done:**
+  - Walkers still pass through one another. People standing still are kept apart (HG-3), but
+    two walkers crossing would need to know where everyone is at every moment, which is a larger
+    change.
+  - Walks do not step round the square's banners, which come and go with the mood. Someone
+    standing still is still kept out of them.
+- **Cost:** an hour's walks take 30 to 160 ms more to lay out, once when the hour is loaded,
+  never per frame.
+
 ## Proposed changes
 
 ### P-001 `MODELORA.md` is git-ignored, but S0.7 and S8.1 assume it is in the repository

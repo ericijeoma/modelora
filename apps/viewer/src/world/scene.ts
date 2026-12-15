@@ -9,11 +9,12 @@ import type { ArtOptions } from '../art/painter.ts';
 import { shownPlaceState, type Ambience } from '../env/ambience.ts';
 import type { Point } from '../iso/projection.ts';
 import { compareText } from '../order.ts';
-import type { Pose, Track } from '../playback/timeline.ts';
+import type { Avoid, Pose, Track } from '../playback/timeline.ts';
 import { directionOf, poseAt } from '../playback/timeline.ts';
 import { COLOURS, mix } from '../theme/tokens.ts';
 import { inDrawOrder, type Drawable } from './depth.ts';
 import { doorwayOf, inwardShare, onFloor, roomOf, wayIn, type Room } from './interiors.ts';
+import { BODY, aroundObstacles, obstaclesOf, standClear, type Blocked, type Obstacle } from './obstacles.ts';
 import { hashOf } from './random.ts';
 import type { Townsperson } from './townsfolk.ts';
 
@@ -234,6 +235,42 @@ export function sceneryOf(input: SceneryInput): SceneItem[] {
   lanternsAlong(map.mainStreet).forEach((at, index) => items.push({ id: `lantern:${String(index)}`, kind: 'prop', art: 'prop.lantern', options: {}, at, glows: true }));
   treesOn(map).forEach((at) => items.push({ id: `tree:${String(at.x)},${String(at.y)}`, kind: 'prop', art: 'prop.tree', options: { tint: ambience.tree }, at, motion: 'sway' }));
   return items;
+}
+
+/** Whether a point is inside the footprint of one of these buildings (or within `pad` tiles of its walls), and which. */
+function buildingAt(boxes: readonly { id: string; x: number; y: number; width: number; height: number }[], point: Point, pad = 0): string | null {
+  const edge = 0.5 + pad;
+  return boxes.find((box) => point.x > box.x - edge && point.x < box.x + box.width - 1 + edge && point.y > box.y - edge && point.y < box.y + box.height - 1 + edge)?.id ?? null;
+}
+
+/** What of a state the ground of the village is made from. */
+type GroundState = Pick<PublishedState, 'places' | 'houses' | 'headstones'>;
+
+/**
+ * How the walks of an hour step round what stands in their way (D-076): the props, landmarks and
+ * headstones of the village as it is drawn (banners aside, which come and go with the mood), never
+ * into a building or the water.
+ */
+export function walkingRound(map: PublishedMap, state: GroundState): Avoid {
+  const { obstacles, blocked } = groundRules(map, state);
+  return (way) => aroundObstacles(way, obstacles, blocked);
+}
+
+/** What stands on the ground (banners aside, which come and go with the mood), and where nobody may be: off the map, in a building (with a body's width to spare), in the water. */
+function groundRules(map: PublishedMap, state: GroundState): { obstacles: Obstacle[]; blocked: Blocked } {
+  const obstacles = obstaclesOf(sceneryOf({ map, state, mood: 'calm', ambience: { tree: COLOURS.moss, banners: null } }));
+  const buildings = placesOf(map, state)
+    .filter((place) => place.geometry.form === 'building')
+    .map((place) => ({ id: place.id, x: place.geometry.x, y: place.geometry.y, width: place.geometry.width, height: place.geometry.height }));
+  const offMap = (point: Point): boolean => point.x < -0.5 || point.y < -0.5 || point.x > map.width - 0.5 || point.y > map.height - 0.5;
+  const blocked: Blocked = (point) => offMap(point) || buildingAt(buildings, point, BODY) !== null || map.rows[Math.round(point.y)]?.charAt(Math.round(point.x)) === 'w';
+  return { obstacles, blocked };
+}
+
+/** Whether someone may stand at a point (D-076): not where nobody may be, and not in anything that stands on the ground. */
+export function standable(map: PublishedMap, state: GroundState): (point: Point) => boolean {
+  const { obstacles, blocked } = groundRules(map, state);
+  return (point) => !blocked(point) && obstacles.every((obstacle) => Math.hypot(point.x - obstacle.x, point.y - obstacle.y) >= obstacle.r + BODY);
 }
 
 /** The rooms of the village: every finished building one can look into, by place. */
@@ -480,7 +517,13 @@ export function frameOf(input: FrameInput): Frame {
   const { people, indoors, hidden } = placeCitizens(input, rooms, open);
   for (const person of input.townsfolk) people.push(townsperson(person, rooms, open));
 
-  spreadOut(people);
+  // Nobody stands in anybody, nor in anything they have not come to use (D-076); nobody is moved through a wall.
+  const standing = people.map((person) => ({ person, at: person.at, anchor: person.citizenId === null ? null : person.at, still: person.still }));
+  spreadOut(standing.map((entry) => entry.person));
+  for (const entry of standing) entry.at = entry.person.at;
+  const boxes = input.scenery.flatMap((item) => (item.kind === 'building' && item.footprint !== undefined ? [{ id: item.id.replace(/:room$|:front$/, ''), ...item.footprint }] : []));
+  standClear(standing, obstaclesOf(input.scenery), (from, to) => buildingAt(boxes, from) !== buildingAt(boxes, to));
+  for (const entry of standing) entry.person.at = entry.at;
   for (const person of people) {
     const item = { ...person.item, at: person.at };
     if (person.citizenId !== null) positions.set(person.citizenId, item.at);

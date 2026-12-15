@@ -9,7 +9,7 @@ import type { Point } from '../iso/projection.ts';
 import type { LoadedHour } from '../playback/player.ts';
 import { hashOf } from '../world/random.ts';
 import type { Room } from '../world/interiors.ts';
-import { groundOf, placesOf, roomsOf, sceneryOf, type GroundTile, type PlaceView, type SceneItem } from '../world/scene.ts';
+import { groundOf, placesOf, roomsOf, sceneryOf, standable, type GroundTile, type PlaceView, type SceneItem } from '../world/scene.ts';
 import { townsfolkOf, type Townsperson } from '../world/townsfolk.ts';
 /** Body variants as published (5.2): 0 to 3. The viewer draws more looks than that (lookOfCitizen). */
 const PUBLISHED_BODY_VARIANTS = 4;
@@ -84,7 +84,7 @@ export function hourSceneOf(map: PublishedMap, loaded: LoadedHour, reducedMotion
     groundKey: `${ambience.grass}|${String(ambience.snowCover)}`,
     ground: () => groundOf(map, ambience),
     scenery: sceneryOf({ map, state, mood: ambient.mood, ambience }),
-    townsfolk: townsfolkOf(ambient.crowds, places.map((place) => place.geometry), loaded.hourId, extra),
+    townsfolk: townsfolkOf(ambient.crowds, places.map((place) => place.geometry), loaded.hourId, extra, standable(map, state)),
     citizens,
     houses: state.houses,
     places,
