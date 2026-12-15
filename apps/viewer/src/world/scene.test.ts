@@ -7,7 +7,7 @@ import { buildTrack, type Track } from '../playback/timeline.ts';
 import { COLOURS, HOUSE_COLOURS } from '../theme/tokens.ts';
 import { BODY_VARIANTS } from '../art/keys.ts';
 import { compareText } from '../order.ts';
-import { LANTERN_SPACING, MOOD_ICON_THRESHOLD, PERSONAL_SPACE, citizenItem, frameOf, groundOf, type FrameInput, lookOfCitizen, moodIconOf, placesOf, roomsOf, sceneryOf, spreadOut, withOpenRooms } from './scene.ts';
+import { COUNTRYSIDE, LANTERN_SPACING, MOOD_ICON_THRESHOLD, PERSONAL_SPACE, backdropOf, citizenItem, frameOf, groundOf, type FrameInput, lookOfCitizen, moodIconOf, placesOf, roomsOf, sceneryOf, spreadOut, withOpenRooms } from './scene.ts';
 
 const MAP: PublishedMap = {
   width: 12,
@@ -64,13 +64,31 @@ function walkerArtAt(base: Omit<FrameInput, 'citizens' | 'tracks' | 'minute'>, w
 }
 
 describe('the ground (S7.10)', () => {
-  it('lays one tile for each letter of the map, back to front', () => {
+  it('lays one tile for each letter of the map, and the countryside round it, back to front', () => {
     const tiles = groundOf(MAP, calm);
-    expect(tiles).toHaveLength(144);
-    expect(tiles[0]).toMatchObject({ x: 0, y: 0 });
-    expect(tiles.at(-1)).toMatchObject({ x: 11, y: 11 });
+    const side = 12 + 2 * COUNTRYSIDE;
+    expect(tiles).toHaveLength(side * side);
+    expect(tiles.filter((tile) => tile.x >= 0 && tile.y >= 0 && tile.x < 12 && tile.y < 12)).toHaveLength(144);
+    expect(tiles[0]).toMatchObject({ x: -COUNTRYSIDE, y: -COUNTRYSIDE });
+    expect(tiles.at(-1)).toMatchObject({ x: 11 + COUNTRYSIDE, y: 11 + COUNTRYSIDE });
     const artAt = (x: number, y: number): string => tiles.find((tile) => tile.x === x && tile.y === y)?.art.split('.').slice(0, 2).join('.') ?? '';
     expect([artAt(0, 0), artAt(0, 4), artAt(3, 5), artAt(9, 8), artAt(2, 9), artAt(9, 6)]).toEqual(['tile.grass', 'tile.path', 'tile.plaza', 'tile.water', 'tile.field', 'tile.plot']);
+  });
+
+  it('runs a river on out of the map, and lays grass of the season everywhere else beyond it (D-078)', () => {
+    const tiles = groundOf(MAP, calm);
+    const kindAt = (x: number, y: number): string => tiles.find((tile) => tile.x === x && tile.y === y)?.art.split('.').slice(0, 2).join('.') ?? '';
+    // The water at the east edge of row 8 goes on east; the path of row 4 does not: nobody leaves by it.
+    expect([kindAt(12, 8), kindAt(12 + COUNTRYSIDE - 1, 8), kindAt(12, 4), kindAt(-1, 4), kindAt(-3, -3)]).toEqual(['tile.water', 'tile.water', 'tile.grass', 'tile.grass', 'tile.grass']);
+    for (const tile of tiles.filter((found) => found.art.startsWith('tile.grass'))) expect(tile.options).toEqual({ tint: COLOURS.meadow });
+  });
+
+  it("colours the land beyond the countryside as the season's grass, further off, and never the night", () => {
+    const snow = ambienceOf({ weather: 'snow', mood: 'calm', season: 'winter', festival: false, reducedMotion: false });
+    expect(backdropOf(calm)).toMatch(/^#[0-9A-F]{6}$/i);
+    expect(backdropOf(calm)).not.toBe(COLOURS.meadow);
+    expect(backdropOf(calm)).not.toBe(COLOURS.night);
+    expect(backdropOf(snow)).not.toBe(backdropOf(calm));
   });
 
   it('tints grass by the season, and whitens it under snow', () => {
@@ -138,10 +156,18 @@ describe('places and scenery (S7.10, 10.9)', () => {
     expect(lanterns).toHaveLength(Math.floor(11 / LANTERN_SPACING));
     expect(lanterns[0]).toMatchObject({ at: { x: 6, y: 5.5 }, glows: true });
     const trees = items.filter((item) => item.art === 'prop.tree');
+    const ground = groundOf(MAP, calm);
     for (const tree of trees) {
-      expect(MAP.rows[tree.at.y]?.charAt(tree.at.x)).toBe('g');
+      const onTheMap = tree.at.x >= 0 && tree.at.y >= 0 && tree.at.x < 12 && tree.at.y < 12;
+      if (onTheMap) expect(MAP.rows[tree.at.y]?.charAt(tree.at.x)).toBe('g');
+      // The woods round the village stand on grass, a tile clear of the map at least.
+      else expect(ground.find((tile) => tile.x === tree.at.x && tile.y === tree.at.y)?.art.startsWith('tile.grass')).toBe(true);
+      if (!onTheMap) expect(Math.max(-tree.at.x, -tree.at.y, tree.at.x - 11, tree.at.y - 11)).toBeGreaterThanOrEqual(2);
       expect(tree.options).toEqual({ tint: calm.tree });
     }
+    // More trees the further out: the village stands in a clearing.
+    const ring = (out: number): number => trees.filter((tree) => Math.max(-tree.at.x, -tree.at.y, tree.at.x - 11, tree.at.y - 11) === out).length;
+    expect(ring(COUNTRYSIDE)).toBeGreaterThan(ring(2));
     expect(new Set(items.map((item) => item.id)).size).toBe(items.length);
   });
 });

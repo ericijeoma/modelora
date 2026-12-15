@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Point } from '../iso/projection.ts';
-import { BODY, aroundObstacles, clearanceOf, obstaclesOf, standClear, type Blocked, type Obstacle } from './obstacles.ts';
+import { BODY, aroundObstacles, clearanceOf, nearIndex, obstaclesOf, standClear, type Blocked, type Obstacle } from './obstacles.ts';
 
 const tree = (x: number, y: number): Obstacle => ({ x, y, r: 0.3 });
 const open: Blocked = () => false;
@@ -105,7 +105,7 @@ describe('what stands in the way (D-076)', () => {
     const user = { at: { x: 5, y: 5 }, anchor: { x: 5, y: 5 }, still: true };
     const passer = { at: { x: 5.1, y: 5 }, anchor: { x: 5.1, y: 5 }, still: false };
     const leaning = { at: { x: 5, y: 5.5 }, anchor: { x: 5, y: 5.5 }, still: true };
-    standClear([folk, user, passer, leaning], [well], () => false);
+    standClear([folk, user, passer, leaning], nearIndex([well]), () => false);
     expect(Math.hypot(folk.at.x - 5, folk.at.y - 5)).toBeCloseTo(well.r + BODY, 9);
     // Moved straight out, the way they already stood from it.
     expect(folk.at.y).toBeCloseTo(5, 9);
@@ -117,8 +117,19 @@ describe('what stands in the way (D-076)', () => {
 
   it('never moves anyone through a wall to keep them clear', () => {
     const person = { at: { x: 5.1, y: 5 }, anchor: null, still: true };
-    standClear([person], [{ x: 5, y: 5, r: 0.35 }], () => true);
+    standClear([person], nearIndex([{ x: 5, y: 5, r: 0.35 }]), () => true);
     expect(person.at).toEqual({ x: 5.1, y: 5 });
+  });
+
+  it('finds every obstacle near a point that could reach it, and none far off', () => {
+    const obstacles = [tree(5, 5), { x: 6.4, y: 5, r: 0.65 }, tree(9, 9), tree(-3, 2)];
+    const near = nearIndex(obstacles);
+    const reaching = (point: Point): Obstacle[] => obstacles.filter((obstacle) => Math.hypot(point.x - obstacle.x, point.y - obstacle.y) < clearanceOf(obstacle));
+    for (const point of [{ x: 5.3, y: 5.2 }, { x: 5.6, y: 4.6 }, { x: 9, y: 8.4 }, { x: -2.6, y: 2 }, { x: 20, y: 20 }]) {
+      for (const obstacle of reaching(point)) expect(near(point), JSON.stringify(point)).toContainEqual(obstacle);
+    }
+    expect(near({ x: 20, y: 20 })).toEqual([]);
+    expect(nearIndex([])({ x: 0, y: 0 })).toEqual([]);
   });
 
   it('asks walkers for room to spare, beyond what a body needs', () => {

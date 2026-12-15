@@ -15,6 +15,7 @@ import { startVillage, type VillageProbe } from '../../../apps/viewer/src/app/vi
 import { SOUND_STORAGE_KEY, VOLUME_STORAGE_KEY } from '../../../apps/viewer/src/audio/settings.ts';
 import { PAUSED_BANNER } from '../../../apps/viewer/src/clock/badge.ts';
 import type { StageFrame } from '../../../apps/viewer/src/render/stage.ts';
+import { COUNTRYSIDE } from '../../../apps/viewer/src/world/scene.ts';
 import { DISCLAIMER, DISCLAIMER_FIRST_SENTENCE } from '../../../apps/viewer/src/ui/about.ts';
 import { RECAP_SEEN_KEY, RECAP_TOTAL_MS } from '../../../apps/viewer/src/ui/recap.ts';
 import { demoDatabase } from '../../setup/demo-db.ts';
@@ -276,7 +277,8 @@ describe('opening the page (S7.7, S7.25, S7.34)', () => {
     // Noon in winter: no lamps are lit, and the ground was laid once.
     expect(last?.glow).toBe(false);
     expect(opened.stage.grounds).toHaveLength(1);
-    expect(opened.stage.tiles).toBe(64 * 64);
+    // The map, and the countryside round it (D-078).
+    expect(opened.stage.tiles).toBe((64 + 2 * COUNTRYSIDE) * (64 + 2 * COUNTRYSIDE));
     expect(opened.probe()).toMatchObject({ ready: true, mode: 'director', zoom: 1, sound: false, soundOn: true, music: null });
     // The look-around tips stand where the "fiction" mark was (HG-3).
     expect(byId('hint').hidden).toBe(false);

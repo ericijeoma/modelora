@@ -1071,3 +1071,38 @@ start them from now on (D-072).
     15 in complexity;
   - `pnpm test` 133 files, 2,193 tests passed; `pnpm test:e2e` 34 passed, the reference pictures
     within their tolerance.
+
+**The director goes where things happen (D-077) and the village lies in countryside (D-078), 2026-12-15.**
+- Asked by the owner: a camera that is "smart and never stuck", and no dark space past the edge of
+  the town.
+- Camera audit: the page's own code at 1x on a 1280 by 720 screen, every 100 ms.
+  - 2026-12-15T07 to T10: nobody on screen 12.9 % of the time with the old director (at most
+    17 minutes), 0.2 % with the new (at most 0.8 s). The street pan went from 25.2 % to 0 %, and
+    lines shown from 50 to 53 of 56.
+  - 2026-12-14T12 to T15, not used while tuning: nobody on screen from 2.6 % (at most 89 s) to
+    0.1 % (at most 0.7 s); lines shown from 46 to 50 of 50.
+  - The night of 2026-12-14T22 to 2026-12-15T01: nobody on screen from 74.3 % (at most 59
+    minutes) to 8.6 % (at most 5.3 s).
+- Speed, `pnpm bench:viewer` (limit 4 ms a frame):
+  - 1.53 ms before D-076, 3.86 ms at D-076 (the cost of D-076 was missed then: the benchmark is
+    not in `pnpm test`);
+  - 8.8 ms with D-077 and D-078 before the frame kept its scenery work;
+  - 2.07 and 2.20 ms after, over two runs.
+- The edges were looked at in pictures taken with the camera free, zoomed right out, at the west
+  edge and the north-west corner. The river runs on where it leaves the map, the woods thicken
+  outwards, and the land beyond is woodland green.
+- Tests:
+  - `camera/director.test.ts` (7 new) and `camera/cues.test.ts` (7, new);
+  - `playback/bubbles.test.ts` (1 new) and `world/depth.test.ts` (2 new, one of them a property
+    test that the new draw order is the old one);
+  - `world/obstacles.test.ts` (1 new);
+  - `world/scene.test.ts` (2 new, 2 changed for the countryside), `render/stage.test.ts` (1 new),
+    `app/hour-scene.test.ts` (1 changed).
+- Reference pictures: `tests/e2e/snapshots/noon-calm.png`, `night.png` and `festival.png` were
+  remade. The director now opens on the market crowd at noon, and on the homes where people are at
+  night, where it used to show the start of the main street.
+- Afterwards:
+  - typecheck, lint, arch and knip clean; SonarJS clean on every changed file; no function over
+    15 in complexity;
+  - `pnpm test` 134 files, 2,214 tests passed; `pnpm test:e2e` 34 passed;
+  - the docs and foundation tests passed (56); the secrets scan found nothing.

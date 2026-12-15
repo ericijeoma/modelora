@@ -2,7 +2,7 @@
 import type { PublishedHint, Tile } from '@modelora/contracts/published';
 import { describe, expect, it } from 'vitest';
 
-import { Director, EASE_MS, MAX_HOLD_MS, MIN_HOLD_MS, PAN_TILES_PER_SECOND, SCORE_FLOOR, candidates, ease, hintKey, panPoint } from './director.ts';
+import { Director, EASE_MS, EMPTY_MS, MAX_HOLD_MS, MIN_HOLD_MS, PAN_TILES_PER_SECOND, SCORE_FLOOR, candidates, ease, hintKey, panPoint, type Crowd, type DirectorInput, type Shot, type Talk } from './director.ts';
 
 const STREET: Tile[] = [[5, 59], [5, 49], [15, 49]];
 
@@ -169,5 +169,79 @@ describe('the director (S7.19, 10.7)', () => {
     expect(director.shot).toBeNull();
     // After a reset the next frame cuts straight to the best scene, with no hold and no ease.
     expect(director.update({ realMs: 100, minute: 0, hints: [a, b], mainStreet: STREET })).toEqual({ x: 50, y: 50 });
+  });
+});
+
+describe('a smart director (D-077)', () => {
+  const talk = (over: Partial<Talk> = {}): Talk => ({ sceneId: 'told-1', score: 4, placeId: 'tavern', target: { x: 12, y: 12 }, speaking: false, ...over });
+  const crowd = (over: Partial<Crowd> = {}): Crowd => ({ key: 'oak.ember.1', count: 5, target: { x: 40, y: 40 }, placeId: null, ...over });
+  const at = (director: Director, realMs: number, over: Partial<DirectorInput> = {}): Shot | null => {
+    director.update({ realMs, minute: realMs / 60_000, hints: [], mainStreet: STREET, ...over });
+    return director.shot;
+  };
+  /** Plays frames every tenth of a second up to `until`, and gives the shot then. */
+  const play = (director: Director, from: number, until: number, over: Partial<DirectorInput> = {}): Shot | null => {
+    for (let realMs = from; realMs <= until; realMs += 100) at(director, realMs, over);
+    return director.shot;
+  };
+
+  it('goes first to a told scene, above any hint, since its lines are shown only while its speakers are in sight', () => {
+    const director = new Director();
+    expect(at(director, 0, { hints: [hint({ score: 90 })], talk: [talk()] })).toMatchObject({ kind: 'talk', key: 'talk:told-1', placeId: 'tavern', target: { x: 12, y: 12 } });
+  });
+
+  it('watches a scene being said to its last line, whatever begins meanwhile', () => {
+    const director = new Director();
+    at(director, 0, { talk: [talk({ speaking: true })] });
+    expect(at(director, 20_000, { talk: [talk({ speaking: true }), talk({ sceneId: 'told-2', score: 99, speaking: true })] })?.key).toBe('talk:told-1');
+    // Once it has been said, the next.
+    expect(at(director, 21_000, { talk: [talk({ sceneId: 'told-2', score: 99, speaking: true })] })?.key).toBe('talk:told-2');
+    // Not past the longest hold, though: 40 seconds is the most any shot is held.
+    const long = new Director();
+    at(long, 0, { talk: [talk({ speaking: true })] });
+    expect(at(long, MAX_HOLD_MS, { talk: [talk({ speaking: true }), talk({ sceneId: 'told-3', speaking: false })] })?.key).toBe('talk:told-3');
+  });
+
+  it('follows the people of a hint where they are now', () => {
+    const director = new Director();
+    const playing = hint({ citizenIds: ['oak.ember.1'] });
+    expect(director.update({ realMs: 0, minute: 0, hints: [playing], mainStreet: STREET, whereNow: () => ({ x: 33, y: 21 }) })).toEqual({ x: 33, y: 21 });
+    expect(director.update({ realMs: 1000, minute: 0, hints: [playing], mainStreet: STREET, whereNow: () => ({ x: 34, y: 21 }) })).toEqual({ x: 34, y: 21 });
+    // Nobody of it to be found: the point the hint gives.
+    expect(director.update({ realMs: 2000, minute: 0, hints: [playing], mainStreet: STREET, whereNow: () => null })).toEqual({ x: 30, y: 30 });
+  });
+
+  it('goes where most people are when nothing scores, and pans the street only when nobody is about', () => {
+    expect(at(new Director(), 0, { crowds: [crowd({ count: 9, placeId: 'workshop' }), crowd({ key: 'b', count: 2 })] })).toMatchObject({ kind: 'crowd', key: 'crowd:oak.ember.1', score: 9, placeId: 'workshop' });
+    expect(at(new Director(), 0, { crowds: [] })?.kind).toBe('pan');
+  });
+
+  it('moves on to another gathering after the longest hold', () => {
+    const director = new Director();
+    const crowds = [crowd({ count: 9 }), crowd({ key: 'b', count: 2, target: { x: 10, y: 10 } })];
+    at(director, 0, { crowds });
+    expect(at(director, MAX_HOLD_MS - 100, { crowds })?.key).toBe('crowd:oak.ember.1');
+    expect(at(director, MAX_HOLD_MS, { crowds })?.key).toBe('crowd:b');
+  });
+
+  it('is never stuck: a shot that shows nobody for 4 seconds gives way, even inside its hold', () => {
+    const director = new Director();
+    const crowds = [crowd({ count: 9 }), crowd({ key: 'b', count: 2 })];
+    // Nobody is judged on the frame that cuts to a shot: the next frame is the first to show it.
+    expect(play(director, 0, EMPTY_MS, { crowds, seen: 0 })?.key).toBe('crowd:oak.ember.1');
+    expect(play(director, EMPTY_MS + 100, EMPTY_MS + 100, { crowds, seen: 0 })?.key).toBe('crowd:b');
+    // Someone in sight, and the shot is held as usual.
+    expect(play(new Director(), 0, EMPTY_MS * 2, { crowds, seen: 3 })?.key).toBe('crowd:oak.ember.1');
+    // With nothing else on offer the street is panned, and kept even when nobody is on it.
+    expect(play(new Director(), 0, EMPTY_MS * 3, { seen: 0 })?.kind).toBe('pan');
+  });
+
+  it('counts a shot as empty only for as long as it shows nobody', () => {
+    const director = new Director();
+    const crowds = [crowd({ count: 9 }), crowd({ key: 'b', count: 2 })];
+    play(director, 0, EMPTY_MS - 500, { crowds, seen: 0 });
+    // Someone comes into sight: the count starts again.
+    play(director, EMPTY_MS - 400, EMPTY_MS - 400, { crowds, seen: 1 });
+    expect(play(director, EMPTY_MS - 300, EMPTY_MS + 2000, { crowds, seen: 0 })?.key).toBe('crowd:oak.ember.1');
   });
 });

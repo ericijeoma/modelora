@@ -13,6 +13,7 @@ import { createHandler, openReader } from '@modelora/viewer-api';
 import { hourSceneOf } from '../apps/viewer/src/app/hour-scene.ts';
 import { cuesBetween } from '../apps/viewer/src/audio/cues.ts';
 import { crowdLevel } from '../apps/viewer/src/audio/manifest.ts';
+import { crowdsOf, talkOf, whereNowOf } from '../apps/viewer/src/camera/cues.ts';
 import { Director } from '../apps/viewer/src/camera/director.ts';
 import { boundView, lookAt, mapToViewport } from '../apps/viewer/src/camera/view.ts';
 import { screenToTilePoint, tileToScreen } from '../apps/viewer/src/iso/projection.ts';
@@ -86,15 +87,25 @@ function frameAt(index: number): void {
   const realMs = index * (1000 / 60);
   const frame = frameOf({ scenery, citizens: scene.citizens, houses: scene.houses, tracks: loaded.tracks, minute, townsfolk: scene.townsfolk, rooms: scene.rooms, open });
 
-  const target = director.update({ realMs, minute, hints: crowded.hints, mainStreet: map.mainStreet });
-  view = boundView(lookAt(target, view.zoom), map);
-
   const onCanvas = (citizenId: string): { x: number; y: number } | null => {
     const at = frame.positions.get(citizenId);
     if (at === undefined) return null;
     const point = mapToViewport(view, SCREEN, tileToScreen(at));
     return point.x >= 0 && point.y >= 0 && point.x <= SCREEN.width && point.y <= SCREEN.height ? point : null;
   };
+  // The director is told what is said, where people are, and how many are in the shot (D-077).
+  const { positions } = frame;
+  const target = director.update({
+    realMs,
+    minute,
+    hints: crowded.hints,
+    mainStreet: map.mainStreet,
+    whereNow: whereNowOf(positions),
+    talk: talkOf(bubbles.pending(), positions),
+    crowds: crowdsOf(positions, frame.indoors),
+    seen: [...positions.keys()].filter((citizenId) => onCanvas(citizenId) !== null).length,
+  });
+  view = boundView(lookAt(target, view.zoom), map);
   for (const told of crowded.scenes) if (told.atMinute <= minute && minute - told.atMinute < 2) bubbles.offer(told);
   bubbles.update({ realMs, screen: SCREEN, anchorOf: onCanvas, measure: (text) => ({ width: Math.min(220, 24 + text.length * 6.4), height: 46 }) });
 

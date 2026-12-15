@@ -48,7 +48,8 @@ describe('the scene of an hour', () => {
     expect(scene.townsfolk).toHaveLength(6);
     expect(scene.places.map((place) => place.id).toSorted(compareText)).toEqual(['square', 'tavern']);
     expect(scene.square).toEqual({ x: 3.5, y: 3.5 });
-    expect(scene.ground()).toHaveLength(64);
+    expect(scene.ground().filter((tile) => tile.x >= 0 && tile.y >= 0 && tile.x < 8 && tile.y < 8)).toHaveLength(64);
+    expect(scene.backdrop).toMatch(/^#[0-9A-F]{6}$/i);
   });
 
   it('names the ground by what it is made from, so a change of season or snow lays it anew', () => {

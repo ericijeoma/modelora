@@ -1566,6 +1566,81 @@ scene comes a few times an hour; between them the village was silent.
     standing still is still kept out of them.
 - **Cost:** an hour's walks take 30 to 160 ms more to lay out, once when the hour is loaded,
   never per frame.
+- **Correction (2026-12-15, with D-077).** The frame cost was not as stated. Keeping people off
+  what they stand by was worked out afresh every frame, every person against every obstacle. It
+  took `pnpm bench:viewer` from 1.53 ms a frame to 3.86 ms, under the 4 ms limit but near it. The
+  benchmark is not part of `pnpm test`, so this was not seen when D-076 went out. D-077 fixes it.
+
+### D-077 The director goes where things happen, and is never stuck (2026-12-15)
+
+- **Asked by the owner:** "check the camera movement and ensure that it moves to where things are
+  happening and it is smart and never stuck."
+- **The audit.** A script played real published hours as the page does at 1x on a 1280 by 720
+  screen, every 100 ms, with the director in charge. It used the page's own bubble queue, rooms
+  and frame code. It counted what the shot was, whether anyone was in it, and which lines of
+  the told scenes were shown.
+- **What the old director did.** It followed the highest-scoring hint (MODELORA.md 10.7) and
+  otherwise panned the main street:
+  - 2026-12-15T07 to T10: the street was panned 25 % of the time and nobody was on screen 13 % of
+    it, once for 17 minutes. The hours begin before their hints do, and in the morning everyone is
+    indoors.
+  - 2026-12-14T22 to 2026-12-15T01: the street was panned 83 % of the time and nobody was on screen
+    74 % of it, once for 59 minutes.
+  - A hint's point is where its action ends, so the camera waited at the destination while its
+    people walked there.
+  - Told scenes were mostly heard (24 of 25 by day), since the hints are mostly theirs. A scene's
+    bubbles are shown only while its speakers are on screen, though, so a scene the camera does
+    not go to is never heard.
+- **What it does now,** best first:
+  1. A told scene being said, watched to its last line; then one waiting to be said. The camera
+     goes where its people are, and the room they are in is opened.
+  2. The highest-scoring hint above 5, where its people are now.
+  3. Where most people are, in the street or inside a building, whose room is then opened.
+     After the longest hold the camera moves to another such place.
+  4. The pan along the main street, only when nobody is about.
+- **Never stuck:** a shot that has shown nobody for 4 seconds gives way at once, whatever its
+  hold.
+- **Kept from 10.7:** every shot is held at least 8 seconds and at most 40, and eased over 1.2
+  seconds. Under reduced motion the camera cuts.
+- **The spec.** 10.7 asks for the hints and the street pan only. Going to told scenes and to
+  gatherings first is the owner's request; P-005 proposes the change to 10.7.
+- **After**, on the same hours, the new code against the old:
+  - 2026-12-15T07 to T10: the street was never panned; nobody was on screen 0.2 % of the time, at
+    most 0.8 s; 53 of 56 lines were shown (50 before).
+  - 2026-12-14T12 to T15, not used while tuning: nobody on screen 0.1 % (2.6 % before), at most
+    0.7 s (89 s before); 50 of 50 lines were shown (46 before).
+  - The night hours: nobody on screen 8.6 %, at most 5.3 s. Those are the seconds spent moving
+    between homes.
+- **Speed.** The frame now works out once what it needs of the scenery (the obstacles near each
+  point, the buildings, and the scenery's own place in the draw order), for as long as the
+  scenery and the open rooms are the same. Only the people are placed each frame:
+  - `drawOrderFor` gives exactly the order `inDrawOrder` gives (a property test);
+  - obstacles are found through an index by tile;
+  - gatherings are found by squares.
+  - `pnpm bench:viewer`, now told what the page tells the director, averages 2.1 to 2.2 ms a
+    frame with everything of D-076 to D-078. It was 3.86 ms at D-076, 8.8 ms before this, and the
+    limit is 4.
+
+### D-078 The village lies in countryside, not on the edge of nothing (2026-12-15)
+
+- **Asked by the owner:** "the town has this edge that appears dark like space … replace that dark
+  space with something more natural like a grassland."
+- **What it was.** The map is 64 by 64 tiles, and the camera's centre is kept on it. At an edge,
+  and more so when zoomed out, the screen showed the renderer's background beyond the map: the
+  night colour, at every hour.
+- **What is drawn now:**
+  - Six tiles of countryside round the map, grass in the season's tint or snow.
+  - A river that runs off the map runs on, straight out from the edge. That is a run of water up
+    to 4 tiles wide along an edge. A river that runs along an edge has grass for a far bank.
+  - Woods: no trees on the tile next to the map, then more and more trees towards the outer
+    edge, so the village stands in a clearing.
+  - Beyond that, the renderer's background is the colour of distant woodland: the season's leaf,
+    snowy under snow, a little darker. It is set with the ground, and the night overlay darkens
+    it with everything else.
+- **Nobody goes there.** It is only to be seen. The engine, the map and walking are unchanged; the
+  countryside's trees are scenery like any other.
+- **Cost:** about 1,700 more ground tiles and a few hundred trees. With the scenery keyed once
+  (D-077), a frame stays at 2.1 to 2.2 ms.
 
 ## Proposed changes
 
@@ -1615,3 +1690,15 @@ scene comes a few times an hour; between them the village was silent.
 - **For HG-5:** the owner reviews the dry-run cast before founding (Stage 9). If the cast is not
   the one wanted, the remedy is in `rules/admission.json` (`foundingCast`) or in how the search
   term is formed; founding is irreversible, so this must be settled before `found --confirm`.
+
+### P-005 The director of 10.7 should go to told scenes and gatherings first (2026-12-15)
+
+- **Found:** 10.7 has the director follow the hints, and pan the main street when none scores above 5.
+  Played on real hours, that left the screen empty for up to an hour at night. A told scene's
+  bubbles show only while its speakers are on screen, so the scenes the camera missed were never
+  heard (D-077).
+- **Built (D-077, the owner's request):** told scenes first, then the hints where their people are,
+  then the largest gathering in the street or in a building, then the pan. A shot that shows nobody
+  for 4 seconds gives way. The holds and the ease of 10.7 are kept.
+- **Proposed:** that 10.7 say so, in place of "Falls back to a slow pan along the main street when
+  nothing scores above 5".

@@ -143,10 +143,12 @@ export class Stage {
     if (size.width !== now.width || size.height !== now.height) this.#app.renderer.resize(size.width, size.height);
   }
 
-  /** Lays the ground. `key` names what it was made from, so the same ground is not laid twice. */
-  setGround(key: string, tiles: () => readonly GroundTile[]): void {
+  /** Lays the ground, and the colour of the land beyond it. `key` names what it was made from, so the same ground is not laid twice. */
+  setGround(key: string, tiles: () => readonly GroundTile[], backdrop?: string): void {
     if (key === this.#groundKey) return;
     this.#groundKey = key;
+    // Beyond the ground, the land goes on in its colour, not the dark of the night sky (D-078).
+    if (backdrop !== undefined) this.#app.renderer.background.color = numberOf(backdrop);
     for (const child of this.#ground.removeChildren()) child.destroy();
     const water: Point[] = [];
     for (const tile of tiles()) {

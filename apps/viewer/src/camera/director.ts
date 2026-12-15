@@ -1,8 +1,16 @@
 /**
- * The director (MODELORA.md 10.7): the default camera. It follows the highest-scoring scene of
- * the moment from the published hints, holds each shot at least 8 seconds and at most 40, eases
- * between targets over 1.2 seconds, and pans slowly along the main street when nothing scores
- * above 5.
+ * The director (MODELORA.md 10.7): the default camera. It holds each shot at least 8 seconds and at
+ * most 40, and eases between targets over 1.2 seconds.
+ *
+ * What it looks at, best first (D-077):
+ * 1. A told scene being said, then one waiting to be said: a scene's bubbles are shown only while
+ *    its speakers are on screen, so a scene the camera never goes to is never heard. A scene being
+ *    said is watched to its last line.
+ * 2. The highest-scoring scene of the published hints above 5, where its people are now.
+ * 3. Where most people are, out of doors or inside a building, another such place after the
+ *    longest hold.
+ * 4. A slow pan along the main street, when nobody is about.
+ * It is never stuck: a shot that has shown nobody for 4 seconds gives way at once.
  */
 import type { PublishedHint, Tile } from '@modelora/contracts/published';
 
@@ -16,10 +24,34 @@ export const EASE_MS = 1200;
 export const SCORE_FLOOR = 5;
 /** The fallback pan covers this many tiles of the main street each second. */
 export const PAN_TILES_PER_SECOND = 0.75;
+/** A shot that has shown nobody this long gives way, however short its hold. */
+export const EMPTY_MS = 4000;
+
+/** A told scene the camera may go to: being said (`speaking`), or waiting for its speakers to be in sight. */
+export type Talk = { sceneId: string; score: number; placeId: string; target: Point; speaking: boolean };
+/** A place where people are: how many, and the middle of them; the building they are in, if most are. `key` names it while it lasts. */
+export type Crowd = { key: string; count: number; target: Point; placeId: string | null };
 
 export type Shot =
+  | { kind: 'talk'; key: string; target: Point; score: number; placeId: string; speaking: boolean; hint: null }
   | { kind: 'scene'; key: string; target: Point; score: number; hint: PublishedHint }
+  | { kind: 'crowd'; key: string; target: Point; score: number; placeId: string | null; hint: null }
   | { kind: 'pan'; key: 'pan'; target: Point; score: 0; hint: null };
+
+/** How much each kind of shot is worth beside the others: a scene being said above all. */
+const RANKS: Readonly<Record<Shot['kind'], number>> = { talk: 3, scene: 2, crowd: 1, pan: 0 };
+function rankOf(shot: Shot): number {
+  return RANKS[shot.kind] + (shot.kind === 'talk' && shot.speaking ? 1 : 0);
+}
+
+/** Whether one shot is worth more than another: by kind, then by score. */
+function better(a: Shot, b: Shot): boolean {
+  const [ra, rb] = [rankOf(a), rankOf(b)];
+  return ra > rb || (ra === rb && a.score > b.score);
+}
+
+/** Shots best first; shots of equal worth keep the order they were offered in. */
+const bestFirst = (a: Shot, b: Shot): number => rankOf(b) - rankOf(a) || b.score - a.score;
 
 /** What tells one hint from another across the frames it lasts. */
 export function hintKey(hint: PublishedHint): string {
@@ -68,11 +100,20 @@ export type DirectorInput = {
   minute: number;
   hints: readonly PublishedHint[];
   mainStreet: readonly Tile[];
+  /** Where the people of a hint are now; null, or left out, keeps the point the hint gives. */
+  whereNow?: (hint: PublishedHint) => Point | null;
+  /** Told scenes being said, then those waiting to be, in the order they should be seen. */
+  talk?: readonly Talk[];
+  /** Where people are, most first. */
+  crowds?: readonly Crowd[];
+  /** How many people the camera shows this frame. Left out, no shot is ever taken for empty. */
+  seen?: number;
 };
 
 export class Director {
   #shot: Shot | null = null;
   #shotSince = 0;
+  #emptySince: number | null = null;
   #easeFrom: Point | null = null;
   #easeSince = 0;
   #position: Point | null = null;
@@ -94,11 +135,14 @@ export class Director {
   /** The place, in tiles, the camera looks at this frame. */
   update(input: DirectorInput): Point {
     this.#started ??= input.realMs;
+    if (input.seen === undefined || input.seen > 0) this.#emptySince = null;
+    else this.#emptySince ??= input.realMs;
     const next = this.#choose(input);
     if (this.#shot === null || next.key !== this.#shot.key) {
       this.#easeFrom = this.#position;
       this.#easeSince = input.realMs;
       this.#shotSince = input.realMs;
+      this.#emptySince = null;
     }
     this.#shot = next;
 
@@ -115,27 +159,38 @@ export class Director {
     return this.#position;
   }
 
+  /** Every shot on offer this frame, best first. */
+  #offers(input: DirectorInput): Shot[] {
+    const talk = (input.talk ?? []).map((scene): Shot => ({ kind: 'talk', key: `talk:${scene.sceneId}`, target: scene.target, score: scene.score, placeId: scene.placeId, speaking: scene.speaking, hint: null }));
+    const scenes = candidates(input.hints, input.minute).map((hint): Shot => ({ kind: 'scene', key: hintKey(hint), target: input.whereNow?.(hint) ?? { x: hint.x, y: hint.y }, score: hint.score, hint }));
+    const crowds = (input.crowds ?? []).map((crowd): Shot => ({ kind: 'crowd', key: `crowd:${crowd.key}`, target: crowd.target, score: crowd.count, placeId: crowd.placeId, hint: null }));
+    return [...talk, ...scenes, ...crowds].sort(bestFirst);
+  }
+
   #choose(input: DirectorInput): Shot {
-    const playing = candidates(input.hints, input.minute);
     const pan: Shot = { kind: 'pan', key: 'pan', target: panPoint(input.mainStreet, input.realMs - (this.#started ?? input.realMs)), score: 0, hint: null };
-    const shotOf = (hint: PublishedHint): Shot => ({ kind: 'scene', key: hintKey(hint), target: { x: hint.x, y: hint.y }, score: hint.score, hint });
-    const [best] = playing;
+    const offers = this.#offers(input);
+    const best = offers[0] ?? pan;
     const current = this.#shot;
-    if (current === null) return best === undefined ? pan : shotOf(best);
+    if (current === null) return best;
+    // The shot held, as it is offered now: where its people have got to. Undefined once it is over.
+    const now = current.kind === 'pan' ? pan : offers.find((offer) => offer.key === current.key);
+    const others = offers.filter((offer) => offer.key !== current.key);
 
-    const held = input.realMs - this.#shotSince;
+    // Never stuck: a shot that has shown nobody for a while gives way at once, to anything else.
+    const empty = this.#emptySince !== null && input.realMs - this.#emptySince >= EMPTY_MS;
+    if (empty && (others.length > 0 || current.kind !== 'pan')) return others[0] ?? pan;
+
     // A shot is held at least 8 seconds, whatever else begins.
-    if (held < MIN_HOLD_MS) return current;
+    const held = input.realMs - this.#shotSince;
+    if (held < MIN_HOLD_MS) return now ?? current;
+    if (current.kind === 'pan') return best;
 
-    const other = playing.find((hint) => hintKey(hint) !== current.key);
-    if (current.kind === 'pan') return best === undefined ? current : shotOf(best);
-
-    // At most 40 seconds: cut to the next best scene, or to the street when there is no other.
-    if (held >= MAX_HOLD_MS) return other === undefined ? pan : shotOf(other);
-
-    const still = playing.find((hint) => hintKey(hint) === current.key);
-    if (still === undefined) return best === undefined ? pan : shotOf(best);
-    if (best !== undefined && best.score > still.score) return shotOf(best);
-    return { ...current, score: still.score, hint: still };
+    // At most 40 seconds: cut to the next best shot, or to the street when there is no other.
+    if (held >= MAX_HOLD_MS) return others[0] ?? pan;
+    if (now === undefined) return best;
+    // A scene being said is watched to its last line.
+    if (now.kind === 'talk' && now.speaking) return now;
+    return better(best, now) ? best : now;
   }
 }

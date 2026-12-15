@@ -2,7 +2,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import { behind, depthKeys, inDrawOrder, inFrontOf, type Drawable } from './depth.ts';
+import { behind, depthKeys, drawOrderFor, inDrawOrder, inFrontOf, type Drawable } from './depth.ts';
 
 const point = (name: string, x: number, y: number): Drawable<string> => ({ kind: 'point', at: { x, y }, item: name });
 const box = (name: string, x: number, y: number, width: number, height: number): Drawable<string> => ({ kind: 'box', footprint: { x, y, width, height }, item: name });
@@ -96,3 +96,29 @@ describe('depth order (S7.10, 10.8)', () => {
   });
 });
 
+describe('the draw order with its scenery keyed once (D-077)', () => {
+  it('draws exactly as keying everything every frame would, for any scenery and anyone in it', () => {
+    const tile = fc.integer({ min: 0, max: 30 });
+    const box = fc.record({ x: tile, y: tile, width: fc.integer({ min: 1, max: 6 }), height: fc.integer({ min: 1, max: 6 }) });
+    const point = fc.record({ x: fc.double({ min: -2, max: 32, noNaN: true }), y: fc.double({ min: -2, max: 32, noNaN: true }) });
+    const still = fc.oneof(
+      point.map((at): Drawable<string> => ({ kind: 'point', at, item: '' })),
+      box.map((footprint): Drawable<string> => ({ kind: 'box', footprint, item: '' })),
+      box.map((footprint): Drawable<string> => ({ kind: 'room', footprint, item: '' })),
+    );
+    fc.assert(
+      fc.property(fc.array(still, { maxLength: 25 }), fc.array(point, { maxLength: 25 }), (sceneryOf, people) => {
+        const scenery = sceneryOf.map((drawable, index) => ({ ...drawable, item: `scenery-${String(index)}` }));
+        const movers = people.map((at, index) => ({ kind: 'point' as const, at, item: `person-${String(index)}` }));
+        expect(drawOrderFor(scenery)(movers)).toEqual(inDrawOrder([...scenery, ...movers]));
+      }),
+    );
+  });
+
+  it('keys the scenery once however many frames are drawn from it', () => {
+    const scenery: Drawable<string>[] = [{ kind: 'box', footprint: { x: 4, y: 4, width: 3, height: 2 }, item: 'hall' }];
+    const order = drawOrderFor(scenery);
+    expect(order([{ kind: 'point', at: { x: 5, y: 7 }, item: 'front' }])).toEqual(['hall', 'front']);
+    expect(order([{ kind: 'point', at: { x: 5, y: 2 }, item: 'behind' }])).toEqual(['behind', 'hall']);
+  });
+});

@@ -6,6 +6,8 @@ All notable changes to Modelora. Dates are UTC. The decisions behind each change
 ## [Unreleased]
 
 ### Added
+- The village lies in countryside (D-078). Grass, woods and the river go on past the edge of the
+  map, and beyond them the land is the colour of distant woodland, not the dark of night.
 - What the village is reacting to (D-074). Under a Chronicle entry, "In the news: …" gives the
   real news a scene or event follows from. A rumor in the Storylines panel shows the news behind
   it. Hours published before this have no news line.
@@ -26,6 +28,14 @@ All notable changes to Modelora. Dates are UTC. The decisions behind each change
 - An alert-drill switch on the Tick workflow.
 
 ### Changed
+- The director camera goes where things happen (D-077):
+  - first to the conversations, which are only heard when they are in the shot;
+  - then to the scenes of the hints, where their people are now;
+  - then to wherever most people are, in the street or inside a building.
+  - A shot that shows nobody for 4 seconds gives way, so the camera is never stuck on an empty
+    street.
+- A frame takes about 2.1 ms to work out, not 3.9 ms: what stands still is worked out once
+  (D-077).
 - The page meets SonarQube's HTML rules:
   - the badge, banner and loading line are `<output>`;
   - the control groups are `<fieldset>`s with legends;

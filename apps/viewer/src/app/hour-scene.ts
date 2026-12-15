@@ -9,7 +9,7 @@ import type { Point } from '../iso/projection.ts';
 import type { LoadedHour } from '../playback/player.ts';
 import { hashOf } from '../world/random.ts';
 import type { Room } from '../world/interiors.ts';
-import { groundOf, placesOf, roomsOf, sceneryOf, standable, type GroundTile, type PlaceView, type SceneItem } from '../world/scene.ts';
+import { backdropOf, groundOf, placesOf, roomsOf, sceneryOf, standable, type GroundTile, type PlaceView, type SceneItem } from '../world/scene.ts';
 import { townsfolkOf, type Townsperson } from '../world/townsfolk.ts';
 /** Body variants as published (5.2): 0 to 3. The viewer draws more looks than that (lookOfCitizen). */
 const PUBLISHED_BODY_VARIANTS = 4;
@@ -20,6 +20,8 @@ export type HourScene = {
   /** Names what the ground was made from, so the same ground is laid only once. */
   groundKey: string;
   ground: () => GroundTile[];
+  /** The colour of the land beyond what is drawn (D-078). */
+  backdrop: string;
   scenery: SceneItem[];
   townsfolk: Townsperson[];
   citizens: PublishedCitizenSummary[];
@@ -83,6 +85,7 @@ export function hourSceneOf(map: PublishedMap, loaded: LoadedHour, reducedMotion
     ambience,
     groundKey: `${ambience.grass}|${String(ambience.snowCover)}`,
     ground: () => groundOf(map, ambience),
+    backdrop: backdropOf(ambience),
     scenery: sceneryOf({ map, state, mood: ambient.mood, ambience }),
     townsfolk: townsfolkOf(ambient.crowds, places.map((place) => place.geometry), loaded.hourId, extra, standable(map, state)),
     citizens,

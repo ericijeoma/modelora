@@ -12,9 +12,9 @@ import { compareText } from '../order.ts';
 import type { Avoid, Pose, Track } from '../playback/timeline.ts';
 import { directionOf, poseAt } from '../playback/timeline.ts';
 import { COLOURS, mix } from '../theme/tokens.ts';
-import { inDrawOrder, type Drawable } from './depth.ts';
+import { drawOrderFor, type Drawable } from './depth.ts';
 import { doorwayOf, inwardShare, onFloor, roomOf, wayIn, type Room } from './interiors.ts';
-import { BODY, aroundObstacles, obstaclesOf, standClear, type Blocked, type Obstacle } from './obstacles.ts';
+import { BODY, aroundObstacles, nearIndex, obstaclesOf, standClear, type Blocked, type Near, type Obstacle } from './obstacles.ts';
 import { hashOf } from './random.ts';
 import type { Townsperson } from './townsfolk.ts';
 
@@ -54,17 +54,81 @@ export type GroundTile = { x: number; y: number; art: string; options: ArtOption
 
 const TILE_OF: Readonly<Record<string, TileKey>> = { g: 'tile.grass', p: 'tile.path', w: 'tile.water', z: 'tile.plaza', f: 'tile.field', o: 'tile.plot', b: 'tile.plot' };
 
-/** The ground, one tile at a time, back to front. Grass takes the season's tint, or snow. */
+/**
+ * How many tiles of countryside are drawn round the map on every side (D-078), so that the village
+ * lies in its land rather than on the edge of nothing. Nobody goes there: it is only to be seen.
+ */
+export const COUNTRYSIDE = 6;
+
+/** The grass of the season, or snow over it. */
+function grassOf(ambience: Pick<Ambience, 'grass' | 'snowCover'>): string {
+  return ambience.snowCover ? mix(ambience.grass, COLOURS.parchment, 0.8) : ambience.grass;
+}
+
+/** The widest a river is where it runs off the map: water further along an edge is a river running beside it, not off it. */
+const RIVER_WIDTH = 4;
+const mouthsOfMap = new WeakMap<PublishedMap, ReadonlySet<string>>();
+
+/** Where a river runs off the map: the edge tiles of each short run of water along an edge, as `side:index`. */
+function mouthsOf(map: PublishedMap): ReadonlySet<string> {
+  const known = mouthsOfMap.get(map);
+  if (known !== undefined) return known;
+  const edges: Record<string, string> = {
+    top: map.rows[0] ?? '',
+    bottom: map.rows[map.height - 1] ?? '',
+    left: map.rows.map((row) => row.charAt(0)).join(''),
+    right: map.rows.map((row) => row.charAt(map.width - 1)).join(''),
+  };
+  const mouths = new Set<string>();
+  for (const [side, edge] of Object.entries(edges)) {
+    for (const run of edge.matchAll(/w+/g)) {
+      if (run[0].length > RIVER_WIDTH) continue;
+      for (let index = run.index; index < run.index + run[0].length; index += 1) mouths.add(`${side}:${String(index)}`);
+    }
+  }
+  mouthsOfMap.set(map, mouths);
+  return mouths;
+}
+
+/**
+ * What lies at a point of the countryside (D-078): a river that runs off the map runs on, straight
+ * out from the edge; everything else is grass, the far bank of a river that runs beside the map
+ * included.
+ */
+function countrysideKind(map: PublishedMap, x: number, y: number): 'w' | 'g' {
+  const across = x >= 0 && x < map.width;
+  const down = y >= 0 && y < map.height;
+  let side: string | null = null;
+  if (across && y < 0) side = `top:${String(x)}`;
+  else if (across && y >= map.height) side = `bottom:${String(x)}`;
+  else if (down && x < 0) side = `left:${String(y)}`;
+  else if (down && x >= map.width) side = `right:${String(y)}`;
+  return side !== null && mouthsOf(map).has(side) ? 'w' : 'g';
+}
+
+const onMap = (map: PublishedMap, x: number, y: number): boolean => x >= 0 && y >= 0 && x < map.width && y < map.height;
+
+/**
+ * The ground, one tile at a time, back to front: the map, and the countryside round it (D-078).
+ * Grass takes the season's tint, or snow.
+ */
 export function groundOf(map: PublishedMap, ambience: Pick<Ambience, 'grass' | 'snowCover'>): GroundTile[] {
-  const grass = ambience.snowCover ? mix(ambience.grass, COLOURS.parchment, 0.8) : ambience.grass;
+  const grass = grassOf(ambience);
   const tiles: GroundTile[] = [];
-  map.rows.forEach((row, y) => {
-    for (let x = 0; x < row.length; x += 1) {
-      const key = TILE_OF[row.charAt(x)] ?? 'tile.grass';
+  for (let y = -COUNTRYSIDE; y < map.height + COUNTRYSIDE; y += 1) {
+    for (let x = -COUNTRYSIDE; x < map.width + COUNTRYSIDE; x += 1) {
+      const kind = onMap(map, x, y) ? map.rows[y]?.charAt(x) : countrysideKind(map, x, y);
+      const key = TILE_OF[kind ?? 'g'] ?? 'tile.grass';
       tiles.push({ x, y, art: tileKey(key, hashOf(`${String(x)},${String(y)}`)), options: key === 'tile.grass' ? { tint: grass } : {} });
     }
-  });
+  }
   return tiles;
+}
+
+/** The colour of the land beyond the countryside (D-078): woodland in the season's leaf, snowy under snow, darker for being far away. */
+export function backdropOf(ambience: Pick<Ambience, 'tree' | 'snowCover'>): string {
+  const leaf = ambience.snowCover ? mix(ambience.tree, COLOURS.parchment, 0.55) : ambience.tree;
+  return mix(leaf, COLOURS.night, 0.25);
 }
 
 export type PlaceView = { id: string; type: PlaceType; state: PlaceState; houseId: string | null; geometry: PublishedPlaceGeometry };
@@ -114,6 +178,24 @@ function treesOn(map: PublishedMap): Point[] {
       if ([-1, 0, 1].every((dy) => [-1, 0, 1].every((dx) => grass(x + dx, y + dy)))) trees.push({ x, y });
     }
   });
+  return trees;
+}
+
+/**
+ * The woods round the village (D-078): trees on the grass of the countryside, few near the map and
+ * more further out, so that the village stands in a clearing and the land fades into woodland.
+ */
+function woodsAround(map: PublishedMap): Point[] {
+  const trees: Point[] = [];
+  for (let y = -COUNTRYSIDE; y < map.height + COUNTRYSIDE; y += 1) {
+    for (let x = -COUNTRYSIDE; x < map.width + COUNTRYSIDE; x += 1) {
+      if (onMap(map, x, y) || countrysideKind(map, x, y) === 'w') continue;
+      const out = Math.max(-x, -y, x - (map.width - 1), y - (map.height - 1));
+      // A tile clear of the map first; then one tree in five, in three, in two as the land runs out.
+      const every = [0, 0, 5, 3, 3, 2, 2][Math.min(out, COUNTRYSIDE)] ?? 2;
+      if (every > 0 && hashOf(`wood:${String(x)},${String(y)}`) % every === 0) trees.push({ x, y });
+    }
+  }
   return trees;
 }
 
@@ -233,7 +315,7 @@ export function sceneryOf(input: SceneryInput): SceneItem[] {
   }
 
   lanternsAlong(map.mainStreet).forEach((at, index) => items.push({ id: `lantern:${String(index)}`, kind: 'prop', art: 'prop.lantern', options: {}, at, glows: true }));
-  treesOn(map).forEach((at) => items.push({ id: `tree:${String(at.x)},${String(at.y)}`, kind: 'prop', art: 'prop.tree', options: { tint: ambience.tree }, at, motion: 'sway' }));
+  [...treesOn(map), ...woodsAround(map)].forEach((at) => items.push({ id: `tree:${String(at.x)},${String(at.y)}`, kind: 'prop', art: 'prop.tree', options: { tint: ambience.tree }, at, motion: 'sway' }));
   return items;
 }
 
@@ -508,12 +590,29 @@ function townsperson(person: Townsperson, rooms: ReadonlyMap<string, Room>, open
   return { id: item.id, at, still: true, item, citizenId: null };
 }
 
+/** What a frame needs of its scenery, worked out once for as long as the scenery is the same (D-077). */
+type Prepared = { order: (movers: readonly (Drawable<SceneItem> & { kind: 'point' })[]) => SceneItem[]; near: Near; boxes: { id: string; x: number; y: number; width: number; height: number }[] };
+const preparedScenery = new WeakMap<readonly SceneItem[], Prepared>();
+
+function prepared(scenery: readonly SceneItem[]): Prepared {
+  const known = preparedScenery.get(scenery);
+  if (known !== undefined) return known;
+  const made: Prepared = {
+    order: drawOrderFor(scenery.map(drawableOf)),
+    near: nearIndex(obstaclesOf(scenery)),
+    boxes: scenery.flatMap((item) => (item.kind === 'building' && item.footprint !== undefined ? [{ id: item.id.replace(/:room$|:front$/, ''), ...item.footprint }] : [])),
+  };
+  preparedScenery.set(scenery, made);
+  return made;
+}
+
 /** One frame: the scenery, the citizens where the script puts them this minute, and the townsfolk. */
 export function frameOf(input: FrameInput): Frame {
   const rooms = input.rooms ?? new Map<string, Room>();
   const open = input.open ?? new Set<string>();
   const positions = new Map<string, Point>();
-  const drawables = input.scenery.map(drawableOf);
+  const scenery = prepared(input.scenery);
+  const movers: (Drawable<SceneItem> & { kind: 'point' })[] = [];
   const { people, indoors, hidden } = placeCitizens(input, rooms, open);
   for (const person of input.townsfolk) people.push(townsperson(person, rooms, open));
 
@@ -521,14 +620,13 @@ export function frameOf(input: FrameInput): Frame {
   const standing = people.map((person) => ({ person, at: person.at, anchor: person.citizenId === null ? null : person.at, still: person.still }));
   spreadOut(standing.map((entry) => entry.person));
   for (const entry of standing) entry.at = entry.person.at;
-  const boxes = input.scenery.flatMap((item) => (item.kind === 'building' && item.footprint !== undefined ? [{ id: item.id.replace(/:room$|:front$/, ''), ...item.footprint }] : []));
-  standClear(standing, obstaclesOf(input.scenery), (from, to) => buildingAt(boxes, from) !== buildingAt(boxes, to));
+  standClear(standing, scenery.near, (from, to) => buildingAt(scenery.boxes, from) !== buildingAt(scenery.boxes, to));
   for (const entry of standing) entry.person.at = entry.at;
   for (const person of people) {
     const item = { ...person.item, at: person.at };
     if (person.citizenId !== null) positions.set(person.citizenId, item.at);
     // A citizen inside a building that is not open to view is placed but not drawn.
-    if (person.citizenId === null || !hidden.has(person.citizenId)) drawables.push({ kind: 'point', at: item.at, item });
+    if (person.citizenId === null || !hidden.has(person.citizenId)) movers.push({ kind: 'point', at: item.at, item });
   }
-  return { items: inDrawOrder(drawables), positions, indoors, hidden };
+  return { items: scenery.order(movers), positions, indoors, hidden };
 }

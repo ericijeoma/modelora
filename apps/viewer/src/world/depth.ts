@@ -78,6 +78,26 @@ export function depthKeys<T>(drawables: readonly Drawable<T>[]): number[] {
   });
 }
 
+/**
+ * The draw order of a frame, with the scenery keyed once (D-077): what stands still for the hour is
+ * keyed when it is set, and only what moves (people, as points) each frame. The order is the one
+ * `inDrawOrder` gives the scenery followed by the movers.
+ */
+export function drawOrderFor<T>(scenery: readonly Drawable<T>[]): (movers: readonly (Drawable<T> & { kind: 'point' })[]) => T[] {
+  const boxes: Near[] = [];
+  const rooms: Near[] = [];
+  for (const drawable of scenery) {
+    if (drawable.kind === 'box') boxes.push(nearOf(drawable.footprint, depthOf(corner(drawable.footprint))));
+    else if (drawable.kind === 'room') rooms.push(nearOf(drawable.footprint, roomKey(drawable.footprint)));
+  }
+  const keys = depthKeys(scenery);
+  const fixed = scenery.map((drawable, index) => ({ item: drawable.item, key: keys[index] ?? 0, index }));
+  return (movers) => {
+    const moving = movers.map((mover, index) => ({ item: mover.item, key: pointKey(mover.at, rooms, boxes), index: fixed.length + index }));
+    return [...fixed, ...moving].sort((a, b) => a.key - b.key || a.index - b.index).map((entry) => entry.item);
+  };
+}
+
 /** The things in the order to draw them: farthest first. Equal depths keep the order given. */
 export function inDrawOrder<T>(drawables: readonly Drawable<T>[]): T[] {
   const keys = depthKeys(drawables);

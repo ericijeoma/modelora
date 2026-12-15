@@ -9,7 +9,8 @@ import { cuesBetween, moodCue } from '../audio/cues.ts';
 import { SoundEngine, ambientLevels } from '../audio/engine.ts';
 import { crowdLevel, musicFor } from '../audio/manifest.ts';
 import { loadSound, loadVolumes, saveSound, saveVolumes, type Volumes } from '../audio/settings.ts';
-import { Director } from '../camera/director.ts';
+import { crowdsOf, talkOf, whereNowOf } from '../camera/cues.ts';
+import { Director, type Shot } from '../camera/director.ts';
 import { approach, nextMode, showsResume, type CameraIntent, type CameraMode } from '../camera/modes.ts';
 import { boundView, isCameraKey, keyMove, lookAt, mapToViewport, panBy, pinchFactor, zoomAbout, type Size, type View } from '../camera/view.ts';
 import { badgeOf } from '../clock/badge.ts';
@@ -85,6 +86,12 @@ const HUD_EVERY_MS = 250;
 const SUMMARY_EVERY_MS = 5000;
 /** A press that moves less than this is a click, not a drag. */
 const DRAG_THRESHOLD = 5;
+/** The place a director's shot is at, when it is at one: the building to look inside. */
+function placeOfShot(shot: Shot | null): string | null {
+  if (shot === null || shot.kind === 'pan') return null;
+  return shot.kind === 'scene' ? shot.hint.placeId : shot.placeId;
+}
+
 /** The zoom a tour looks at its scenes with. */
 const TOUR_ZOOM = 1.4;
 const WHEEL_STEP = 1.1;
@@ -177,6 +184,7 @@ class Village {
   /** Buildings the visitor has opened by clicking them, by place. */
   readonly #openedByHand = new Set<string>();
   #open: ReadonlySet<string> = new Set();
+  #lastScenery: { of: readonly SceneItem[]; openKey: string; items: SceneItem[] } | null = null;
   /** Whether the camera is looking at someone inside a building: the music goes indoors with it. */
   #lookingIndoors = false;
   /** The visitor's choice: sound on (the default, HG-3) or off. */
@@ -309,14 +317,14 @@ class Village {
     const scene = this.#sceneOf(loaded, view);
     const open = this.#openRooms(scene, realMs);
     this.#open = open;
-    const frame = frameOf({ scenery: withOpenRooms(scene.scenery, scene.rooms, open), citizens: scene.citizens, houses: scene.houses, tracks: loaded.tracks, minute: view.minute, townsfolk: scene.townsfolk, rooms: scene.rooms, open });
+    const frame = frameOf({ scenery: this.#sceneryWith(scene, open), citizens: scene.citizens, houses: scene.houses, tracks: loaded.tracks, minute: view.minute, townsfolk: scene.townsfolk, rooms: scene.rooms, open });
     this.#frame = frame;
     this.#aim(realMs, elapsed, view, scene, frame);
     this.#speak(realMs, view, scene, frame);
     this.#sounds(view, scene, frame);
 
     const hour = hourOfDay(reading.townMs);
-    this.#stage.setGround(scene.groundKey, scene.ground);
+    this.#stage.setGround(scene.groundKey, scene.ground, scene.backdrop);
     this.#stage.draw({
       view: this.#view,
       items: frame.items,
@@ -381,11 +389,7 @@ class Village {
       return;
     }
     if (this.#mode.kind === 'director') {
-      const eased = this.#director.update({ realMs, minute: view.minute, hints: view.outOfScript ? [] : scene.loaded.hour.hints, mainStreet: this.#villageMap.mainStreet });
-      const shot = this.#director.shot;
-      // Under reduced motion the camera cuts to a scene instead of easing to it (10.12).
-      const target = this.#deps.reducedMotion && shot?.kind === 'scene' ? shot.target : eased;
-      this.#view = boundView(lookAt(target, this.#view.zoom), this.#map);
+      this.#aimDirector(realMs, view, scene, frame);
       return;
     }
     if (this.#mode.kind === 'follow') {
@@ -399,6 +403,25 @@ class Village {
       this.#view = boundView({ centre, zoom: this.#view.zoom }, this.#map);
     }
   }
+  /** The director's shot this frame: told what is said, where people are, and how many are in the shot now (D-077). */
+  #aimDirector(realMs: number, view: PlayerView, scene: HourScene, frame: Frame): void {
+    const { positions } = frame;
+    const eased = this.#director.update({
+      realMs,
+      minute: view.minute,
+      hints: view.outOfScript ? [] : scene.loaded.hour.hints,
+      mainStreet: this.#villageMap.mainStreet,
+      whereNow: whereNowOf(positions),
+      talk: view.outOfScript ? [] : talkOf(this.#bubbles.pending(), positions),
+      crowds: crowdsOf(positions, frame.indoors),
+      seen: [...positions.keys()].filter((citizenId) => this.#onCanvas(frame, citizenId) !== null).length,
+    });
+    const shot = this.#director.shot;
+    // Under reduced motion the camera cuts to a shot instead of easing to it (10.12); the street is still panned.
+    const target = this.#deps.reducedMotion && shot !== null && shot.kind !== 'pan' ? shot.target : eased;
+    this.#view = boundView(lookAt(target, this.#view.zoom), this.#map);
+  }
+
 
   /**
    * The buildings seen inside this frame (HG-3): those the visitor opened, the one where the
@@ -424,13 +447,27 @@ class Village {
     return inSight;
   }
 
+  /**
+   * The scenery with these rooms open: the same list as the frame before while the hour and the open
+   * rooms are the same, so that what a frame works out from its scenery is worked out once (D-077).
+   */
+  #sceneryWith(scene: HourScene, open: ReadonlySet<string>): SceneItem[] {
+    const openKey = [...open].sort(compareText).join('|');
+    const last = this.#lastScenery;
+    if (last?.of === scene.scenery && last.openKey === openKey) return last.items;
+    const items = withOpenRooms(scene.scenery, scene.rooms, open);
+    this.#lastScenery = { of: scene.scenery, openKey, items };
+    return items;
+  }
+
   /** The buildings the camera is looking inside: the one a tour is at, the director's scene, the one the citizen followed is in. */
   #roomsLookedInto(scene: HourScene, realMs: number): string[] {
     const looked: string[] = [];
     const step = this.#tour === null ? null : tourStepAt(this.#tour.tour, realMs - this.#tour.startedAt);
     if (step !== null && scene.rooms.has(step.scene.placeId)) looked.push(step.scene.placeId);
-    const shot = this.#director.shot;
-    if (this.#mode.kind === 'director' && shot?.kind === 'scene' && scene.rooms.has(shot.hint.placeId)) looked.push(shot.hint.placeId);
+    // The director looks inside the building its shot is in: its scene's, the told scene's, the gathering's.
+    const shotPlace = placeOfShot(this.#director.shot);
+    if (this.#mode.kind === 'director' && shotPlace !== null && scene.rooms.has(shotPlace)) looked.push(shotPlace);
     const inside = this.#mode.kind === 'follow' ? this.#frame.indoors.get(this.#mode.citizenId) : undefined;
     if (inside !== undefined) looked.push(inside);
     return looked;

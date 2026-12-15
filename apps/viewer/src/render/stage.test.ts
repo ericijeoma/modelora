@@ -42,6 +42,7 @@ type FakeApp = {
   rendered: number;
   resized: [number, number][];
   destroyedWith: unknown[] | null;
+  renderer: { background: { color: number } };
 };
 
 const pixi = vi.hoisted(() => ({
@@ -166,6 +167,7 @@ vi.mock('pixi.js', () => {
     renderer = {
       screen: { width: 0, height: 0 },
       resolution: 1,
+      background: { color: 0 },
       resize: (width: number, height: number): void => {
         this.resized.push([width, height]);
         this.renderer.screen = { width, height };
@@ -306,6 +308,14 @@ describe('following the page (10.1)', () => {
 });
 
 describe('the ground (10.2)', () => {
+  it('colours the land beyond the ground as it is told, and keeps the colour it has when told none (D-078)', async () => {
+    const { stage, app } = await staged();
+    stage.setGround('summer', () => [{ x: 0, y: 0, art: 'tile.grass', options: {} }], COLOURS.moss);
+    expect(app.renderer.background.color).toBe(numberOf(COLOURS.moss));
+    stage.setGround('autumn', () => [{ x: 0, y: 0, art: 'tile.grass', options: {} }]);
+    expect(app.renderer.background.color).toBe(numberOf(COLOURS.moss));
+  });
+
   it('lays each tile where it belongs, once for the same ground', async () => {
     const { stage, layers } = await staged();
     let asked = 0;

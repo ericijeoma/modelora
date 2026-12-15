@@ -211,6 +211,23 @@ const chat = (id: string, speakerId: string, text = `Small talk ${id}.`): Chatte
 /** Speakers spread over the screen, each with room for a bubble of their own. */
 const SPREAD: Record<string, { x: number; y: number }> = { a: { x: 100, y: 300 }, b: { x: 300, y: 300 }, c: { x: 500, y: 300 }, d: { x: 700, y: 300 }, e: { x: 100, y: 550 }, f: { x: 300, y: 550 } };
 
+describe('what the director is told is waiting to be said (D-077)', () => {
+  it('lists the scenes being said, in the order they began, then those waiting, oldest first', () => {
+    const queue = new BubbleQueue();
+    const [a, b, c] = [scene('a', [['oak.ash.1', 'One.']]), scene('b', [['elm.rook.1', 'Two.']]), scene('c', [['oak.wren.1', 'Three.']])];
+    for (const offered of [a, b, c]) queue.offer(offered);
+    expect(queue.pending()).toEqual([{ scene: a, speaking: false }, { scene: b, speaking: false }, { scene: c, speaking: false }]);
+    // Ash and Wren are in sight: their scenes are said; Rook's waits.
+    queue.update(frame(0, { 'oak.ash.1': { x: 300, y: 300 }, 'oak.wren.1': { x: 600, y: 300 } }));
+    expect(queue.pending()).toEqual([{ scene: a, speaking: true }, { scene: c, speaking: true }, { scene: b, speaking: false }]);
+    // Said and done, they are gone; and nothing is left once everything is.
+    queue.update(frame(10_000, { 'elm.rook.1': { x: 300, y: 300 } }));
+    expect(queue.pending()).toEqual([{ scene: b, speaking: true }]);
+    queue.clear();
+    expect(queue.pending()).toEqual([]);
+  });
+});
+
 describe('small talk, the lesser lane (D-067)', () => {
   it('shows a line of small talk over its speaker, marked as small talk', () => {
     const queue = new BubbleQueue();

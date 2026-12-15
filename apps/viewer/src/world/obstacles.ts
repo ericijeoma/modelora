@@ -368,6 +368,41 @@ export function aroundObstacles(way: readonly Point[], obstacles: readonly Obsta
   return replanned(start, end, nearPoints([start, end], others, ROOM_AROUND + BODY + MARGIN), blocked) ?? walked;
 }
 
+/** The obstacles near a point: those whose clearance could reach it. */
+export type Near = (point: Point) => readonly Obstacle[];
+
+/**
+ * An index of obstacles by the tile they stand on, so that what is near a point is found without
+ * looking at every one (D-077): the scenery of the village and its woods run to hundreds, and
+ * whoever stands still is looked at every frame.
+ */
+export function nearIndex(obstacles: readonly Obstacle[]): Near {
+  const reach = Math.max(0, ...obstacles.map((obstacle) => clearanceOf(obstacle)));
+  const cells = new Map<number, Obstacle[]>();
+  for (const obstacle of obstacles) {
+    const key = cellKey(Math.round(obstacle.x), Math.round(obstacle.y));
+    const cell = cells.get(key);
+    if (cell === undefined) cells.set(key, [obstacle]);
+    else cell.push(obstacle);
+  }
+  // A point and an obstacle each lie within half a tile of their tile's middle: tiles this far apart can be in reach.
+  const span = Math.floor(reach + 1);
+  return (point) => {
+    const [cx, cy] = [Math.round(point.x), Math.round(point.y)];
+    const found: Obstacle[] = [];
+    for (let dx = -span; dx <= span; dx += 1) {
+      for (let dy = -span; dy <= span; dy += 1) {
+        const cell = cells.get(cellKey(cx + dx, cy + dy));
+        if (cell !== undefined) found.push(...cell);
+      }
+    }
+    return found;
+  };
+}
+
+/** A tile as one number: maps of a few hundred tiles, with a margin on every side, never collide. */
+const cellKey = (x: number, y: number): number => (x + 4096) * 8192 + (y + 4096);
+
 /**
  * Someone standing still: where they are now, and where the script put them (their spot, or their
  * place in a room); null for the townsfolk, who use nothing they stand by.
@@ -380,11 +415,11 @@ export type Standing = { at: Point; anchor: Point | null; still: boolean };
  * fine; standing in it is not, so the room to spare kept by walkers is not asked of them. They are
  * never moved through a wall (`crosses`).
  */
-export function standClear(people: readonly Standing[], obstacles: readonly Obstacle[], crosses: (from: Point, to: Point) => boolean): void {
+export function standClear(people: readonly Standing[], near: Near, crosses: (from: Point, to: Point) => boolean): void {
   for (const person of people) {
     if (!person.still) continue;
     const { anchor } = person;
-    const obstacle = obstacles.find((candidate) => inside(person.at, candidate, MARGIN + 1e-9) && (anchor === null || distance(anchor, candidate) > candidate.r));
+    const obstacle = near(person.at).find((candidate) => inside(person.at, candidate, MARGIN + 1e-9) && (anchor === null || distance(anchor, candidate) > candidate.r));
     if (obstacle === undefined) continue;
     const away = distance(person.at, obstacle);
     const from = away > 1e-9 || anchor === null ? person.at : anchor;

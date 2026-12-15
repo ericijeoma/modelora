@@ -129,6 +129,11 @@ export class BubbleQueue {
     return this.#waiting.length;
   }
 
+  /** The told scenes being said, in the order they began, then those waiting, oldest first: where the director should look (D-077). */
+  pending(): { scene: PublishedScene; speaking: boolean }[] {
+    return [...this.#playing.map((playing) => ({ scene: playing.scene, speaking: true })), ...this.#waiting.map((scene) => ({ scene, speaking: false }))];
+  }
+
   /** The bubbles to show this frame. No two of them overlap. */
   update(frame: BubbleFrame): Bubble[] {
     // Lines that have had their time give way to the next line of their scene.
