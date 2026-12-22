@@ -30,3 +30,7 @@ warnings_and_errors.md
 database-optimization-audit.md
 background_overlay.png
 PRODUCTION_READINESS.md
+
+
+#Ignore vscode AI rules
+.github/instructions/codacy.instructions.md

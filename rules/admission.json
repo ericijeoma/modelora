@@ -26,7 +26,7 @@
   },
   "quarantine": {
     "maxBirths": 3,
-    "maxDeaths": 2,
+    "maxDeaths": 4,
     "maxCatalogChangeFraction": 0.2
   },
   "rumorFadeDays": 14

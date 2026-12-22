@@ -340,18 +340,17 @@ describe('quarantine (6.3)', () => {
     const fewer = [...three.sightings.map((sighting) => sighting.entry), ...newcomers(3)];
     expect(three.repeat(3, fewer).filter((signal) => signal.startsWith('birth:'))).toHaveLength(3);
   });
-
-  it('holds a diff with more than 2 deaths', () => {
+  it('holds a diff with more than 4 deaths', () => {
     const memory = big();
     const all = memory.sightings.map((sighting) => sighting.entry);
-    const remaining = all.filter((candidate) => !['old0/model-1', 'old1/model-1', 'old2/model-1'].includes(candidate.id));
+    const remaining = all.filter((candidate) => !['old0/model-1', 'old1/model-1', 'old2/model-1', 'old3/model-1', 'old4/model-1'].includes(candidate.id));
     memory.repeat(71, remaining);
     const held = memory.observe(remaining);
-    expect(held.breach).toBe('3 deaths in one run, more than 2');
-    expect(held.counts).toMatchObject({ births: 0, deaths: 3 });
-    const two = big();
-    const fewer = all.filter((candidate) => !['old0/model-1', 'old1/model-1'].includes(candidate.id));
-    expect(two.repeat(72, fewer)).toEqual(['death:old0.model.1', 'death:old1.model.1']);
+    expect(held.breach).toBe('5 deaths in one run, more than 4');
+    expect(held.counts).toMatchObject({ births: 0, deaths: 5 });
+    const four = big();
+    const fewer = all.filter((candidate) => !['old0/model-1', 'old1/model-1', 'old2/model-1', 'old3/model-1'].includes(candidate.id));
+    expect(four.repeat(72, fewer)).toEqual(['death:old0.model.1', 'death:old1.model.1', 'death:old2.model.1', 'death:old3.model.1']);
   });
 
   it('holds a diff when the catalog size changes by more than 20 percent, in either direction', () => {
